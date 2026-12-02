@@ -278,6 +278,16 @@ pub(super) fn saved_by_second_backbone(hosts: &[HostFacts]) -> bool {
     missed && clean && by.len() >= 2
 }
 
+/// Whether the job's shortfall can be down to articles the network does
+/// not have. False when nothing was reported missing, or when every host
+/// that took part was refused at login: that is a credential problem
+/// (reported separately as `refused_jobs`), and a second backbone would
+/// not have fixed it.
+pub(super) fn missing_articles_explain_shortfall(hosts: &[HostFacts]) -> bool {
+    let all_refused = !hosts.is_empty() && hosts.iter().all(|h| h.refused);
+    !all_refused && hosts.iter().any(|h| h.missing > 0)
+}
+
 /// How many distinct backbones actually took part - were asked for at
 /// least one article.
 pub(super) fn backbones_in_play(hosts: &[HostFacts]) -> usize {
@@ -384,6 +394,7 @@ impl Stored {
         }
         if matches!(f.outcome, Outcome::Repaired | Outcome::Failed)
             && backbones_in_play(&f.hosts) <= 1
+            && missing_articles_explain_shortfall(&f.hosts)
         {
             j.short_no_second += 1;
         }

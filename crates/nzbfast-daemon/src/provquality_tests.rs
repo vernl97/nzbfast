@@ -286,6 +286,19 @@ fn a_shortfall_on_one_backbone_is_counted_and_one_on_two_is_not() {
 }
 
 #[test]
+fn an_auth_refused_failure_is_not_a_single_backbone_shortfall() {
+    let mut s = Stored::default();
+    let mut dead = host("news.newshosting.com", 0, 0);
+    dead.bytes = 0;
+    dead.refused = true;
+    s.record(&job(vec![dead], Outcome::Failed, NOW), NOW);
+    let d = &s.days["2026-08-28"];
+    assert_eq!(d.hosts["news.newshosting.com"].refused_jobs, 1);
+    assert_eq!(d.jobs.failed, 1);
+    assert_eq!(d.jobs.short_no_second, 0);
+}
+
+#[test]
 fn every_outcome_lands_in_its_own_counter() {
     let mut s = Stored::default();
     for o in [

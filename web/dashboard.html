@@ -331,7 +331,8 @@ button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)
 button,select{transition:transform .06s,filter .1s}
 button:active:not(:disabled){transform:scale(.94);filter:brightness(1.35)}
 select:active{filter:brightness(1.3)}
-button.mini{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:1px 7px;font-size:11.5px;line-height:1.5;margin-inline-start:4px;vertical-align:middle}
+button.mini{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:22px;min-width:24px;padding:0 6px;font-size:11.5px;line-height:1.2;margin-inline-start:4px;vertical-align:middle}
+button.mini .ic{vertical-align:0}
 /* Demoted, never removed: an action the daemon says is unlikely to help
    still has to be reachable (a takedown can be reversed, a pre-flight can
    have run during an outage). Opacity only - it keeps full contrast on
@@ -459,7 +460,7 @@ body:not(.dense) #provcard .cardscroll{flex:1 1 auto}
 body.speed-in-bar #heroCard .hero,
 body.speed-in-bar #evLegend{display:none!important}
 body.speed-in-bar #heroCard #active{margin-top:0}
-body.speed-in-bar:not(.layoutedit) #heroCard:not(.has-active){display:none!important}
+body.speed-in-bar #heroCard:not(.has-active){display:none!important}
 body:not(.layoutedit) #hiddenBar.empty{display:none!important}
 .qstats{float:inline-end;display:inline-flex;align-items:center;gap:12px;margin-top:-2px;
   text-transform:none;letter-spacing:0;font-weight:450;font-size:12.5px}
@@ -619,12 +620,12 @@ body.layoutedit #layoutPanel{display:flex;flex-wrap:wrap;align-items:center;gap:
    every card out and the page would jump on entering the mode. */
 body.layoutedit #dashview>.card:not(#welcomeCard),
 body.layoutedit #heroTiles>#heroCard{outline:1px dashed var(--acc);outline-offset:2px}
-/* The hero has no h3 to float its tools in: they pin to the card's top
-   corner instead (it only carries ▤ and Hide - no Move, it is the
-   headline). Absolute so the fixed-width number column and the chart
-   never move when the mode widens the buttons. */
+/* The hero has no h3 to float its tools in: in layoutedit mode they sit
+   in a right-aligned row above the card content (it only carries ▤ and
+   Hide - no Move, it is the headline). */
 #heroCard{position:relative}
-#heroCard>.cardtools{position:absolute;top:10px;inset-inline-end:14px;float:none;z-index:2}
+#heroCard>.cardtools{float:none;justify-content:flex-end;margin-bottom:6px}
+body.layoutedit #heroCard>.cardtools{display:flex}
 /* The tools stop being quiet furniture: full opacity, a real bordered hit
    target, and the word beside the icon rather than hidden in a tooltip. */
 body.layoutedit .cardtools{display:inline-flex;opacity:1}
@@ -652,8 +653,11 @@ body.layoutedit .ctlbl{display:inline;font-size:11px;line-height:1;white-space:n
    full-width hairline is a poor focus target. */
 body.layoutedit .cardgrip,body.layoutedit .chgrip{height:11px;margin:2px -12px -9px;overflow:visible;opacity:1;pointer-events:auto}
 body.layoutedit .chgrip{margin:0}
-body.layoutedit .cardgrip:not(:focus-visible)::before,
 body.layoutedit .chgrip:not(:focus-visible)::before{background:var(--acc);width:100%;height:2px}
+/* The card-height bar is a short centred handle, not an edge-to-edge line:
+   a full-width accent line on the card's bottom border read as a stray rule. */
+body.layoutedit .cardgrip{margin:6px 0 0}
+body.layoutedit .cardgrip:not(:focus-visible)::before{background:var(--acc);width:40px;height:3px}
 body.layoutedit .cardgrip::after,body.layoutedit .chgrip::after{
   background:repeating-linear-gradient(135deg,var(--acc) 0 1.5px,transparent 1.5px 4px)}
 /* And where there is no bar to light, the mode says why instead. The
@@ -1023,8 +1027,8 @@ body.dense #dashview .chgrip{display:none}
 /* The whole cell is the click target (selCellClick), not just the 13px
    native box - a near-miss used to fall through to the row's onclick and
    fold the drawer open instead of ticking. The cursor says so. */
-#queue .selcol,#hist .selcol{width:30px;padding-inline-end:0;cursor:pointer}
-#queue .selcol input,#hist .selcol input{cursor:pointer}
+#queue .selcol,#hist .selcol{width:30px;padding-inline-end:0;cursor:pointer;vertical-align:middle}
+#queue .selcol input,#hist .selcol input{display:block;margin:0;cursor:pointer}
 .bulkbar{display:none;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:12.5px}
 .bulkbar.on{display:flex}
 .bulkbar .count{color:var(--dim);white-space:nowrap}
@@ -1202,7 +1206,7 @@ tr.drawer:hover{background:transparent}
 .dfoot .ghost.mini.dfoot-end{margin-inline-start:auto}
 .dfoot-note{font-size:11.5px;color:var(--dim)}
 table{width:100%;border-collapse:collapse;font-size:13px}
-td,th{padding:7px 8px;text-align:start;border-top:1px solid var(--line)}
+td,th{padding:7px 8px;text-align:start;vertical-align:middle;border-top:1px solid var(--line)}
 th{color:var(--dim);font-weight:500;border-top:none;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
 /* Movable columns (queue / history / browse): the heading itself is the
    move handle, the strip on its trailing edge is the resize handle.
@@ -1282,6 +1286,9 @@ select.ctl:focus{outline:1px solid var(--acc)}
 #histCard.is-empty h3{margin:0;flex:none}
 #histCard.is-empty .cardscroll{flex:1;min-width:0;overflow:visible}
 #histCard.is-empty .cardgrip{display:none}
+/* ...and the ? goes to the far right, vertically centred, not beside the title. */
+#histCard.is-empty{position:relative}
+#histCard.is-empty h3 .hlp{position:absolute;float:none;margin:0;inset-inline-end:16px;top:50%;transform:translateY(-50%)}
 .qstats #qClear:hover,.qstats #qClear:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,transparent)}
 .pstate{font-size:11px;margin-top:3px;color:var(--dim);font-variant-numeric:tabular-nums}
 #queue button.mini:disabled{opacity:.3;cursor:default}
@@ -2081,7 +2088,7 @@ input.txt.sm{max-width:120px}
 .ltip{position:absolute;pointer-events:none;background:var(--surface-2);border:1px solid var(--line);
   border-radius:6px;padding:4px 8px;font-size:11.5px;white-space:nowrap;transform:translate(-50%,-115%);
   box-shadow:0 4px 14px rgba(0,0,0,.28);z-index:2}
-.qbadge{display:inline-block;margin-inline-start:8px;padding:1px 7px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-size:11px;color:var(--dim);white-space:nowrap;vertical-align:middle}
+.qbadge{display:inline-block;margin-inline-start:8px;padding:1px 7px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-size:11px;line-height:1.35;color:var(--dim);white-space:nowrap;vertical-align:middle}
 /* Origin glyph: the qbadge idiom minus the pill - one small dim symbol
    whose sentence lives in the tooltip. A bordered pill around a single
    emoji read as a button.
@@ -2090,8 +2097,10 @@ input.txt.sm{max-width:120px}
    is under a device pixel on a 1x screen and the shape goes to mush.
    Opacity is a touch higher than the emoji version needed - line art is
    already lighter than a colour glyph. */
-.obadge{display:inline-block;margin-inline-start:6px;font-size:11px;color:var(--dim);opacity:.85;cursor:default;vertical-align:1px}
-.obadge .ic{width:13px;height:13px;stroke-width:1.9;vertical-align:-2px}
+.obadge{display:inline-flex;align-items:center;margin-inline-start:6px;font-size:11px;line-height:1;color:var(--dim);opacity:.85;cursor:default;vertical-align:middle}
+.obadge .ic{width:13px;height:13px;stroke-width:1.9;vertical-align:0}
+.hbadge{display:inline-flex;align-items:center;gap:5px;margin-inline-start:6px;vertical-align:middle;line-height:1.35}
+.hbadge .hdot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 /* The same mark inline with the origin's NAME, in the drawers. */
 .ic.oic{width:13px;height:13px;stroke-width:1.9;vertical-align:-2px;opacity:.85}
 .qbadge.shape{max-width:min(100%,32em);overflow:hidden;text-overflow:ellipsis}
@@ -4965,7 +4974,13 @@ function injectHelp(){
     } else a.dataset.i18nTitle='hlp.title';
     a.onclick=e=>{ if(e.metaKey||e.ctrlKey||e.shiftKey||e.button) return;
       e.preventDefault(); openHelp(anchor); };
-    (h3.querySelector('.h3tools,.qstats')||h3).appendChild(a);
+    if(k==='histCard'){
+      // History's tools (Clear completed / failed) come and go; keep the ?
+      // pinned at the card's right edge like every other card by floating
+      // it straight in the h3, ahead of the tools in DOM order.
+      const tools=h3.querySelector('.h3tools');
+      h3.insertBefore(a,tools||null);
+    } else (h3.querySelector('.h3tools,.qstats')||h3).appendChild(a);
   }
   injectCardLinks();
   // The header 📖 pill opens the drawer at the manual's top, too.
@@ -8531,10 +8546,11 @@ function healthBadge(h){
   // is noise the exceptional rows then have to shout over.
   // The bare green dot stays visually quiet, but carries its meaning
   // for screen readers - colour was the only signal.
+  const dot=`<span class="hdot" aria-hidden="true"></span>`;
   const body = b==='green'
-    ? `●<span class="sr-only"> ${esc(healthLabel('green'))}</span>`
-    : '● '+(w?recLabel(b):healthLabel(b));
-  return ` <span class="${cls}" title="${escA(w?recTip(w):healthTip(h))}">· ${body}</span>`;
+    ? `${dot}<span class="sr-only"> ${esc(healthLabel('green'))}</span>`
+    : `${dot}${esc(w?recLabel(b):healthLabel(b))}`;
+  return ` <span class="hbadge ${cls}" title="${escA(w?recTip(w):healthTip(h))}">${body}</span>`;
 }
 
 // §76 quality chip: what the file's own header says it is, read while it
@@ -24262,13 +24278,13 @@ function initLayout(){
   const byId={}; cards.forEach(c=>byId[c.id]=c);
   // The hero: hide and compact like every other card, no Move (it is
   // the headline - movableCards says why). It has no h3, so the tools
-  // sit as a direct child of the card, pinned to the top-right corner
-  // by the #heroCard>.cardtools rule instead of floating in a heading.
+  // sit as the first direct child of the card as a right-aligned row
+  // in layoutedit mode instead of floating in a heading.
   const heroC=document.getElementById('heroCard');
   if(heroC && !heroC.querySelector('.cardtools')){
     const htools=document.createElement('span'); htools.className='cardtools';
     htools.append(cardDenseBtn(heroC), cardHideBtn(heroC));
-    heroC.appendChild(htools);
+    heroC.insertBefore(htools, heroC.firstChild);
     heroC.addEventListener('contextmenu', e=>{
       if(speedPos()!=='card') return;
       if(e.target.closest('button,a,input,select')) return;
