@@ -16243,7 +16243,7 @@ async function loadBenchHist(){
     const el=document.getElementById('benchHist');
     if(!h.length){ el.innerHTML=''; return; }
     const whenFmt=new Intl.DateTimeFormat(LOCALE,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-    el.innerHTML=`<div class="dim" style="margin:10px 0 2px">${t('bench.history','History')}${j.interval>0?` · ${t('bench.scheduled','scheduled every {n} h (runs while idle)',{n:j.interval})}`:''}</div>
+    el.innerHTML=`<div class="dim" style="margin:10px 0 2px">${t('bench.history','History')}${j.interval>0?` · ${t('bench.scheduled','scheduled {n} (runs while idle)',{n:schedLbl})}`:''}</div>
       <table><tbody>`+h.map(e=>{
         const when=whenFmt.format(new Date((e.ts||0)*1000));
         const src=e.source==='scheduled'?'⏱':'';
@@ -16255,8 +16255,8 @@ async function loadBenchHist(){
         // "different method" marker.
         const cn=e.network_conns?` (${t('bench.hist.conns','{n} conn',{n:e.network_conns})})`:'';
         return `<tr><td class="dim mono">${when} ${src}</td>
-          <td class="mono"><b>${fmtRate(gbpsToMbps(e.expected_gbps))}</b> <span class="warn">${esc(t('bench.bn.'+e.bottleneck,e.bottleneck||''))}</span></td>
-          <td class="dim mono" title="${esc(e.network_host||'')}">net ${num(e.network_gbps||0,2)}${esc(cn)} · cpu ${num(e.compute_gbps||0,0)} · disk ${num(e.disk_gbps||0,0)}</td></tr>`;
+          <td class="mono"><b>${fmtRate(gbpsToMbps(e.expected_gbps))}</b> <span class="warn">${e.bottleneck?'· '+esc(t('bench.bottleneck','bottleneck')+': '+t('bench.bn.'+e.bottleneck,e.bottleneck)):''}</span></td>
+          <td class="dim mono" title="${esc(e.network_host||'')}">net ${fmtRate(gbpsToMbps(e.network_gbps))}${esc(cn)} · cpu ${fmtRate(gbpsToMbps(e.compute_gbps))} · disk ${fmtRate(gbpsToMbps(e.disk_gbps))}</td></tr>`;
       }).join('')+'</tbody></table>';
   }catch(e){}
 }
