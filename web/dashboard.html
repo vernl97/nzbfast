@@ -283,6 +283,19 @@ body.speed-in-bar #heroCard .hero{gap:12px}
 .hdr-spark{position:relative;width:148px;height:100%;flex:0 1 148px;min-width:72px;overflow:hidden;
   background:color-mix(in srgb,var(--bg) 42%,var(--surface));border-inline-end:1px solid var(--ctl-line)}
 .hdr-spark>canvas{display:block;width:100%;height:100%}
+/* Idle: no input-like box; a faint dashed zero line reads as a quiet live meter. */
+.hdr-speed.idle{border-color:transparent;background:transparent}
+.hdr-speed.idle .hdr-spark{background-color:transparent;border-inline-end-color:transparent;
+  background-image:repeating-linear-gradient(90deg,var(--ctl-line) 0 4px,transparent 4px 8px);
+  background-size:100% 1px;background-repeat:no-repeat;background-position:0 calc(100% - 3px);flex-basis:96px;width:96px}
+.hdr-speed.idle .hdr-spark>canvas{opacity:0}
+/* Status pill doubles as the pause/resume button: show the action glyph. */
+.qsplit #statusPill{cursor:pointer}
+.qsplit #statusPill.off::before{content:"\25B6";font-size:9px;margin-inline-end:6px;display:inline-block}
+.qsplit #statusPill.stale::before{content:"\23F8";font-size:11px;margin-inline-end:5px;display:inline-block}
+.qsplit #statusPill:hover{filter:brightness(1.15)}
+/* Title Case for top-level nav pills (labels are lowercase in i18n). */
+#navDash,#navWall,#setPill,header a[href="/manual"]{text-transform:capitalize}
 .spd-pill{display:inline-flex;align-items:stretch;height:100%;border:0;
   border-radius:0;background:transparent;color:var(--fg);overflow:hidden;flex:none}
 .spd-pill.is-paused .spd-slot{color:var(--dim)}
@@ -6416,6 +6429,7 @@ function drawArea(cv, data, color, frac=0, floorMax=0){
   const inBar=!!cv.closest('.hdr-spark');
   const pad=inBar?2:4;
   const n=data.length;
+  if(inBar){ const hs=cv.closest('.hdr-speed'); if(hs) hs.classList.toggle('idle',!data.some(v=>v>0)); }
   if(n<2){
     if(inBar){
       ctx.beginPath(); ctx.moveTo(0,h-pad); ctx.lineTo(w,h-pad);
@@ -7618,7 +7632,7 @@ async function tick(){
     const pforce = paused && Array.isArray(q.pause_exempt) && q.pause_exempt.length>0;
     pill.title = pstore ? storageEvidence(q.storage_pause)
       : pforce ? forcePillTitle(q)
-      : '';
+      : paused ? t('hdr.resume.tip','Click to resume') : t('hdr.pause.tip','Click to pause');
     pill.textContent = paused? t('status.paused','paused')+(
         pstore? ` · ${t('queue.storage.reason','output storage is not keeping up')}`
         : pwhen? ` · ${t('status.paused.sched','by your schedule until {t}',{t:pwhen})}`
