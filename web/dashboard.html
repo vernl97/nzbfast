@@ -156,7 +156,8 @@ input,textarea{user-select:text;-webkit-user-select:text}
 [dir=rtl] code{direction:ltr;unicode-bidi:isolate}
 /* Fluid layout: the page grows with the window (soft cap for extreme
    ultrawides) - charts show LONGER time windows instead of side bars. */
-.wrap{max-width:2200px;margin:0 auto;padding:22px 20px 40px}
+.wrap{max-width:1680px;margin:0 auto;padding:22px 20px 40px}
+body.dense .wrap{max-width:2200px}
 header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;row-gap:8px}
 /* The four nav pills travel together, so a narrow header moves the whole
    group to the next row instead of orphaning the last one. Matches the
@@ -270,25 +271,30 @@ header a.pill.on{background:var(--ctl-bg-on);border-color:var(--acc);color:var(-
 #sndBtn.muted{opacity:.58}
 /* Inline throughput + sparkline + speed limit pill in the top header bar. */
 .hdr-add{height:28px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center;white-space:nowrap;flex:none}
-.hdr-speed{display:none;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
+.hdr-sep{width:1px;height:18px;background:var(--line);flex:none;margin:0 2px}
+.hdr-speed{display:none;align-items:stretch;gap:0;height:28px;border:1px solid var(--ctl-line);
+  border-radius:var(--radius-sm);background:var(--ctl-bg);overflow:hidden;flex:0 1 auto;min-width:0}
 body.speed-in-bar .hdr-speed{display:inline-flex}
 body.speed-in-bar #hdrLimitWrap,body.speed-in-bar #limitSrc{display:none!important}
 body.speed-in-bar #heroCard .hero-speed-col,
 body.speed-in-bar #heroCard #heroChartWrap{display:none}
 body.speed-in-bar #heroCard{padding:9px 16px}
 body.speed-in-bar #heroCard .hero{gap:12px}
-.hdr-spark{position:relative;width:180px;height:28px;flex:0 1 180px;min-width:88px;overflow:hidden}
+.hdr-spark{position:relative;width:148px;height:100%;flex:0 1 148px;min-width:72px;overflow:hidden;
+  background:color-mix(in srgb,var(--bg) 42%,var(--surface));border-inline-end:1px solid var(--ctl-line)}
 .hdr-spark>canvas{display:block;width:100%;height:100%}
-.spd-pill{display:inline-flex;align-items:stretch;height:28px;border:1px solid var(--ctl-line);
-  border-radius:var(--radius-sm);background:var(--ctl-bg);color:var(--fg);overflow:hidden;flex:none}
+.spd-pill{display:inline-flex;align-items:stretch;height:100%;border:0;
+  border-radius:0;background:transparent;color:var(--fg);overflow:hidden;flex:none}
+.spd-pill.is-paused .spd-slot{color:var(--dim)}
 .spd-main{display:inline-flex;align-items:center;gap:6px;padding:0 9px;font-size:12.5px;
   font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .spd-slot{display:inline-flex;align-items:baseline}
 .spd-slot .num{font-size:13px;font-weight:650;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .spd-slot .num small{font-size:11px;color:var(--dim);font-weight:450}
-.spd-cap{font-size:11px;font-weight:500;color:var(--warn);margin-inline-start:2px}
+.spd-cap{font-size:10.5px;font-weight:600;color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent);
+  padding:1px 5px;border-radius:4px;margin-inline-start:2px;line-height:1.25}
 .spd-ic{color:var(--ctl-fg);opacity:.85;width:1em;height:1em}
-.spd-drop{position:relative;width:24px;display:inline-flex;align-items:center;justify-content:center;
+.spd-drop{position:relative;padding:0 7px;gap:3px;display:inline-flex;align-items:center;justify-content:center;
   border-inline-start:1px solid var(--ctl-line);color:var(--ctl-fg);cursor:pointer;transition:background .12s}
 .spd-drop:hover{background:var(--ctl-bg-hi);color:var(--fg)}
 .spd-drop select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;
@@ -325,7 +331,7 @@ button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)
 button,select{transition:transform .06s,filter .1s}
 button:active:not(:disabled){transform:scale(.94);filter:brightness(1.35)}
 select:active{filter:brightness(1.3)}
-button.mini{padding:1px 7px;font-size:11.5px;line-height:1.5;margin-inline-start:4px;vertical-align:middle}
+button.mini{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:1px 7px;font-size:11.5px;line-height:1.5;margin-inline-start:4px;vertical-align:middle}
 /* Demoted, never removed: an action the daemon says is unlikely to help
    still has to be reachable (a takedown can be reversed, a pre-flight can
    have run during an outage). Opacity only - it keeps full contrast on
@@ -413,6 +419,8 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
 #dashview{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px}
 #dashview>*{flex:1 1 100%;min-width:0;margin:0}
 #dashview>.half{flex:1 1 420px}
+body:not(.dense) #dashview>.half{align-self:stretch;display:flex;flex-direction:column}
+body:not(.dense) #provcard .cardscroll{flex:1 1 auto}
 /* The hero/tiles pairing shell is invisible outside dense (see the
    markup comment); its children need the direct-child rules above
    mirrored, because display:contents removes the shell from layout but
@@ -470,7 +478,7 @@ button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
 #dashSubbar .seg{display:inline-flex;gap:3px;padding:3px;border-radius:10px;
   background:var(--surface);border:1px solid var(--line)}
 #dashSubbar .seg button{background:none;border:0;color:var(--dim);font-size:12.5px;
-  font-weight:550;padding:4px 12px;border-radius:7px;cursor:pointer;text-transform:capitalize}
+  font-weight:550;padding:4px 12px;border-radius:7px;cursor:pointer}
 #dashSubbar .seg button:hover{color:var(--fg)}
 #dashSubbar .seg button.on{background:var(--surface-2);color:var(--fg)}
 #dashSubbar .seg button:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
@@ -588,10 +596,10 @@ body.dense #sysBar{display:none!important}
 #layoutBar{display:none;flex-wrap:wrap;align-items:center;gap:8px;justify-content:stretch;
   margin:0 4px 2px;font-size:12.5px}
 /* At rest: one dim right-aligned link in #dashSubbar. */
-#layoutOpen{background:none;border:0;color:var(--dim);font-size:12px;cursor:pointer;
+#layoutOpen{background:none;border:1px solid transparent;color:var(--dim);font-size:12px;cursor:pointer;
   display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:6px;
-  opacity:.85;transition:opacity .15s,color .15s,background .15s}
-#layoutOpen:hover{color:var(--fg);opacity:1;background:var(--surface-2)}
+  opacity:.9;transition:opacity .15s,color .15s,background .15s,border-color .15s}
+#layoutOpen:hover{color:var(--fg);opacity:1;background:var(--surface-2);border-color:var(--line)}
 #layoutOpen:focus-visible{outline:1px solid var(--acc);outline-offset:1px;opacity:1;color:var(--fg)}
 #layoutPanel{display:none}
 body.layoutedit #layoutOpen{display:none}
@@ -1126,6 +1134,7 @@ button.whychip:hover .ic,button.whychip:focus-visible .ic{opacity:1}
    narrow column - the break is now the layout's decision, not a tag. */
 .srv .util{font-size:11px;color:var(--dim);margin-inline-start:6px}
 .srv .gb{text-align:end;color:var(--dim);font-variant-numeric:tabular-nums}
+.srv .gb small{font-size:10.5px;opacity:.8}
 /* Queue: draggable rows + the per-download detail drawer. The drag is
    pointer-driven (no HTML5 DnD ghost): the real row rides under the
    cursor, lifted above its neighbours - a transform makes the tr its
@@ -1162,11 +1171,17 @@ tr.drawer:hover{background:transparent}
 .drow .dname{flex:0 0 42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drow .bar{flex:1;height:7px}
 .drow .jfst{flex:0 0 auto;min-width:66px;text-align:end;font-size:11.5px}
-.drow .jfpr{flex:0 0 auto;margin:0;padding:0 5px;font-size:11px;line-height:1.5}
+.drow .jfpr{flex:0 0 auto;margin:0;padding:2px 4px;font-size:11px;line-height:1;opacity:.45;transition:opacity .12s}
+.drow:hover .jfpr,.drow .jfpr:focus-visible{opacity:1}
+@media(pointer:coarse){.drow .jfpr{opacity:.75}}
 .drow.jfrec .dname{opacity:.7}
+.jflist.expanded{max-height:240px;overflow-y:auto;padding-inline-end:4px}
+.jfactions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .jfhead{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;font-weight:500;color:var(--dim);margin:0 0 5px}
 .jfhead.two{margin-top:9px;padding-top:7px;border-top:1px dashed var(--line)}
-.jfmore{margin:4px 0 2px;margin-inline-start:0;display:inline-flex;align-items:center;gap:4px}
+.jfmore{margin:0;display:inline-flex;align-items:center;gap:4px}
+.dforce{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:12px;margin-top:8px}
+.dforce .ghost.mini{margin:0;display:inline-flex;align-items:center;gap:4px}
 .dsrv{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:12px;color:var(--dim)}
 .dsrv b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
 .dgrid{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:12.5px;max-width:420px}
@@ -1262,6 +1277,14 @@ select.ctl:focus{outline:1px solid var(--acc)}
 #queueCard.is-empty #queue thead,#histCard.is-empty #hist thead{display:none}
 #queueCard.is-empty #qSearch,#histCard.is-empty #histFilter,#histCard.is-empty #histSearch{display:none}
 #queueCard.is-empty #queue td,#histCard.is-empty #hist td{border:0;padding:4px 2px}
+/* Empty History collapses to one quiet line: title, then the hint beside it. */
+#histCard.is-empty{display:flex;flex-direction:row;align-items:center;gap:14px;padding:10px 16px}
+#histCard.is-empty h3{margin:0;flex:none}
+#histCard.is-empty .cardscroll{flex:1;min-width:0;overflow:visible}
+#histCard.is-empty .cardgrip{display:none}
+.qstats #qClear:hover,.qstats #qClear:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.pstate{font-size:11px;margin-top:3px;color:var(--dim);font-variant-numeric:tabular-nums}
+#queue button.mini:disabled{opacity:.3;cursor:default}
 /* Same quiet shape for the settings-card copy-link (a <button>, so it
    has to unset the accent fill every other button carries). */
 button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .15s}
@@ -2112,7 +2135,7 @@ body.chipcolor-shape .qbadge.shape.t-mid{color:var(--acc);border-color:color-mix
    so it resets the browser button and beats the touch layer's bare
    `button{min-height:44px}` on specificity, exactly as `button.whychip`
    does - the row's own stop-forcing control is the 44px target. */
-button.qbadge.force{font:inherit;font-size:11px;cursor:pointer;min-height:0;min-width:0;color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+button.qbadge.force{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:11px;cursor:pointer;min-height:0;min-width:0;color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 12%,transparent)}
 button.qbadge.force:hover,button.qbadge.force:focus-visible{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 22%,transparent)}
 #wlCal h4{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 6px}
 .calrow{display:flex;gap:10px;align-items:baseline;font-size:12.5px;padding:3px 0;border-bottom:1px dashed var(--line)}
@@ -2218,7 +2241,7 @@ input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--war
 @media(max-width:640px){
   .wrap{padding:14px 12px 60px}
   header{flex-wrap:wrap;gap:8px}
-  header .grow{display:none}
+  header .grow,.hdr-sep{display:none}
   /* The wrapper now carries the flex so the selects still stretch; the
      Pause button rides the same row instead of orphaning on its own. */
   .selwrap{flex:1 1 auto;min-width:0}
@@ -2418,22 +2441,23 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <!-- Whose cap is in force, when it is not the operator's own. Empty
        and hidden until the daemon says a schedule entry set it. -->
   <span class="dim" id="limitSrc" style="display:none;font-size:12px"></span>
+  <button type="button" class="ghost hdr-add" id="addNzbBtn" data-i18n-title="queue.add.title"
+    title="Choose an .nzb file to download - dropping one anywhere on this page works too"
+    data-i18n="queue.add">+ Add NZB…</button>
+  <span class="hdr-sep" aria-hidden="true"></span>
   <span class="hdr-speed" id="hdrSpeed" oncontextmenu="return hdrSpeedMenu(event)">
     <span class="hdr-spark" id="hdrSpark"></span>
     <span class="spd-pill" id="spdPill">
       <span class="spd-main" id="spdMain">
         <span class="spd-slot" id="hdrSpeedSlot"></span>
         <span class="spd-cap" id="spdCap" style="display:none"></span>
-        <svg class="ic spd-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gauge"/></svg>
       </span>
-      <span class="spd-drop" id="spdDrop">
+      <span class="spd-drop" id="spdDrop" data-i18n-title="hdr.limit.title" title="Speed limit">
+        <svg class="ic spd-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gauge"/></svg>
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg>
       </span>
     </span>
   </span>
-  <button type="button" class="ghost hdr-add" id="addNzbBtn" data-i18n-title="queue.add.title"
-    title="Choose an .nzb file to download - dropping one anywhere on this page works too"
-    data-i18n="queue.add">+ Add NZB…</button>
   <!-- Indexing state belongs where it can be SEEN. -->
   <button class="ghost" id="idxPill" onclick="toggleIdxPaused()" style="display:none"></button>
   <!-- Background-subsystem chips (stats.busy). Rendered by
@@ -2520,8 +2544,8 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 
 <div id="dashSubbar">
   <div class="seg" role="tablist" aria-label="Dashboard view">
-    <button type="button" role="tab" id="tabOverview" class="on" aria-selected="true" onclick="setDashTab('overview')" data-i18n="hdr.dash">dashboard</button>
-    <button type="button" role="tab" id="tabSystem" aria-selected="false" onclick="setDashTab('system')"><span data-i18n="usage.title">Data usage</span> &amp; <span data-i18n="setup.title">Setup</span></button>
+    <button type="button" role="tab" id="tabOverview" class="on" aria-selected="true" onclick="setDashTab('overview')" data-i18n="dash.tab.downloads">Downloads</button>
+    <button type="button" role="tab" id="tabSystem" aria-selected="false" onclick="setDashTab('system')" data-i18n="dash.tab.system">Usage &amp; System</button>
   </div>
   <button id="layoutOpen" style="display:none" onclick="setLayoutEdit(true)" aria-pressed="false"
     data-i18n-title="layout.mode.open.title"
@@ -6395,6 +6419,10 @@ function drawArea(cv, data, color, frac=0, floorMax=0){
   }
   const step=w/(vis-1);
   const x=i=>w-((n-1-i)+frac)*step, y=v=>h-pad-(v/max)*(h-pad*2);
+  if(inBar){
+    ctx.strokeStyle=css('--line'); ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(0,h-pad+0.5); ctx.lineTo(w,h-pad+0.5); ctx.stroke();
+  }
   ctx.beginPath(); ctx.moveTo(x(s0),h);
   for(let i=s0;i<n;i++) ctx.lineTo(x(i),y(data[i]));
   ctx.lineTo(x(n-1),h); ctx.closePath();
@@ -6694,7 +6722,25 @@ function drawStacked(cv, rows, frac=0){
   const vis=visN(w), s0=Math.max(0,len-vis);
   const totals=Array.from({length:len},(_, i)=>rows.reduce((a,k)=>a+((provHist[k]||[])[i]||0),0));
   const max=Math.max(...totals.slice(s0),0.001), pad=3, step=w/(vis-1);
-  const x=i=>w-((len-1-i)+frac)*step, y=v=>h-pad-(v/max)*(h-pad*2);
+  // Same furniture as the Resources chart beside it: a floor, a mid rule,
+  // the peak, and time ticks when the box is tall enough to spare the room.
+  const padB=h>=56?13:0, plotB=h-padB;
+  const x=i=>w-((len-1-i)+frac)*step, y=v=>plotB-pad-(v/max)*(plotB-pad*2);
+  ctx.strokeStyle=css('--line'); ctx.lineWidth=1; ctx.fillStyle=css('--dim');
+  ctx.font='9px -apple-system,system-ui,sans-serif';
+  [plotB-pad, plotB/2].forEach(gy=>{ ctx.beginPath(); ctx.moveTo(0,gy+.5); ctx.lineTo(w,gy+.5); ctx.stroke(); });
+  ctx.textAlign='left'; ctx.fillText(fmtRate(max), 3, pad+8);
+  if(padB){
+    ctx.textAlign='center';
+    const pxSec=step/PERIOD, tickStep=Math.max(30, Math.ceil((vis-1)*PERIOD/12/30)*30);
+    for(let tt=0;tt<=(vis-1)*PERIOD;tt+=tickStep){
+      const px=w-tt*pxSec; if(px<14) break;
+      ctx.beginPath(); ctx.moveTo(px,plotB); ctx.lineTo(px,plotB+3); ctx.stroke();
+      const m=Math.floor(tt/60), sc=tt%60;
+      ctx.fillText(tt===0?window.t('chart.now','now'):`-${m}:${String(sc).padStart(2,'0')}`, Math.min(px,w-14), h-3);
+    }
+    ctx.textAlign='left';
+  }
   const base=new Array(len).fill(0);
   rows.forEach((k,hi)=>{
     const s=provHist[k]||[], col=PC[hi%PC.length];
@@ -6790,16 +6836,16 @@ function drawRes(frac=0){
   // hero metric here, so it takes --p0 (the accent family, and the slot a
   // user's custom accent recolours first).
   drawLines(document.getElementById('resChart'),[
-    {data:resHist.cpu, color:css('--p5'), cap:'100%'},
-    {data:resHist.ram.map(v=>100*v/ramScale), color:css('--p1'), cap:fmtBytes(ramScale)},
-    {data:resHist.dw.map(v=>100*v/dwScale), color:css('--p4'), cap:fmtRate(dwScale)},
-    {data:resHist.net.map(v=>100*v/netScale), color:css('--p0'), cap:fmtRate(netScale)},
+    {data:resHist.cpu, color:css('--p5')},
+    {data:resHist.ram.map(v=>100*v/ramScale), color:css('--p1')},
+    {data:resHist.dw.map(v=>100*v/dwScale), color:css('--p4')},
+    {data:resHist.net.map(v=>100*v/netScale), color:css('--p0')},
   ], frac);
   setHtml('resLegend',
     `<span><i aria-hidden="true" style="background:${css('--p5')}"></i>CPU ${(H.cpu_pct||0).toFixed(0)}%</span>`+
     `<span><i aria-hidden="true" style="background:${css('--p1')}"></i>RAM ${fmtBytes(H.rss_bytes||0)}${H.rss_budget?' / '+fmtBytes(H.rss_budget)+' '+t('res.budget','budget'):''}</span>`+
-    `<span><i aria-hidden="true" style="background:${css('--p4')}"></i>${t('res.diskwrite','Disk write')} ${fmtRate(resHist.dw[resHist.dw.length-1]||0)}</span>`+
-    `<span><i aria-hidden="true" style="background:${css('--p0')}"></i>${t('res.net','Net')} ${fmtRate(resHist.net[resHist.net.length-1]||0)}</span>`);
+    `<span><i aria-hidden="true" style="background:${css('--p4')}"></i>${t('res.diskwrite','Disk write')} ${fmtRate(resHist.dw[resHist.dw.length-1]||0)} <span class="dim">(${t('res.peak','peak')} ${fmtRate(dwScale)})</span></span>`+
+    `<span><i aria-hidden="true" style="background:${css('--p0')}"></i>${t('res.net','Net')} ${fmtRate(resHist.net[resHist.net.length-1]||0)} <span class="dim">(${t('res.peak','peak')} ${fmtRate(netScale)})</span></span>`);
 }
 
 // Speed histogram: how the session's speed samples distribute across 16
@@ -8355,13 +8401,13 @@ function forcedTip(){
 }
 function forceChip(s){
   if(!isForced(s)) return '';
-  return ` <button type="button" class="qbadge force" title="${escA(forcedTip())}" onclick="event.stopPropagation();unforceJobs([${jsArg(s.nzo_id)}])">⏫ ${esc(t('queue.forced','forced'))}</button>`;
+  return ` <button type="button" class="qbadge force" title="${escA(forcedTip())}" onclick="event.stopPropagation();unforceJobs([${jsArg(s.nzo_id)}])">${svgIc('force')} ${esc(t('queue.forced','forced'))}</button>`;
 }
-// The row's one-click control: replaces the ⏫ button on a forced queued
+// The row's one-click control: replaces the force button on a forced queued
 // row (which has nothing left to do there) and rides beside stop on the
 // downloading one.
 function unforceBtn(s){
-  return `<button class="ghost mini" title="${escA(forcedTip())}" aria-label="${escA(t('queue.unforce','stop forcing'))}" data-snd="down" onclick="event.stopPropagation();unforceJobs([${jsArg(s.nzo_id)}])">⏬</button>`;
+  return `<button class="ghost mini" title="${escA(forcedTip())}" aria-label="${escA(t('queue.unforce','stop forcing'))}" data-snd="down" onclick="event.stopPropagation();unforceJobs([${jsArg(s.nzo_id)}])">${svgIc('unforce')}</button>`;
 }
 // The drawer's version: the sentence, and the words on the buttons - plus
 // the way back to the hold for a copy that was a held duplicate.
@@ -8370,9 +8416,12 @@ function forceBlock(s){
   // Raw: jsArg does the escaping. An escA here first was a second layer the
   // browser never undoes, so the handler got `&amp;` for `&`.
   const id=s.nzo_id;
-  return `<div style="font-size:12px;margin-top:7px">${esc(forcedTip())}<br>`
-    +`<button class="ghost mini" onclick="event.stopPropagation();unforceJobs([${jsArg(id)}])">⏬ ${esc(t('queue.unforce','stop forcing'))}</button>`
-    +(s.held_for?` <button class="ghost mini" title="${escA(t('queue.rehold.title','Put this copy back on hold as a duplicate, the way it was before you pressed download anyway. It stays in the queue, stopped.'))}" onclick="event.stopPropagation();reholdJob(${jsArg(id)})">⏸ ${esc(t('queue.rehold','put back on hold'))}</button>`:'')
+  const dn='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-down"/></svg>';
+  return `<div class="dforce" title="${escA(forcedTip())}">`
+    +`<b>${esc(t('queue.forced.label','Force priority'))}</b>`
+    +`<span class="dim">${esc(t('queue.forced.short','Runs even while queue is paused'))}</span>`
+    +`<button class="ghost mini" onclick="event.stopPropagation();unforceJobs([${jsArg(id)}])">${dn} ${esc(t('queue.unforce','stop forcing'))}</button>`
+    +(s.held_for?`<button class="ghost mini" title="${escA(t('queue.rehold.title','Put this copy back on hold as a duplicate, the way it was before you pressed download anyway. It stays in the queue, stopped.'))}" onclick="event.stopPropagation();reholdJob(${jsArg(id)})">${esc(t('queue.rehold','put back on hold'))}</button>`:'')
     +`</div>`;
 }
 // Back to Normal - the job stays in the queue, and is neither restarted
@@ -8803,16 +8852,16 @@ function renderHistory(slots){
       const retryable=failed&&!rotted;
       const actSig=(s.password_required?'k':'')+((leadSearch||rotted)?'f':'')+(retryable?'r':'');
       const ctl=(s.password_required?`<button class="ghost mini" title="${escA(t('hist.unlock.title','Archive is password-protected: enter the password to unpack the verified volumes'))}" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">${svgIc('key')} ${t('hist.unlock','unlock')}</button>`:'')+
-        ((leadSearch||rotted)?`<button class="ghost mini" title="${escA(t('hist.find.title','Search the wall and your indexers for another release of this title'))}" onclick="event.stopPropagation();findAnother(${jsArg(s.nzo_id)})">🔎 ${t('hist.find','find another')}</button>`:'')+
+        ((leadSearch||rotted)?`<button class="ghost mini" title="${escA(t('hist.find.title','Search the wall and your indexers for another release of this title'))}" onclick="event.stopPropagation();findAnother(${jsArg(s.nzo_id)})">${svgIc('search')} ${t('hist.find','find another')}</button>`:'')+
         // U8: when the daemon's one useful move is a settings row or
         // the output folder, put that control ON the row - the same
         // verbs the drawer's histFixBtn offers, so the row and drawer
         // stay one action system. The dimmed Retry beside it keeps its
         // "fix the cause first" title; now the fix is one click left.
-        ((act==='servers'||act==='retention')?`<button class="ghost mini" title="${escA(t('hist.act.servers.title','Open the server list - this failure was decided by your own server setup'))}" onclick="event.stopPropagation();goSetting('servers')">⚙ ${t('hist.act.servers','Server settings')}</button>`:'')+
-        (act==='path'?`<button class="ghost mini" title="${escA(t('hist.act.folder.title','Open this job’s output folder, where the evidence is'))}" onclick="event.stopPropagation();openItem(${jsArg(s.nzo_id)},'folder')">📂 ${t('hist.act.folder','Show the folder')}</button>`:'')+
-        (retryable?`<button class="ghost mini${retryDim?' dimbtn':''}" title="${escA(retryTip)}" onclick="event.stopPropagation();retryJob(${jsArg(s.nzo_id)})">↻ ${t('hist.retry','retry')}</button>`:'')+
-        `<button class="ghost mini" title="${escA(t('hist.del.title','Remove this entry from history. The download itself stays in its own folder.'))}" aria-label="${escA(t('hist.del.title','Remove this entry from history. The download itself stays in its own folder.'))}" data-snd="remove" onclick="event.stopPropagation();delHist(${jsArg(s.nzo_id)})">✕</button>`+
+        ((act==='servers'||act==='retention')?`<button class="ghost mini" title="${escA(t('hist.act.servers.title','Open the server list - this failure was decided by your own server setup'))}" onclick="event.stopPropagation();goSetting('servers')">${svgIc('settings')} ${t('hist.act.servers','Server settings')}</button>`:'')+
+        (act==='path'?`<button class="ghost mini" title="${escA(t('hist.act.folder.title','Open this job’s output folder, where the evidence is'))}" onclick="event.stopPropagation();openItem(${jsArg(s.nzo_id)},'folder')">${svgIc('folder')} ${t('hist.act.folder','Show the folder')}</button>`:'')+
+        (retryable?`<button class="ghost mini${retryDim?' dimbtn':''}" title="${escA(retryTip)}" onclick="event.stopPropagation();retryJob(${jsArg(s.nzo_id)})">${svgIc('retry')} ${t('hist.retry','retry')}</button>`:'')+
+        `<button class="ghost mini" title="${escA(t('hist.del.title','Remove this entry from history. The download itself stays in its own folder.'))}" aria-label="${escA(t('hist.del.title','Remove this entry from history. The download itself stays in its own folder.'))}" data-snd="remove" onclick="event.stopPropagation();delHist(${jsArg(s.nzo_id)})">${svgIc('close')}</button>`+
         // The same menu the right-click opens - as a visible button,
         // because touch has no right-click and four of these actions
         // (play, show in folder, change category, delete files) had no
@@ -9209,10 +9258,14 @@ function probeFetch(id){
       e.busy=false; e.at=performance.now(); e.j=j;
       const box=document.getElementById('pv-'+id);
       if(box){
-        box.innerHTML=probeBody(id);
-        // The history drawer does not re-render on a tick the way the
-        // queue one does, so a still-arriving file needs its own nudge.
-        if(probeUnsettled(j)) setTimeout(()=>{ if(document.getElementById('pv-'+id)) probeFetch(id); },6000);
+        if(box.dataset.quiet==='1'&&j&&!j.media&&!probeUnsettled(j)){
+          box.remove();
+        } else {
+          box.innerHTML=probeBody(id);
+          // The history drawer does not re-render on a tick the way the
+          // queue one does, so a still-arriving file needs its own nudge.
+          if(probeUnsettled(j)) setTimeout(()=>{ if(document.getElementById('pv-'+id)) probeFetch(id); },6000);
+        }
       }
     });
 }
@@ -9290,9 +9343,11 @@ function probeBody(id){
 // The box renders from the cache, so a re-render (the queue drawer
 // rebuilds every tick) restores whatever the last answer was instead of
 // flashing back to "reading…".
-function probeHtml(id){
+function probeHtml(id, quiet){
+  const j=(PROBE[id]||{}).j;
+  if(quiet&&j&&!j.media&&!probeUnsettled(j)) return '';
   probeFetch(id);
-  return `<div id="pv-${escA(id)}" style="margin-top:7px">${probeBody(id)}</div>`;
+  return `<div id="pv-${escA(id)}"${quiet?' data-quiet="1"':''} style="margin-top:7px">${probeBody(id)}</div>`;
 }
 
 // ---------------------------------------------------------------------
@@ -9770,22 +9825,26 @@ async function histFullRow(id){
 function histFixBtn(s){
   const b=(label,fn,tip,ic)=>`<button class="mini" title="${escA(tip)}" onclick="event.stopPropagation();${fn}">${ic?ic+' ':''}${esc(label)}</button>`;
   switch(s.fail_action){
-    case 'search': return b('🔎 '+t('hist.act.find','Find another release'),
+    case 'search': return b(t('hist.act.find','Find another release'),
       `findAnother(${jsArg(s.nzo_id)})`,
-      t('hist.find.title','Search the wall and your indexers for another release of this title'));
-    case 'servers': case 'retention': return b('⚙ '+t('hist.act.servers','Server settings'),
+      t('hist.find.title','Search the wall and your indexers for another release of this title'),
+      svgIc('search'));
+    case 'servers': case 'retention': return b(t('hist.act.servers','Server settings'),
       `goSetting('servers')`,
-      t('hist.act.servers.title','Open the server list - this failure was decided by your own server setup'));
-    case 'path': return b('📂 '+t('hist.act.folder','Show the folder'),
+      t('hist.act.servers.title','Open the server list - this failure was decided by your own server setup'),
+      svgIc('settings'));
+    case 'path': return b(t('hist.act.folder','Show the folder'),
       `openItem(${jsArg(s.nzo_id)},'folder')`,
-      t('hist.act.folder.title','Open this job’s output folder, where the evidence is'));
+      t('hist.act.folder.title','Open this job’s output folder, where the evidence is'),
+      svgIc('folder'));
     case 'password': return b(t('hist.unlock','unlock'),
       `unlockJob(${jsArg(s.nzo_id)})`,
       t('hist.unlock.title','Archive is password-protected: enter the password to unpack the verified volumes'),
       svgIc('key'));
-    case 'retry': return b('↻ '+t('hist.act.retrynow','Retry now'),
+    case 'retry': return b(t('hist.act.retrynow','Retry now'),
       `retryJob(${jsArg(s.nzo_id)})`,
-      t('hist.retry.title','Retry: the journal resumes from what already downloaded'));
+      t('hist.retry.title','Retry: the journal resumes from what already downloaded'),
+      svgIc('retry'));
     default: return '';
   }
 }
@@ -10370,7 +10429,7 @@ function pipeline(s,mbps,queued,done,failed){
       // Reported as time, not a count, because the question it answers
       // is "how much of the run went waiting" - and it belongs to the
       // write side, so it must not be coloured like a provider fault.
-      const held=bms>=1000?` · <span class="dim" title="${escA(t('prov.blocked.title','time this provider spent waiting for decode and disk to keep up - the write side, not the network'))}">${t('prov.blocked','{s}s held',{s:num(bms/1000,1)})}</span>`:'';
+      const held=bms>=1000?` · <span class="dim" title="${escA(t('prov.blocked.title','time this provider spent waiting for decode and disk to keep up - the write side, not the network'))}">${t('prov.blocked','{s}s waiting on disk',{s:num(bms/1000,1)})}</span>`:'';
       // Why is a provider idle? 0 conns + it 430'd everything it was asked
       // = it doesn't have this content (not broken). Otherwise it just
       // hasn't been needed for this download yet.
@@ -10450,8 +10509,8 @@ function pipeline(s,mbps,queued,done,failed){
           : `<span class="rate">${fmtRate(r)}</span> <span class="util"><span title="${escA(capped
             ? t('prov.using.capped.title','{m} connections in use right now. {n} is the most this provider will actually give at once - your account here is set to {c}. The number in use varies during a download.',{m:sv.connected,n:mx,c:cfgN})
             : t('prov.using.title','{m} connections in use right now. {n} is the most your provider account allows, set per server in Settings. The number in use varies during a download.',{m:sv.connected,n:mx}))}">${t('prov.using','using {m} of {n}',{m:sv.connected,n:mx})}</span>${capChip}${comp}${tuned}${stat}${drops}${held}</span>`}</span>
-        <span class="mono dim">${share.toFixed(0)}%</span>
-        <span class="gb">${gb(sv.bytes)} ${unit('GB')}</span>${detail}</div>`;
+        <span class="mono dim">${servers.length>1?share.toFixed(0)+'%':''}</span>
+        <span class="gb" title="${escA(t('prov.session.title','Data this provider has delivered since nzbfast started'))}">${gb(sv.bytes)} ${unit('GB')} <small>${esc(t('prov.session','session'))}</small></span>${detail}</div>`;
     }).join(''));
     // FLIP: rows slide from their old spot to the new one (skipped when
     // Movement is off - the reorder still happens, instantly). This is the
@@ -11023,9 +11082,12 @@ function whyslowBlock(s){
   // The id is the scroll target for the row's verdict chip (openWhySlow):
   // one panel is open at a time by construction - the drawer only ever
   // renders for openDrawer - so a fixed id cannot collide.
-  return `<div id="whyslowBlk" style="font-size:12px;margin-top:9px;padding-top:7px;border-top:1px dashed var(--line)">
-    <div><b>${t('diag.title','Why is this slow?')}</b> <span class="dim">${whyPhrase(w)}${
-      w.secs>5?` <span style="opacity:.7">(${t('diag.held','for {n}s',{n:w.secs})})</span>`:''}</span></div>
+  const open=JF_FOLD.why.has(s.nzo_id);
+  const tog=`<button class="ghost mini" style="margin:0;display:inline-flex;align-items:center;gap:4px" onclick="event.stopPropagation();jfFold('why',${jsArg(s.nzo_id)})">${svgIc('chevron-right','dchev'+(open?' open':''))} ${esc(t('hist.detail','Details'))}</button>`;
+  return `<div id="whyslowBlk" class="dsec" style="font-size:12px">
+    <div class="dhealth-row"><b>${t('diag.title','Why is this slow?')}</b> <span class="dim">${whyPhrase(w)}${
+      w.secs>5?` <span style="opacity:.7">(${t('diag.held','for {n}s',{n:w.secs})})</span>`:''}</span>${tog}</div>`+
+    (open?`<div class="dhealth-det">
     ${barHtml}${srvHtml}${tlHtml}
     <div class="dim" style="font-size:11px;margin-top:4px;opacity:.8">${
       t('diag.receipts','waiting on decode or disk {b}% of the time · CPU {c}%',{b:(+w.blocked_pct||0).toFixed(0),c:(+w.cpu_pct||0).toFixed(0)})}${
@@ -11177,7 +11239,7 @@ function whyslowBlock(s){
       esc(t('diag.knee.remeasure','Measure this provider again'))}</button> <button type="button" class="ghost" onclick="landOnServer(${jsArg(w.knee_host)})">${
       esc(t('prov.refused.open','Open this server’s settings'))}</button> <span class="dim">${
       esc(t('diag.knee.note','Connection tuning measured this provider once and has capped downloads at what it found ever since. Measure it again, or set "Use exactly this many" in the server editor to use your own number instead.'))}</span></div>`:''}
-  </div>`;
+  </div>`:'')+`</div>`;
 }
 // §156 8(d): which scheduler hold is worth drawing. The banner answers
 // "why is nothing MOVING right now", a question the user only has when
@@ -11213,6 +11275,9 @@ function renderQueue(){
   // mid-drag must not leave a button offering to clear nothing.
   const qc=document.getElementById('qClear');
   if(qc) qc.style.display=qCount(lastQ)?'':'none';
+  // With fewer than five rows searching is pointless; the box returns at five, or while a filter is set.
+  const qsi=document.getElementById('qSearch');
+  if(qsi) qsi.style.display=(qCount(lastQ)<5&&!qSearch)?'none':'';
   paintPauseHint();
   paintQueueFree();
   // The queue-wide forecast comes off the header now. It used to be
@@ -11318,6 +11383,8 @@ function renderQueue(){
     });
   const finishMb={}; let acc=0;
   for(const x of runnable){ acc+=x.left; finishMb[x.s.nzo_id]=acc; } // inclusive of self
+  const qIdxs=slots.filter(x=>x.status!=='Downloading'&&!isTail(x)).map(x=>x.index||0);
+  const firstQ=qIdxs.length?Math.min(...qIdxs):0, lastIdx=qCount(lastQ)-1;
   setHtml(tb, slots.map((s,i)=>{
     // A downloading row's ETA is its OWN bytes over its OWN rate; only a
     // queued row is estimated from the line (everything ahead of it, over
@@ -11350,12 +11417,12 @@ function renderQueue(){
     // the downloading row next to stop, and on a queued one in place of the
     // up-arrow that would only write the priority it already has.
     const ctl = dl
-      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini" title="${escA(stopTitle)}" data-snd="remove" onclick="stopJob(${jsArg(s.nzo_id)})">✕ ${t('queue.stop','stop')}</button>`
+      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini" title="${escA(stopTitle)}" data-snd="remove" onclick="stopJob(${jsArg(s.nzo_id)})">${svgIc('close')} ${t('queue.stop','stop')}</button>`
       : tail
-      ? `<button class="ghost mini" title="${escA(t('queue.remove.finishing.title','Remove this job. It has already downloaded - this stops the work it is finishing and drops it from the queue.'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">✕</button>`
-      : `<button class="ghost mini" title="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" aria-label="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" data-snd="${pz?'on':'off'}" onclick="qOp(${jsArg(pz?'resume':'pause')},${jsArg(s.nzo_id)})">${pz?'▶':'⏸'}</button>`+
+      ? `<button class="ghost mini" title="${escA(t('queue.remove.finishing.title','Remove this job. It has already downloaded - this stops the work it is finishing and drops it from the queue.'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`
+      : `<button class="ghost mini" title="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" aria-label="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" data-snd="${pz?'on':'off'}" onclick="qOp(${jsArg(pz?'resume':'pause')},${jsArg(s.nzo_id)})">${svgIc(pz?'play':'pause')}</button>`+
         // A held duplicate gets the same button with its NAME on it.
-        // "⏫" is the whole escape hatch from a hold, and a user looking
+        // Force is the whole escape hatch from a hold, and a user looking
         // at a row that says "held (duplicate)" and will not start has
         // no way to know that - one reported hunting for "that blue
         // icon". The label costs a little width on the rows that are
@@ -11363,13 +11430,13 @@ function renderQueue(){
         (isForced(s)
           ? unforceBtn(s)
           : dupHeld(s)
-          ? `<button class="ghost mini" title="${escA(t('queue.dup.force.title','Download this copy anyway: it releases the duplicate hold and starts this job next.'))}" data-snd="top" onclick="forceJob(${jsArg(s.nzo_id)})">⏫ ${esc(t('queue.dup.force','download anyway'))}</button>`
-          : `<button class="ghost mini" title="${escA(t('queue.force.title','Download this next (force: starts even while paused)'))}" aria-label="${escA(t('queue.force.title','Download this next (force: starts even while paused)'))}" data-snd="top" onclick="forceJob(${jsArg(s.nzo_id)})">⏫</button>`)+
+          ? `<button class="ghost mini" title="${escA(t('queue.dup.force.title','Download this copy anyway: it releases the duplicate hold and starts this job next.'))}" data-snd="top" onclick="forceJob(${jsArg(s.nzo_id)})">${svgIc('force')} ${esc(t('queue.dup.force','download anyway'))}</button>`
+          : `<button class="ghost mini" title="${escA(t('queue.force.title','Download this next (force: starts even while paused)'))}" aria-label="${escA(t('queue.force.title','Download this next (force: starts even while paused)'))}" data-snd="top" onclick="forceJob(${jsArg(s.nzo_id)})">${svgIc('force')}</button>`)+
         // Buttoned reorder beside the drag: drag does not exist on touch,
         // and the only hint for it lives in a hover tooltip.
-        `<button class="ghost mini" title="${escA(t('queue.up.title','Move up the queue'))}" aria-label="${escA(t('queue.up.title','Move up the queue'))}" data-snd="up" onclick="qMove(${jsArg(s.nzo_id)},-1)">↑</button>`+
-        `<button class="ghost mini" title="${escA(t('queue.down.title','Move down the queue'))}" aria-label="${escA(t('queue.down.title','Move down the queue'))}" data-snd="down" onclick="qMove(${jsArg(s.nzo_id)},1)">↓</button>`+
-        `<button class="ghost mini" title="${escA(t('queue.remove.title','Remove from the queue'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">✕</button>`;
+        `<button class="ghost mini" title="${escA(t('queue.up.title','Move up the queue'))}" aria-label="${escA(t('queue.up.title','Move up the queue'))}" data-snd="up"${(!qSearch&&(s.index||0)<=firstQ)?' disabled':''} onclick="qMove(${jsArg(s.nzo_id)},-1)">${svgIc('arrow-up')}</button>`+
+        `<button class="ghost mini" title="${escA(t('queue.down.title','Move down the queue'))}" aria-label="${escA(t('queue.down.title','Move down the queue'))}" data-snd="down"${(!qSearch&&(s.index||0)>=lastIdx)?' disabled':''} onclick="qMove(${jsArg(s.nzo_id)},1)">${svgIc('arrow-down')}</button>`+
+        `<button class="ghost mini" title="${escA(t('queue.remove.title','Remove from the queue'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`;
     // §129 3e: the live storage pause, if one is holding. Read off the
     // whole-queue payload rather than the slot, because the pause is the
     // queue's and only names the job it happened to.
@@ -11474,9 +11541,10 @@ function renderQueue(){
     // selection survives every setHtml tbody re-render by construction.
     const selBox=`<td class="selcol" onclick="selCellClick(event,'q',this)" ondblclick="event.stopPropagation()"><input type="checkbox" class="rowsel" data-sel="${s.nzo_id}"${qSel.has(s.nzo_id)?' checked':''} onclick="selClick(event,'q',this)" aria-label="${escA(t('sel.row','Select {name}',{name:s.filename||s.name}))}"></td>`;
     const pipe=dl?pipeInlineHtml(s):{bars:'',tip:''};
+    const pstate=(!dl&&!tail&&!dupHeld(s)&&!(+s.percentage>0))?`<div class="pstate">${esc(pz?t('status.Paused','Paused'):t('status.Queued','Queued'))} · 0%</div>`:'';
     return `<tr class="qrow${open?' open':''}" data-id="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}">${selBox}<td>${esc(s.filename||s.name)}${tail?'':forceChip(s)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.cat)}${originGlyph(s.origin)}${ruleBadge(s)}${pz?' '+pzLabel:''}${tail?` <span class="dim">· ${tailWord}</span>`:''}${defer}</td><td class="nowrap">${fmtMB(s.mb)}</td>
       <td class="nowrap dim"${tail?` title="${escA(t('queue.left.done','nothing left to download - every byte is in; this row is finishing'))}"`:''}>${tail?'-':fmtMB(s.mbleft)}</td><td class="nowrap mono" title="${escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'))}">${tail?`<span class="dim">${tailWord}</span>`:actWord?`<span class="dim">${actWord}</span>`:pz?'-':est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity)}</td>
-      <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="bar"><i style="width:${s.percentage}%"></i></div>${pipe.bars}${actSub(s)}</td>
+      <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="bar"><i style="width:${s.percentage}%"></i></div>${pipe.bars}${pstate}${actSub(s)}</td>
       <td class="nowrap" style="text-align:end">${ctl}</td></tr>`+
       (open?`<tr class="drawer"><td colspan="7">${drawerHtml(s)}</td></tr>`:'');
   }).join('')||(qSearch?`<tr><td colspan="7" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
@@ -12000,8 +12068,8 @@ function reportBlock(s){
 // moment the job starts, `live` flips and the fetch above takes over
 // with a table to read instead of a file to parse.
 const JOBFILES={};                         // nzo_id -> {at, j, busy}
-const JF_FOLD={rec:new Set(), all:new Set(), health:new Set()}; // per-job: repair set, long list, pre-flight details
-const JF_CAP=25;                           // payload rows before "show all"
+const JF_FOLD={rec:new Set(), all:new Set(), health:new Set(), why:new Set()}; // per-job: repair set, long list, pre-flight details, whyslow details
+const JF_CAP=6;                            // payload rows before "show all"
 function jfFetch(id, live, tail){
   const e=JOBFILES[id]||(JOBFILES[id]={});
   if(e.busy) return;
@@ -12075,17 +12143,18 @@ function jfRow(id,f,live,bare){
     <div class="bar"><i style="width:${(b?100*got/b:0).toFixed(1)}%"></i></div>
     <span class="dim mono nowrap">${fmtSize(got)} / ${fmtSize(b)}</span>
     <span class="jfst dim">${esc(jfState(st))}</span>`+
-    (can?`<button class="ghost mini jfpr" title="${escA(t('drawer.files.promote','Download this file next'))}"
-      onclick="event.stopPropagation();promoteFile(${jsArg(id)},${jsArg(f.nzf_id||f.id||'')},this)">&#9195;</button>`:'')+
+    (can?`<button class="ghost mini jfpr" title="${escA(t('drawer.files.promote','Download this file next'))}" aria-label="${escA(t('drawer.files.promote','Download this file next'))}"
+      onclick="event.stopPropagation();promoteFile(${jsArg(id)},${jsArg(f.nzf_id||f.id||'')},this)">${svgIc('arrow-up')}</button>`:'')+
   `</div>`;
 }
 function jfBody(id,live,tail){
+  const head=`<div class="jfhead">${esc(t('drawer.files.head','Files'))}`;
   const j=(JOBFILES[id]||{}).j;
   // No answer yet, or an answer with no listing in it (the daemon was
   // unreachable): the same "still reading" line either way, because a
   // one-second network hiccup must not read as "this post is empty".
-  if(!j||!j.files) return `<div class="dim" style="font-size:12.5px">${esc(t('drawer.readingfiles','reading file list…'))}</div>`;
-  if(!j.files.length) return `<div class="dim" style="font-size:12.5px">${esc(t('drawer.files.empty','No files are listed for this download.'))}</div>`;
+  if(!j||!j.files) return `${head}</div><div class="dim" style="font-size:12.5px">${esc(t('drawer.readingfiles','reading file list…'))}</div>`;
+  if(!j.files.length) return `${head}</div><div class="dim" style="font-size:12.5px">${esc(t('drawer.files.empty','No files are listed for this download.'))}</div>`;
   // The repair set can be half the rows of a post and is not what
   // anyone opened the drawer to read, so it folds - counted rather than
   // hidden, because a listing that silently omits it does not describe
@@ -12102,16 +12171,27 @@ function jfBody(id,live,tail){
   // it happens anyway, a daemon restarted mid-tail being the case to
   // picture.
   const bare=!!tail&&!j.files.some(f=>'segments_remaining' in f);
+  const done=bare?0:pay.filter(f=>{
+    const b=+f.bytes_total||+f.bytes||0, left=Math.max(0,Math.min(b,+f.bytes_left||0));
+    const st=f.state||f.status||'';
+    return st==='complete'||st==='published'||(b>0&&left===0);
+  }).length;
+  const sum=pay.length?` · ${pay.length}`+(done>0?` (${done} ${esc(jfState('complete'))})`:''):'';
   const clip=!JF_FOLD.all.has(id)&&pay.length>JF_CAP;
-  let h=(clip?pay.slice(0,JF_CAP):pay).map(f=>jfRow(id,f,live,bare)).join('');
-  if(pay.length>JF_CAP)
-    h+=`<button class="ghost mini jfmore" onclick="event.stopPropagation();jfFold('all',${jsArg(id)})">${
-      clip?esc(t('drawer.files.more','Show all ({n})',{n:pay.length})):esc(t('drawer.files.less','Show fewer'))}</button>`;
-  if(rec.length){
-    const open=JF_FOLD.rec.has(id);
-    h+=`<button class="ghost mini jfmore" onclick="event.stopPropagation();jfFold('rec',${jsArg(id)})">${
-      svgIc('chevron-right','dchev'+(open?' open':''))} ${esc(t('drawer.files.rec','Repair files ({n})',{n:rec.length}))}</button>`;
-    if(open) h+=rec.map(f=>jfRow(id,f,live,bare)).join('');
+  const openRec=rec.length&&JF_FOLD.rec.has(id);
+  const expanded=(!clip&&pay.length>JF_CAP)||openRec;
+  let h=`${head}${sum}</div>`;
+  h+=`<div class="jflist${expanded?' expanded':''}">`+(clip?pay.slice(0,JF_CAP):pay).map(f=>jfRow(id,f,live,bare)).join('')
+    +(openRec?rec.map(f=>jfRow(id,f,live,bare)).join(''):'')+`</div>`;
+  if(pay.length>JF_CAP||rec.length){
+    h+=`<div class="jfactions">`;
+    if(pay.length>JF_CAP)
+      h+=`<button class="ghost mini jfmore" onclick="event.stopPropagation();jfFold('all',${jsArg(id)})">${
+        clip?esc(t('drawer.files.more','Show all ({n})',{n:pay.length})):esc(t('drawer.files.less','Show fewer'))}</button>`;
+    if(rec.length)
+      h+=`<button class="ghost mini jfmore" onclick="event.stopPropagation();jfFold('rec',${jsArg(id)})">${
+        svgIc('chevron-right','dchev'+(openRec?' open':''))} ${esc(t('drawer.files.rec','Repair files ({n})',{n:rec.length}))}</button>`;
+    h+=`</div>`;
   }
   return h;
 }
@@ -12141,8 +12221,7 @@ function jfHtml(id,live,tail){
   // which is worse than either of them being a little behind.
   if(tail&&!JF_TAILED.has(id)){ JF_TAILED.add(id); if(JOBFILES[id]) JOBFILES[id].at=0; }
   jfFetch(id,live,tail);
-  return `<div class="jfhead">${esc(t('drawer.files.head','Files'))}</div>`+
-    `<div id="jf-${escA(id)}">${jfBody(id,live,tail)}</div>`;
+  return `<div id="jf-${escA(id)}">${jfBody(id,live,tail)}</div>`;
 }
 // "Download this file next", to the extent the queue can honour it.
 async function promoteFile(nzo,nzf,btn){
@@ -12204,24 +12283,24 @@ function drawerHtml(s){
     const files=jfHtml(s.nzo_id,true)+
       (wr?`<div class="jfhead two">${esc(t('drawer.files.unpack','Unpacking'))}</div>${wr}`:'');
     const v=st.verify||{};
-    const vline=v.blocks_total>0?`<div class="dim" style="font-size:12px;margin-top:7px">${t('lane.verify','verifying')} ${v.blocks_done}/${v.blocks_total} ${t('drawer.blocks','blocks')}${v.blocks_bad?` · <span class="bad">${t('lane.bad','{n} bad',{n:v.blocks_bad})}</span>`:' · '+t('tile.clean','clean')}</div>`:'';
     const bkeys=rowKeys(st.servers);
     const srv=(st.servers||[]).map((x,i)=>({host:x.host,
       b:Math.max(0,(x.bytes||0)-(jobBase.bytes[bkeys[i]]||0))})).filter(x=>x.b>0);
     const tot=srv.reduce((a,x)=>a+x.b,0);
-    const sline=tot>0?`<div class="dsrv">${srv.map(x=>`<span>${esc(x.host.replace(/^(news|reader)\./,''))} <b>${fmtBytes(x.b)}</b> · ${(100*x.b/tot).toFixed(0)}%</span>`).join('')}</div>`:'';
-    // Where this job came from, while it downloads. Gary's report: a
-    // watch-folder pickup starts downloading at once, so the drawer a
-    // user opens to ask "why is this here?" was exactly the one branch
-    // that never said.
-    const oline=dol?`<div class="dim" style="font-size:12px;margin-top:7px">${t('drawer.origin','Source')} ${originIconHtml(s.origin)}${esc(dol)}</div>`:'';
+    // Consolidate provider volume, source origin, and verify count into one
+    // horizontal metadata strip instead of stacking separate lines.
+    const meta=[];
+    for(const x of srv) meta.push(`<span class="dmeta-item">${esc(x.host.replace(/^(news|reader)\./,''))} <b>${fmtBytes(x.b)}</b> <span class="dim">· ${(100*x.b/tot).toFixed(0)}%</span></span>`);
+    if(dol) meta.push(`<span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.origin','Source')}</span><span>${originIconHtml(s.origin)}${esc(dol)}</span></span>`);
+    if(v.blocks_total>0) meta.push(`<span class="dmeta-item"><span class="dmeta-lbl">${t('lane.verify','verifying')}</span><span>${v.blocks_done}/${v.blocks_total} ${t('drawer.blocks','blocks')}${v.blocks_bad?` · <span class="bad">${t('lane.bad','{n} bad',{n:v.blocks_bad})}</span>`:' · '+t('tile.clean','clean')}</span></span>`);
+    const mline=meta.length?`<div class="dsec dmeta">${meta.join('')}</div>`:'';
     // TODO 304 stage 2: this branch is where a BACKGROUND fetch lands -
     // an insurance run is `Downloading` and is the active job while it
     // runs - so the row that most needs to say it is not an ordinary
     // download is exactly the one that would have missed the block.
-    return files+vline+sline+oline+forceBlock(s)+whyslowBlock(s)+mediaWarnBlock(s.media)+insBlock(s)+altSwitchBlock(s)
-      +drawerFooter(s,true)
-      +(previewMode==='off'?'':probeHtml(s.nzo_id));
+    return files+mline+forceBlock(s)+whyslowBlock(s)+mediaWarnBlock(s.media)+insBlock(s)+altSwitchBlock(s)
+      +(previewMode==='off'?'':probeHtml(s.nzo_id,true))
+      +drawerFooter(s,true);
   }
   // Finishing: neither of the two branches around this one fits. The
   // live-download block above reads the ACTIVE job's per-file and
@@ -13743,6 +13822,7 @@ function openQueueRow(id){
 // per-file progress list. A frame of slack: openQueueRow has just
 // re-rendered the tbody, and the panel is in the markup it wrote.
 function openWhySlow(id){
+  JF_FOLD.why.add(id);
   if(!openQueueRow(id)) return;
   requestAnimationFrame(()=>{
     const b=document.getElementById('whyslowBlk');
@@ -22319,8 +22399,10 @@ let lastSample=performance.now(), targetSpeed=0, shownSpeed=0, speedSuffix='';
 let chartFrac=0;
 function renderSpeedNumber(){
   const el=document.getElementById('speed');
+  const inBar=document.body.classList.contains('speed-in-bar');
   const p=rateParts(shownSpeed);
-  el.innerHTML=`${num(p.v,1)} <small>${p.u}${speedSuffix}</small>`;
+  el.innerHTML=`${num(p.v,1)} <small>${p.u}${inBar?'':speedSuffix}</small>`;
+  document.getElementById('spdPill')?.classList.toggle('is-paused', !!speedSuffix);
   renderSpeedEquiv();
 }
 // Shown only while something is actually moving, and only when the hero
@@ -22626,6 +22708,11 @@ function toggleSysDrawer(){
   if(!dash) return;
   setSysOpen(dash.classList.contains('syscollapsed'), true);
 }
+function effectiveServerMax(sv){
+  const cfgN=srvMax[sv.host]||sv.budget||0;
+  const cap=sv.capped;
+  return (cap&&cap.granted_hi>0&&cap.granted_hi<cfgN)?cap.granted_hi:cfgN;
+}
 function updateSysSummary(H, servers, srefs, agg){
   lastSysArgs=[H, servers, srefs, agg];
   const bar=document.getElementById('sysBar'), sum=document.getElementById('sysSummary');
@@ -22646,7 +22733,8 @@ function updateSysSummary(H, servers, srefs, agg){
       const sv=servers[0];
       const host=sv.host.replace(/^(news|reader)\./,'');
       const pct=sv.completion_pct!=null?` · ${sv.completion_pct>=99.95?'100':num(sv.completion_pct,1)}%`:'';
-      const detail=sv.idle?`0/${sv.budget||0}`:`${sv.connected}/${sv.budget||0}`;
+      const mx=effectiveServerMax(sv);
+      const detail=sv.idle?`0/${mx}`:`${sv.connected}/${mx}`;
       parts.push(`${host} (${detail}${pct})`);
     } else {
       parts.push(tn('prov.backbones',servers.length,'{n} backbone','{n} backbones')+(agg>0?` · ${fmtRate(agg)}`:''));
@@ -22666,6 +22754,7 @@ function setDashTab(tab){
   const o=document.getElementById('tabOverview'), s=document.getElementById('tabSystem');
   if(o){ o.classList.toggle('on', next==='overview'); o.setAttribute('aria-selected', next==='overview'?'true':'false'); }
   if(s){ s.classList.toggle('on', next==='system'); s.setAttribute('aria-selected', next==='system'?'true':'false'); }
+  if(typeof renderHiddenBar==='function') renderHiddenBar();
   if(next==='system'){
     if(LAYOUT_MODE) setLayoutEdit(false);
     if(typeof refreshUsage==='function') refreshUsage();
@@ -23387,7 +23476,9 @@ function barLink(text, title, fn){
 }
 function renderHiddenBar(){
   const bar=document.getElementById('hiddenBar'), p=layoutPrefs();
-  const hid=p.hidden.filter(id=>document.getElementById(id));
+  const tab=(document.getElementById('dashview')?.dataset.dashtab)||'overview';
+  const isSysCard=id=>id==='usageCard'||id==='setupCard'||id==='benchCard';
+  const hid=p.hidden.filter(id=>document.getElementById(id)&&(tab==='system'?isSysCard(id):!isSysCard(id)));
   bar.classList.toggle('empty', !hid.length);
   // Nothing hidden. Three outcomes, and which one you get turns on
   // whether this device has card tools at all.
@@ -23398,7 +23489,7 @@ function renderHiddenBar(){
     // which is invisible at the moment someone hesitates over the ✕.
     // After the first real hide (cardHideSeen) an empty bar disappears
     // for good - reassurance, not furniture.
-    if(LAYOUT_EDIT && !p.hidden.length && !localStorage.cardHideSeen){
+    if(LAYOUT_EDIT && !hid.length && !localStorage.cardHideSeen){
       bar.style.display='';
       bar.textContent=t('layout.hiddenEmpty','Hidden cards land here. Click a name to bring it back.');
       return;

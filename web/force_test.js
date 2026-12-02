@@ -52,8 +52,9 @@ const exemptNames = new Function('return (' + lift('exemptNames') + ')')();
 const forcePillTitle = new Function('t', 'exemptNames',
   'return (' + lift('forcePillTitle') + ')')(t, exemptNames);
 const forcedTip = new Function('t', 'return (' + lift('forcedTip') + ')')(t);
-const forceChip = new Function('t', 'esc', 'escA', 'jsArg', 'isForced', 'forcedTip',
-  'return (' + lift('forceChip') + ')')(t, esc, escA, jsArg, isForced, forcedTip);
+const svgIc = n => `<svg data-ic="${n}"></svg>`;
+const forceChip = new Function('t', 'esc', 'escA', 'jsArg', 'isForced', 'forcedTip', 'svgIc',
+  'return (' + lift('forceChip') + ')')(t, esc, escA, jsArg, isForced, forcedTip, svgIc);
 const forceBlock = new Function('t', 'esc', 'escA', 'jsArg', 'isForced', 'forcedTip',
   'return (' + lift('forceBlock') + ')')(t, esc, escA, jsArg, isForced, forcedTip);
 
