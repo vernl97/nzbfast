@@ -1092,6 +1092,10 @@ body.dense #dashview .chgrip{display:none}
 .lane .lbl{color:var(--dim);text-transform:capitalize}
 .bar{height:9px;border-radius:5px;background:var(--surface-2);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:5px;background:var(--acc);transition:width .5s ease}
+.bar.is-paused i{background:color-mix(in srgb,var(--warn) 58%,var(--surface-2))}
+.progrow{display:flex;align-items:center;gap:8px}
+.progrow .bar{flex:1;min-width:0}
+.progrow .pct{flex:none;font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:3.2em;text-align:end}
 .bar.subbar{height:4px;margin-top:3px;border-radius:3px}
 .bar.subbar.verify i{background:var(--ok)}
 .bar.subbar.extract i{background:var(--acc2)}
@@ -1233,7 +1237,8 @@ th.coldrop{box-shadow:inset 3px 0 0 var(--acc)}
 th.coldropend{box-shadow:inset -3px 0 0 var(--acc)}
 [dir=rtl] th.coldropend{box-shadow:inset 3px 0 0 var(--acc)}
 th .colrs{position:absolute;top:0;inset-inline-end:-5px;width:11px;height:100%;cursor:col-resize;z-index:2}
-th .colrs::after{content:"";position:absolute;inset-inline-start:5px;top:20%;height:60%;width:1px;background:var(--line)}
+th .colrs::after{content:"";position:absolute;inset-inline-start:5px;top:20%;height:60%;width:1px;background:transparent;transition:background .12s}
+thead:hover th .colrs::after,body.layoutedit th .colrs::after{background:var(--line)}
 th .colrs:hover::after,th .colrs.on::after{background:var(--acc);width:2px}
 th.colgrab:last-child .colrs{display:none}
 tbody tr:hover{background:var(--surface-2)}
@@ -1305,6 +1310,13 @@ select.ctl:focus{outline:1px solid var(--acc)}
 .qstats #qClear:hover,.qstats #qClear:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,transparent)}
 .pstate{font-size:11px;margin-top:3px;color:var(--dim);font-variant-numeric:tabular-nums}
 #queue button.mini:disabled{opacity:.3;cursor:default}
+#queue th.numcol,#queue td.numcol{text-align:end;font-variant-numeric:tabular-nums}
+#queue tbody tr.qrow{transition:background .1s ease}
+#queue tbody tr.qrow:hover{background:color-mix(in srgb,var(--acc) 5%,var(--surface-2))}
+#queue button.mini.qact-primary{color:var(--fg);border-color:color-mix(in srgb,var(--fg) 22%,var(--line))}
+#queue button.mini.qact-primary:hover,#queue button.mini.qact-primary:focus-visible{border-color:color-mix(in srgb,var(--acc) 45%,var(--line));background:color-mix(in srgb,var(--acc) 10%,transparent)}
+#queue button.mini + button.mini.qact-del{margin-inline-start:8px}
+#queue button.mini.qact-del:hover,#queue button.mini.qact-del:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 12%,transparent)}
 /* Same quiet shape for the settings-card copy-link (a <button>, so it
    has to unset the accent fill every other button carries). */
 button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .15s}
@@ -2110,10 +2122,10 @@ input.txt.sm{max-width:120px}
    is under a device pixel on a 1x screen and the shape goes to mush.
    Opacity is a touch higher than the emoji version needed - line art is
    already lighter than a colour glyph. */
-.obadge{display:inline-flex;align-items:center;margin-inline-start:6px;font-size:11px;line-height:1;color:var(--dim);opacity:.85;cursor:default;vertical-align:middle}
+.obadge{display:inline-flex;align-items:center;margin-inline-start:6px;font-size:11px;line-height:1;color:var(--dim);opacity:.92;cursor:default;vertical-align:middle}
 .obadge .ic{width:13px;height:13px;stroke-width:1.9;vertical-align:0}
-.hbadge{display:inline-flex;align-items:center;gap:5px;margin-inline-start:6px;vertical-align:middle;line-height:1.35}
-.hbadge .hdot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.hbadge{display:inline-flex;align-items:center;gap:5px;margin-inline-start:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:500;vertical-align:middle;line-height:1.4;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 10%,transparent)}
+.hbadge .hdot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
 /* The same mark inline with the origin's NAME, in the drawers. */
 .ic.oic{width:13px;height:13px;stroke-width:1.9;vertical-align:-2px;opacity:.85}
 .qbadge.shape{max-width:min(100%,32em);overflow:hidden;text-overflow:ellipsis}
@@ -2295,8 +2307,9 @@ input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--war
   /* Queue / History / Browse tables → stacked card-style rows. */
   #queue thead,#hist thead,#idx thead{display:none}
   #queue tbody tr,#hist tbody tr,#idx tbody tr{display:block;padding:10px 2px;border-top:1px solid var(--line)}
-  #queue tbody tr:hover,#hist tbody tr:hover,#idx tbody tr:hover{background:none}
+  #queue tbody tr:hover,#queue tbody tr.qrow:hover,#hist tbody tr:hover,#idx tbody tr:hover{background:none}
   #queue td,#hist td,#idx td{display:inline-block;border:none;padding:1px 12px 1px 0;vertical-align:middle}
+  #queue td.numcol{text-align:start}
   /* §129 2f: queue/history cells sit one over from before - the select
      checkbox is the new first column. It floats at the row's start so
      the name flows beside it rather than under it. */
@@ -2690,7 +2703,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <button class="ghost mini" data-snd="remove" onclick="qBulkDeleteFiles()" data-i18n-title="sel.qfiles.title" title="Remove the selected downloads from the queue AND delete what they have already written to disk" data-i18n="sel.delfiles">Remove + delete files</button>
   <button class="ghost mini" onclick="selClear('q')" data-i18n="sel.clear">Clear selection</button>
 </div>
-  <div class="cardscroll"><table id="queue"><thead><tr><th class="selcol" onclick="selCellClick(event,'q',this)"><input type="checkbox" id="qSelAll" onclick="selAllClick(this,'q')" data-i18n-title="sel.q.all" title="Select every download listed" aria-label="Select every download listed"></th><th data-i18n="col.name">Name</th><th data-i18n="col.size">Size</th><th data-i18n="col.left">Left</th><th data-i18n="col.eta">ETA</th><th style="width:210px" data-i18n="col.progress">Progress</th><th style="width:110px"></th></tr></thead><tbody></tbody></table>
+  <div class="cardscroll"><table id="queue"><thead><tr><th class="selcol" onclick="selCellClick(event,'q',this)"><input type="checkbox" id="qSelAll" onclick="selAllClick(this,'q')" data-i18n-title="sel.q.all" title="Select every download listed" aria-label="Select every download listed"></th><th data-i18n="col.name">Name</th><th class="numcol" data-i18n="col.size">Size</th><th class="numcol" data-i18n="col.left">Left</th><th class="numcol" data-i18n="col.eta">ETA</th><th style="width:210px" data-i18n="col.progress">Progress</th><th style="width:110px"></th></tr></thead><tbody></tbody></table>
   <div id="queueMore" style="margin-top:6px"></div></div>
   <div class="cardgrip" data-card="queueCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
@@ -8554,16 +8567,12 @@ async function insureJob(btn,id,on){
 function healthBadge(h){
   if(!h||!h.bucket) return '';
   const w=healthWorse(h), b=w?w.bucket:h.bucket;
-  const cls = b==='green' ? 'ok' : b==='red' ? 'bad' : 'warn';
-  // Green is a bare dot: the reassuring case is the overwhelmingly
-  // common one, and a queue of twenty rows each saying "looks complete"
-  // is noise the exceptional rows then have to shout over.
-  // The bare green dot stays visually quiet, but carries its meaning
-  // for screen readers - colour was the only signal.
+  // Healthy posts stay quiet on the queue row; full health details live in
+  // the expandable drawer so warning/degraded posts stand out immediately.
+  if(b==='green') return '';
+  const cls = b==='red' ? 'bad' : 'warn';
   const dot=`<span class="hdot" aria-hidden="true"></span>`;
-  const body = b==='green'
-    ? `${dot}<span class="sr-only"> ${esc(healthLabel('green'))}</span>`
-    : `${dot}${esc(w?recLabel(b):healthLabel(b))}`;
+  const body = `${dot}${esc(w?recLabel(b):healthLabel(b))}`;
   return ` <span class="hbadge ${cls}" title="${escA(w?recTip(w):healthTip(h))}">${body}</span>`;
 }
 
@@ -11415,6 +11424,7 @@ function renderQueue(){
   for(const x of runnable){ acc+=x.left; finishMb[x.s.nzo_id]=acc; } // inclusive of self
   const qIdxs=slots.filter(x=>x.status!=='Downloading'&&!isTail(x)).map(x=>x.index||0);
   const firstQ=qIdxs.length?Math.min(...qIdxs):0, lastIdx=qCount(lastQ)-1;
+  const showReorder = qIdxs.length > 1 || (qSearch && qCount(lastQ) > 1);
   setHtml(tb, slots.map((s,i)=>{
     // A downloading row's ETA is its OWN bytes over its OWN rate; only a
     // queued row is estimated from the line (everything ahead of it, over
@@ -11447,10 +11457,10 @@ function renderQueue(){
     // the downloading row next to stop, and on a queued one in place of the
     // up-arrow that would only write the priority it already has.
     const ctl = dl
-      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini" title="${escA(stopTitle)}" data-snd="remove" onclick="stopJob(${jsArg(s.nzo_id)})">${svgIc('close')} ${t('queue.stop','stop')}</button>`
+      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini qact-del" title="${escA(stopTitle)}" data-snd="remove" onclick="stopJob(${jsArg(s.nzo_id)})">${svgIc('close')} ${t('queue.stop','stop')}</button>`
       : tail
-      ? `<button class="ghost mini" title="${escA(t('queue.remove.finishing.title','Remove this job. It has already downloaded - this stops the work it is finishing and drops it from the queue.'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`
-      : `<button class="ghost mini" title="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" aria-label="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" data-snd="${pz?'on':'off'}" onclick="qOp(${jsArg(pz?'resume':'pause')},${jsArg(s.nzo_id)})">${svgIc(pz?'play':'pause')}</button>`+
+      ? `<button class="ghost mini qact-del" title="${escA(t('queue.remove.finishing.title','Remove this job. It has already downloaded - this stops the work it is finishing and drops it from the queue.'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`
+      : `<button class="ghost mini qact-primary" title="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" aria-label="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" data-snd="${pz?'on':'off'}" onclick="qOp(${jsArg(pz?'resume':'pause')},${jsArg(s.nzo_id)})">${svgIc(pz?'play':'pause')}</button>`+
         // A held duplicate gets the same button with its NAME on it.
         // Force is the whole escape hatch from a hold, and a user looking
         // at a row that says "held (duplicate)" and will not start has
@@ -11464,9 +11474,11 @@ function renderQueue(){
           : `<button class="ghost mini" title="${escA(t('queue.force.title','Download this next (force: starts even while paused)'))}" aria-label="${escA(t('queue.force.title','Download this next (force: starts even while paused)'))}" data-snd="top" onclick="forceJob(${jsArg(s.nzo_id)})">${svgIc('force')}</button>`)+
         // Buttoned reorder beside the drag: drag does not exist on touch,
         // and the only hint for it lives in a hover tooltip.
-        `<button class="ghost mini" title="${escA(t('queue.up.title','Move up the queue'))}" aria-label="${escA(t('queue.up.title','Move up the queue'))}" data-snd="up"${(!qSearch&&(s.index||0)<=firstQ)?' disabled':''} onclick="qMove(${jsArg(s.nzo_id)},-1)">${svgIc('arrow-up')}</button>`+
-        `<button class="ghost mini" title="${escA(t('queue.down.title','Move down the queue'))}" aria-label="${escA(t('queue.down.title','Move down the queue'))}" data-snd="down"${(!qSearch&&(s.index||0)>=lastIdx)?' disabled':''} onclick="qMove(${jsArg(s.nzo_id)},1)">${svgIc('arrow-down')}</button>`+
-        `<button class="ghost mini" title="${escA(t('queue.remove.title','Remove from the queue'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`;
+        (showReorder
+          ? `<button class="ghost mini" title="${escA(t('queue.up.title','Move up the queue'))}" aria-label="${escA(t('queue.up.title','Move up the queue'))}" data-snd="up"${(!qSearch&&(s.index||0)<=firstQ)?' disabled':''} onclick="qMove(${jsArg(s.nzo_id)},-1)">${svgIc('arrow-up')}</button>`+
+            `<button class="ghost mini" title="${escA(t('queue.down.title','Move down the queue'))}" aria-label="${escA(t('queue.down.title','Move down the queue'))}" data-snd="down"${(!qSearch&&(s.index||0)>=lastIdx)?' disabled':''} onclick="qMove(${jsArg(s.nzo_id)},1)">${svgIc('arrow-down')}</button>`
+          : '')+
+        `<button class="ghost mini qact-del" title="${escA(t('queue.remove.title','Remove from the queue'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`;
     // §129 3e: the live storage pause, if one is holding. Read off the
     // whole-queue payload rather than the slot, because the pause is the
     // queue's and only names the job it happened to.
@@ -11571,10 +11583,12 @@ function renderQueue(){
     // selection survives every setHtml tbody re-render by construction.
     const selBox=`<td class="selcol" onclick="selCellClick(event,'q',this)" ondblclick="event.stopPropagation()"><input type="checkbox" class="rowsel" data-sel="${s.nzo_id}"${qSel.has(s.nzo_id)?' checked':''} onclick="selClick(event,'q',this)" aria-label="${escA(t('sel.row','Select {name}',{name:s.filename||s.name}))}"></td>`;
     const pipe=dl?pipeInlineHtml(s):{bars:'',tip:''};
-    const pstate=(!dl&&!tail&&!dupHeld(s)&&!(+s.percentage>0))?`<div class="pstate">${esc(pz?t('status.Paused','Paused'):t('status.Queued','Queued'))} · 0%</div>`:'';
-    return `<tr class="qrow${open?' open':''}" data-id="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}">${selBox}<td>${esc(s.filename||s.name)}${tail?'':forceChip(s)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.cat)}${originGlyph(s.origin)}${ruleBadge(s)}${pz?' '+pzLabel:''}${tail?` <span class="dim">· ${tailWord}</span>`:''}${defer}</td><td class="nowrap">${fmtMB(s.mb)}</td>
-      <td class="nowrap dim"${tail?` title="${escA(t('queue.left.done','nothing left to download - every byte is in; this row is finishing'))}"`:''}>${tail?'-':fmtMB(s.mbleft)}</td><td class="nowrap mono" title="${escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'))}">${tail?`<span class="dim">${tailWord}</span>`:actWord?`<span class="dim">${actWord}</span>`:pz?'-':est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity)}</td>
-      <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="bar"><i style="width:${s.percentage}%"></i></div>${pipe.bars}${pstate}${actSub(s)}</td>
+    const isPaused = pz || (paused && !dl && !tail && !isForced(s));
+    const pct = Math.max(0, Math.min(100, Math.round(+s.percentage || 0)));
+    const pstate=(!dl&&!tail&&!dupHeld(s))?`<div class="pstate">${esc(isPaused?t('status.Paused','Paused'):t('status.Queued','Queued'))}</div>`:'';
+    return `<tr class="qrow${open?' open':''}" data-id="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}">${selBox}<td>${esc(s.filename||s.name)}${tail?'':forceChip(s)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.cat)}${ruleBadge(s)}${pz?' '+pzLabel:''}${tail?` <span class="dim">· ${tailWord}</span>`:''}${defer}</td><td class="nowrap numcol">${fmtMB(s.mb)}</td>
+      <td class="nowrap dim numcol"${tail?` title="${escA(t('queue.left.done','nothing left to download - every byte is in; this row is finishing'))}"`:''}>${tail?'-':fmtMB(s.mbleft)}</td><td class="nowrap mono numcol" title="${escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):isPaused?t('status.Paused','Paused'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'))}">${tail?`<span class="dim">${tailWord}</span>`:actWord?`<span class="dim">${actWord}</span>`:isPaused?`<span class="dim">${esc(t('status.Paused','Paused'))}</span>`:est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity)}</td>
+      <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="progrow"><div class="bar${isPaused?' is-paused':''}"><i style="width:${pct}%"></i></div><span class="pct">${pct}%</span></div>${pipe.bars}${pstate}${actSub(s)}</td>
       <td class="nowrap" style="text-align:end">${ctl}</td></tr>`+
       (open?`<tr class="drawer"><td colspan="7">${drawerHtml(s)}</td></tr>`:'');
   }).join('')||(qSearch?`<tr><td colspan="7" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
