@@ -291,8 +291,8 @@ body.speed-in-bar #heroCard .hero{gap:12px}
 .hdr-speed.idle .hdr-spark>canvas{opacity:0}
 /* Status pill doubles as the pause/resume button: show the action glyph. */
 .qsplit #statusPill{cursor:pointer}
-.qsplit #statusPill.off::before{content:"\25B6";font-size:9px;margin-inline-end:6px;display:inline-block}
-.qsplit #statusPill.stale::before{content:"\23F8";font-size:11px;margin-inline-end:5px;display:inline-block}
+.qsplit #statusPill.off::before{content:"\25B6\FE0E";font-size:9px;margin-inline-end:6px;display:inline-block;width:auto;height:auto;background:none;border-radius:0;animation:none;color:inherit;vertical-align:baseline}
+.qsplit #statusPill.stale::before{content:"\23F8\FE0E";font-size:11px;margin-inline-end:5px;display:inline-block;width:auto;height:auto;background:none;border-radius:0;animation:none;color:inherit;vertical-align:baseline}
 .qsplit #statusPill:hover{filter:brightness(1.15)}
 /* Title Case for top-level nav pills (labels are lowercase in i18n). */
 #navDash,#navWall,#setPill,header a[href="/manual"]{text-transform:capitalize}
@@ -6429,7 +6429,7 @@ function drawArea(cv, data, color, frac=0, floorMax=0){
   const inBar=!!cv.closest('.hdr-spark');
   const pad=inBar?2:4;
   const n=data.length;
-  if(inBar){ const hs=cv.closest('.hdr-speed'); if(hs) hs.classList.toggle('idle',!data.some(v=>v>0)); }
+  if(inBar){ const hs=cv.closest('.hdr-speed'); if(hs) hs.classList.toggle('idle',!data.some(v=>v>0.005)); }
   if(n<2){
     if(inBar){
       ctx.beginPath(); ctx.moveTo(0,h-pad); ctx.lineTo(w,h-pad);
