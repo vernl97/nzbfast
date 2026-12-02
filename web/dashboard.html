@@ -22432,17 +22432,20 @@ function paintQueueFree(){
   const ql=document.getElementById('qleft'), qlt=document.getElementById('qleftTxt');
   if(ql && qlt){
     const totLeft=parseFloat(lastQ&&lastQ.mbleft)||0;
-    qlt.textContent=lastQ?(totLeft>0?fmtMB(totLeft):'0 '+unit('GB'))+' '+t('col.left','Left'):'';
+    qlt.textContent=lastQ?(totLeft>0?fmtGB(totLeft*1048576):'0 '+unit('GB'))+' '+t('col.left','Left'):'';
   }
   const qf=document.getElementById('qfree'), qft=document.getElementById('qfreeTxt');
   if(!qf||!qft) return;
   const H=lastDiskHost;
   if(H && H.disk_total_bytes){
     const fb=H.disk_free_bytes||0, pct=100*fb/H.disk_total_bytes;
-    const dcls=(fb<25e9||pct<5)?'bad':(pct<15?'warn':'');
+    // bad only when the disk cannot hold what is still queued (or is
+    // under 25 GB); a low percentage alone on a big array is a warn.
+    const leftBytes=(parseFloat(lastQ&&lastQ.mbleft)||0)*1048576;
+    const dcls=(fb<25e9||(leftBytes>0&&fb<leftBytes))?'bad':((pct<5||pct<15)?'warn':'');
     qf.className='qstat '+(dcls||'dim')+' mono';
-    qft.textContent=t('queue.free','{gb} GB free',{gb:(fb/1e9).toFixed(1)})+(dcls?' · '+t('res.lowspace','low space'):'');
-    qf.title=t('queue.free.title','Free space on the download disk.');
+    qft.textContent=fmtGB(fb)+' '+t('queue.free.sfx','free')+(dcls?' · '+t('res.lowspace','low space'):'');
+    qf.title=fmtGB(fb)+' '+t('queue.free.of','free of')+' '+fmtGB(H.disk_total_bytes)+' ('+pct.toFixed(1)+'%)'+(H.disk_path?' '+t('queue.free.on','on')+' '+H.disk_path:'');
   } else if(lastQ && lastQ.diskspace1!=null){
     const freeGB=parseFloat(lastQ.diskspace1)||0;
     const dcls=freeGB<25?'bad':'';
