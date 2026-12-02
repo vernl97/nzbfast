@@ -269,6 +269,7 @@ header a.pill.on{background:var(--ctl-bg-on);border-color:var(--acc);color:var(-
 #sndBtn.iconbtn{display:inline-flex;align-items:center;justify-content:center;padding:5px 9px}
 #sndBtn.muted{opacity:.58}
 /* Inline throughput + sparkline + speed limit pill in the top header bar. */
+.hdr-add{height:28px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center;white-space:nowrap;flex:none}
 .hdr-speed{display:none;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
 body.speed-in-bar .hdr-speed{display:inline-flex}
 body.speed-in-bar #hdrLimitWrap,body.speed-in-bar #limitSrc{display:none!important}
@@ -447,6 +448,25 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
 #heroCard:hover #evLegend{opacity:1}
 /* Sub-navigation bar for Overview vs System & Usage + Customise layout trigger. */
 #dashSubbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:-2px 0 -2px}
+body.speed-in-bar #heroCard .hero,
+body.speed-in-bar #evLegend{display:none!important}
+body.speed-in-bar #heroCard #active{margin-top:0}
+body.speed-in-bar:not(.layoutedit) #heroCard:not(.has-active){display:none!important}
+body:not(.layoutedit) #hiddenBar.empty{display:none!important}
+.qstats{float:inline-end;display:inline-flex;align-items:center;gap:12px;margin-top:-2px;
+  text-transform:none;letter-spacing:0;font-weight:450;font-size:12.5px}
+.qstat{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.qstat .ic{opacity:.85}
+button.qstat-btn{background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);
+  padding:2px 6px;margin:-2px -6px;min-height:0;font:inherit;color:var(--dim);cursor:pointer;
+  transition:background-color .14s ease,border-color .14s ease,color .14s ease}
+button.qstat-btn:hover,button.qstat-btn:focus-visible{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
+button.qstat-btn.burn-on{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
+button.qstat-btn .burnchev{width:12px;height:12px;opacity:.65;transition:transform .16s ease}
+button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
+.qstats button.ghost{margin:0}
+.qstats #qSearch{margin:0;height:26px;padding:2px 8px;font-size:12px;font-weight:400;
+  text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
 #dashSubbar .seg{display:inline-flex;gap:3px;padding:3px;border-radius:10px;
   background:var(--surface);border:1px solid var(--line)}
 #dashSubbar .seg button{background:none;border:0;color:var(--dim);font-size:12.5px;
@@ -478,8 +498,10 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
 /* Collapsible Resources & Providers bar (Option A). */
 .sysbar{display:flex;align-items:center;gap:10px;width:100%;text-align:start;
   background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
-  padding:10px 16px;color:var(--fg);font-size:13px;font-weight:600;cursor:pointer}
-.sysbar:hover{border-color:color-mix(in srgb,var(--fg) 26%,var(--line))}
+  padding:10px 16px;color:var(--fg);font-size:13px;font-weight:600;cursor:pointer;
+  transition:border-color .14s ease,background-color .14s ease}
+.sysbar:hover{border-color:color-mix(in srgb,var(--fg) 26%,var(--line));filter:none}
+button.sysbar:active:not(:disabled){transform:none;filter:none;background:var(--surface-2)}
 .sysbar:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
 .sysbar .syschev{transition:transform .16s ease;color:var(--dim)}
 .sysbar[aria-expanded="true"] .syschev{transform:rotate(90deg)}
@@ -1045,6 +1067,10 @@ body.dense #dashview .chgrip{display:none}
 .lane .lbl{color:var(--dim);text-transform:capitalize}
 .bar{height:9px;border-radius:5px;background:var(--surface-2);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:5px;background:var(--acc);transition:width .5s ease}
+.bar.subbar{height:4px;margin-top:3px;border-radius:3px}
+.bar.subbar.verify i{background:var(--ok)}
+.bar.subbar.extract i{background:var(--acc2)}
+.pipemeta{font-size:11px;margin-top:2px;display:flex;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
 /* One line, ellipsized to the cell it sits in. width:0 keeps the nowrap
    sentence out of the auto-layout width algorithm (a 60-char whyslow
    clause would otherwise widen the Progress column to fit itself);
@@ -1206,13 +1232,13 @@ select.ctl:focus{outline:1px solid var(--acc)}
 .selwrap .selcaret{position:absolute;inset-inline-end:7px;pointer-events:none;color:var(--dim);
   width:.9em;height:.9em}
 /* Card-header toolbar (Connection tuning): floats right on desktop. */
-.h3tools{float:inline-end;margin-top:-4px;display:flex;gap:8px}
+.h3tools{float:inline-end;margin-top:-4px;display:flex;align-items:center;gap:8px}
 /* Contextual help: a quiet ? on a card header deep-links into the manual. */
 .hlp{float:inline-end;margin:1px 0 0;margin-inline-start:8px;width:17px;height:17px;line-height:16px;text-align:center;
   border:1px solid var(--line);border-radius:99px;color:var(--dim);text-decoration:none;
   font-size:11px;font-weight:600;opacity:.5;flex:none;transition:opacity .15s}
 .hlp:hover{opacity:1;color:var(--acc);border-color:var(--acc)}
-.h3tools .hlp{float:none;margin:0}
+.h3tools .hlp,.qstats .hlp{float:none;margin:0}
 #dashview .card .hlp{opacity:0}
 #dashview .card:hover .hlp,#dashview .card:focus-within .hlp,body.layoutedit #dashview .card .hlp{opacity:.65}
 #dashview .card .hlp:hover{opacity:1}
@@ -1412,12 +1438,19 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
    rules rather than bending .fsbody's two-pane grid. Deliberately BELOW
    #fsov and #keyov: an expired key mid-add puts the key modal on top of
    this one, and answering it is the way out. */
-#adov{position:fixed;inset:0;z-index:68;display:none;place-items:center;
+#adov,#nzbov{position:fixed;inset:0;z-index:68;display:none;place-items:center;
   background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
-#adov.on{display:grid}
-#admodal{background:var(--surface);border:1px solid var(--line);border-radius:14px;
+#adov.on,#nzbov.on{display:grid}
+#admodal,#nzbmodal{background:var(--surface);border:1px solid var(--line);border-radius:14px;
   width:min(520px,96vw);max-height:88vh;display:flex;flex-direction:column;
   box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+#nzbmodal{width:min(460px,96vw)}
+.nzbpickbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  padding:12px 14px;border:1px dashed var(--ctl-line);border-radius:10px;
+  background:var(--surface-2);color:var(--fg);font-size:13px;font-weight:550;cursor:pointer}
+.nzbpickbtn:hover{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--surface-2))}
+.nzbsep{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.nzbsep::before,.nzbsep::after{content:"";flex:1;height:1px;background:var(--line)}
 .adbody{padding:14px 16px;display:flex;flex-direction:column;gap:13px;overflow-y:auto}
 /* The names being added. Capped rather than unbounded: a folder drop can
    be forty files, and the controls must stay on screen. */
@@ -2191,6 +2224,7 @@ input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--war
   /* Card-header toolbar drops under the title and wraps. */
   .h3tools{float:none;margin:10px 0 0;flex-wrap:wrap}
   .h3tools select.sel{min-width:0!important;flex:1 1 140px}
+  .qstats{float:none;display:flex;flex-wrap:wrap;gap:8px 14px;margin:8px 0 0}
   /* Queue / History / Browse tables → stacked card-style rows. */
   #queue thead,#hist thead,#idx thead{display:none}
   #queue tbody tr,#hist tbody tr,#idx tbody tr{display:block;padding:10px 2px;border-top:1px solid var(--line)}
@@ -2375,6 +2409,9 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
       </span>
     </span>
   </span>
+  <button type="button" class="ghost hdr-add" id="addNzbBtn" data-i18n-title="queue.add.title"
+    title="Choose an .nzb file to download - dropping one anywhere on this page works too"
+    data-i18n="queue.add">+ Add NZB…</button>
   <!-- Indexing state belongs where it can be SEEN. -->
   <button class="ghost" id="idxPill" onclick="toggleIdxPaused()" style="display:none"></button>
   <!-- Background-subsystem chips (stats.busy). Rendered by
@@ -2547,33 +2584,20 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 
 <div class="card" id="queueCard">
   <h3 data-i18n="queue.title">Queue <span class="dim mono" id="qcount"></span>
-<!-- Placed and styled like History's #histClear, and first among the
-     floats so it lands at the same edge of the same header; the
-     free-space readout keeps its place just inside it. Hidden while
-     the queue is empty, for the same reason that one is: a button
-     whose whole job is already done is noise. -->
-<button class="ghost" id="qClear" style="float:inline-end;margin-top:-4px;margin-inline-start:10px;display:none"
-  data-snd="remove" onclick="clearQueue(this)" data-i18n-title="queue.clear.title"
-  title="Remove every download from the queue. Nothing is deleted from disk."
-  data-i18n="queue.clear">Clear queue</button>
-</h3>
-<!-- Visible add affordances. Drag-drop and body-paste still work, but
-     neither exists on touch, and the old empty-state link vanished the
-     moment one job was queued - leaving a tablet with no way to add a
-     second NZB. The click delegator has listened for #addNzbBtn since
-     the empty-state link shipped; the button itself was never added. -->
-<div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
-  <button class="ghost mini" id="addNzbBtn" data-i18n-title="queue.add.title" title="Choose an .nzb file to download - dropping one anywhere on this page works too" data-i18n="queue.add">+ Add NZB…</button>
-  <input class="txt" id="addLink" data-i18n-placeholder="queue.link.ph" placeholder="or paste an nzblnk: link here" aria-label="or paste an nzblnk: link here" style="flex:1;min-width:0;max-width:340px" spellcheck="false">
-  <!-- GitHub #97: search the WHOLE queue, not the page on screen. The
-       daemon matches (SAB's search= on the queue read, the same names
-       the history search matches), so it reaches row 9,000 of a queue
-       the page only holds 250 of. Static markup, never re-rendered, so
-       a poll cannot take the caret. -->
+<span class="qstats" id="qstats">
+  <button type="button" class="qstat qstat-btn dim mono" id="qleft" onclick="toggleBurnChart()" aria-expanded="false"
+    title="What is still to download across the whole queue - click to show or hide the burn-down chart"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg><span id="qleftTxt"></span><svg class="ic burnchev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+  <span class="qstat dim mono" id="qfree"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drive"/></svg><span id="qfreeTxt"></span></span>
+  <!-- GitHub #97: search the WHOLE queue, not the page on screen. -->
   <input id="qSearch" class="mini" type="search" data-i18n-placeholder="queue.search" placeholder="search queue…" aria-label="search queue…"
     oninput="setQSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';setQSearch('')}"
-    spellcheck="false" style="margin-inline-start:auto;max-width:180px;min-width:0">
-</div>
+    spellcheck="false">
+  <button class="ghost" id="qClear" style="display:none"
+    data-snd="remove" onclick="clearQueue(this)" data-i18n-title="queue.clear.title"
+    title="Remove every download from the queue. Nothing is deleted from disk."
+    data-i18n="queue.clear">Clear queue</button>
+</span>
+</h3>
   <div class="chartwrap" style="height:52px;margin-bottom:8px;display:none"><canvas id="burnChart" data-i18n-title="queue.burn.title" title="What is still to download across the whole queue - the burn-down to zero"></canvas></div>
   <div id="qspace" class="warn" style="display:none;font-size:12.5px;margin-bottom:8px"></div>
   <!-- U8: no blanket dim - each row classes itself (warn for a real
@@ -2676,7 +2700,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 
 <div class="card" id="watchCard">
   <h3 data-i18n="watch.title">Watchlist <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400" data-i18n="watch.sub">· auto-grab &amp; quality upgrades</span>
-    <button class="ghost" style="float:inline-end;margin-top:-4px" onclick="watchCheckNow(this)" data-i18n="watch.check">Check now</button></h3>
+    <span class="h3tools"><button class="ghost" onclick="watchCheckNow(this)" data-i18n="watch.check">Check now</button></span></h3>
   <div id="wlStatus" class="dim" style="font-size:12.5px;margin-bottom:9px"></div>
   <div id="wlCal" style="display:none;margin-bottom:12px"></div>
   <div id="wlGiveup" style="display:none;margin-bottom:12px"></div>
@@ -3341,7 +3365,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="download" data-sk="diversity" id="divCard">
-  <h3 data-i18n="div.title">Server diversity <button class="ghost" style="float:inline-end;margin-top:-4px" onclick="runDiv(this)" data-i18n="div.analyse">Analyze</button></h3>
+  <h3 data-i18n="div.title">Server diversity <span class="h3tools"><button class="ghost" onclick="runDiv(this)" data-i18n="div.analyse">Analyze</button></span></h3>
   <div id="divOut" class="dim" style="font-size:13px" data-i18n="div.blurb">Checks whether your providers are really the same network under
     different brands, or genuinely different sources. Different sources are what rescue a post one of them is missing.</div>
 </div>
@@ -4065,7 +4089,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="system" data-sk="log" id="logCard">
-  <h3 data-i18n="log.title">Log <span style="float:inline-end;margin-top:-4px;display:inline-flex;gap:6px;align-items:center">
+  <h3 data-i18n="log.title">Log <span class="h3tools" style="gap:6px">
     <select class="sel" id="logView" onchange="renderLog()" data-i18n-title="log.view.title" title="choose which lines the pane shows, and what Export saves" aria-label="choose which lines the pane shows, and what Export saves">
       <option value="all" data-i18n="log.view.all">everything</option>
       <option value="app" data-i18n="log.view.app">app, without the indexer</option>
@@ -4177,6 +4201,29 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
     <span class="grow"></span>
     <button class="ghost" onclick="adCancel()" data-i18n="btn.cancel">Cancel</button>
     <button id="adok" onclick="adOk()" data-i18n="add.ok">Add</button>
+  </div>
+</div></div>
+<div id="nzbov" onclick="if(event.target===this)nzbModalClose()"><div id="nzbmodal" role="dialog" aria-modal="true" aria-labelledby="nzbtitle">
+  <div class="fshead"><b id="nzbtitle">Add NZB</b><span class="grow"></span>
+    <button type="button" class="ghost mini" onclick="nzbModalClose()" data-i18n-title="btn.close.title"
+      title="Close this panel" aria-label="Close this panel">✕</button></div>
+  <div class="adbody">
+    <button type="button" class="nzbpickbtn" id="nzbPickBtn" onclick="nzbModalPick()">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg>
+      <span>Choose .nzb file…</span>
+    </button>
+    <div class="nzbsep"><span>or</span></div>
+    <div class="adfield">
+      <label for="addLink">URL or nzblnk: link</label>
+      <input class="txt" id="addLink" type="text" autocomplete="off" spellcheck="false"
+        placeholder="https://… or nzblnk:?h=…" aria-label="URL or nzblnk: link"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();nzbModalSubmit()}">
+    </div>
+  </div>
+  <div class="adfoot">
+    <span class="grow"></span>
+    <button type="button" class="ghost" onclick="nzbModalClose()" data-i18n="btn.cancel">Cancel</button>
+    <button type="button" id="nzbAddGo" onclick="nzbModalSubmit()" data-i18n="add.ok">Add</button>
   </div>
 </div></div>
 <!-- API-key entry (TODO §129 phase 0b). This used to be a bare
@@ -4845,7 +4892,7 @@ function injectHelp(){
     } else a.dataset.i18nTitle='hlp.title';
     a.onclick=e=>{ if(e.metaKey||e.ctrlKey||e.shiftKey||e.button) return;
       e.preventDefault(); openHelp(anchor); };
-    (h3.querySelector('.h3tools')||h3).appendChild(a);
+    (h3.querySelector('.h3tools,.qstats')||h3).appendChild(a);
   }
   injectCardLinks();
   // The header 📖 pill opens the drawer at the manual's top, too.
@@ -6298,7 +6345,9 @@ function drawArea(cv, data, color, frac=0, floorMax=0){
   g.addColorStop(0,color+(inBar?'68':'55')); g.addColorStop(1,color+(inBar?'20':'05'));
   ctx.fillStyle=g; ctx.fill();
   ctx.beginPath();
-  for(let i=s0;i<n;i++) i>s0?ctx.lineTo(x(i),y(data[i])):ctx.moveTo(x(i),y(data[i]));
+  const padLeft=inBar && x(s0)>0;
+  if(padLeft){ ctx.moveTo(0,y(0)); ctx.lineTo(x(s0),y(0)); }
+  for(let i=s0;i<n;i++) (i>s0||padLeft)?ctx.lineTo(x(i),y(data[i])):ctx.moveTo(x(i),y(data[i]));
   ctx.strokeStyle=color; ctx.lineWidth=inBar?1.6:2; ctx.lineJoin='round'; ctx.stroke();
   return {ctx,x,y,w,h,s0};
 }
@@ -6544,10 +6593,11 @@ function dismissEvTip(){
   const el=document.getElementById('evTip');
   if(!el) return;
   el.style.display='none'; el.replaceChildren(); delete el.dataset.on;
+  syncHeroActive();
 }
 function renderEvTip(){
   const el=document.getElementById('evTip');
-  if(!el || el.dataset.on || localStorage.evKeySeen) return;
+  if(!el || el.dataset.on || localStorage.evKeySeen || speedPos()==='bar') return;
   // Onboarding owns the screen while it is up, and the hero is not what
   // it is asking about. Same guard the layout nudge uses.
   const b=document.body.classList;
@@ -6577,6 +6627,7 @@ function renderEvTip(){
   // retires the sentence that asked for it.
   const cv=document.getElementById('speedChart');
   if(cv) cv.addEventListener('mouseenter', dismissEvTip, {once:true});
+  syncHeroActive();
 }
 // Stacked area of per-provider rates (same right-anchored scroll).
 function drawStacked(cv, rows, frac=0){
@@ -6715,10 +6766,11 @@ function setHeroHist(on){
 }
 function drawHistogram(){
   const cv=document.getElementById('histChart');
-  if(!heroHist()){ cv.parentElement.style.display='none'; return; }
+  if(!heroHist()){ cv.parentElement.style.display='none'; syncHeroActive(); return; }
   const s=speedHist.filter(v=>v>0.5);
-  if(s.length<10){ cv.parentElement.style.display='none'; return; }
+  if(s.length<10){ cv.parentElement.style.display='none'; syncHeroActive(); return; }
   cv.parentElement.style.display='';
+  syncHeroActive();
   const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
   const B=16, peak=Math.max(...s), axisH=12, topPad=11, bw=w/B;
   const buckets=new Array(B).fill(0);
@@ -6785,9 +6837,25 @@ let burnLive=false;
 // The whole queue's declared size in MiB (the header's `mb`), refreshed
 // every poll: the burn-down's 100%.
 let burnTotal=0;
+function isBurnOpen(){ try{ return localStorage.nzbfastBurnOpen==='1'; }catch(_){ return false; } }
+function syncBurnToggle(){
+  const ql=document.getElementById('qleft');
+  if(!ql) return;
+  const open=isBurnOpen();
+  ql.setAttribute('aria-expanded', open?'true':'false');
+  ql.classList.toggle('burn-on', open);
+}
+function toggleBurnChart(){
+  const next=!isBurnOpen();
+  try{ localStorage.nzbfastBurnOpen=next?'1':'0'; }catch(_){}
+  syncBurnToggle();
+  drawBurn(burnLive?chartFrac:0);
+  if(typeof applyDenseMasonry==='function') applyDenseMasonry();
+}
 function drawBurn(frac=0){
   const cv=document.getElementById('burnChart');
-  if(burnHist.length<3){ cv.parentElement.style.display='none'; return; }
+  if(!cv) return;
+  if(!isBurnOpen() || burnHist.length<3){ cv.parentElement.style.display='none'; return; }
   cv.parentElement.style.display='';
   // WHAT THE HEIGHT MEANS. drawArea scales to the tallest sample in view
   // when nothing tells it otherwise, and a burn-down has a natural scale
@@ -7351,6 +7419,7 @@ async function tick(){
         `<span class="bad">${esc(t('status.keyneeded','API key needed'))}</span> `
         +`<span class="dim">${esc(t('key.needed','This daemon needs its API key before the dashboard can show anything. Settings > Security has it on the machine running nzbfast.'))}</span> `
         +`<button class="ghost mini" onclick="reenterKey()">${esc(t('key.enter','Enter key'))}</button>`);
+      syncHeroActive();
       if(wasOffline){ wasOffline=false; snd('conn', true); say('conn',t('say.connBack','Connection restored.')); }
       return;
     }
@@ -7691,6 +7760,7 @@ async function tick(){
            'nothing running · {n} item held or paused',
            'nothing running · {n} items held or paused')}</span>`);
     } else setHtml('active','');
+    syncHeroActive();
 
     document.getElementById('qcount').textContent=qCount(q)
       ?`${tn('queue.count',qCount(q),'{n} item','{n} items')}${runLeft>0&&mbps>0?` · ${t('queue.timeleft','{t} left',{t:fmtEta(runLeft/mbps)})}`:''}`:'';
@@ -7807,6 +7877,7 @@ async function tick(){
       `<span class="bad">${esc(t('status.daemonDown','daemon unreachable'))}</span> `
       +`<span class="dim">${esc(t('status.daemonDown.retry','still trying, every {s} s',{s:PERIOD}))}</span> `
       +`<button class="ghost mini" onclick="tick()">${esc(t('status.daemonDown.now','try now'))}</button>`);
+    syncHeroActive();
     if(!wasOffline){ wasOffline=true; snd('conn', false); say('conn',t('say.connLost','Connection to nzbfast lost.')); }
   }finally{ ticking=false; }
 }
@@ -10037,21 +10108,14 @@ function pipeline(s,mbps,queued,done,failed){
   // Session tiles: non-redundant figures only (Queue/History counts sit in
   // the cards right underneath, and Disk free lives here once).
   const totalBytes=(s.servers||[]).reduce((a,x)=>a+(x.bytes||0),0);
+  lastSessionBytes=totalBytes;
+  lastDiskHost=s.host||null;
+  paintQueueFree();
+  renderSpeedEquiv();
   const peak=Math.max(...speedHist,0);
   const kpis=[
     [t('tile.downloaded','Downloaded'), gb(totalBytes)+" <small>"+unit('GB')+"</small>", t('tile.session','this session')],
   ];
-  if(s.host && s.host.disk_total_bytes){
-    const fb=s.host.disk_free_bytes||0, pct=100*fb/s.host.disk_total_bytes;
-    const dcls=(fb<25e9||pct<5)?'bad':(pct<15?'warn':'');
-    kpis.push([t('tile.diskfree','Disk free'), `<span class="${dcls}">${esc(fmtBytes(fb))}</span>`,
-      dcls?`<span class="${dcls}">${t('res.lowspace','low space')}</span>`:'']);
-  } else if(lastQ && lastQ.diskspace1!=null){
-    const freeGB=parseFloat(lastQ.diskspace1)||0;
-    const dcls=freeGB<25?'bad':'';
-    kpis.push([t('tile.diskfree','Disk free'), `<span class="${dcls}">${freeGB.toFixed(1)} <small>${unit('GB')}</small></span>`,
-      dcls?`<span class="${dcls}">${t('res.lowspace','low space')}</span>`:'']);
-  }
   if(health!=null){
     kpis.push([t('tile.verify','Verify health'), num(s.verify.blocks_bad?Math.min(health,99.99):health,health>=100?0:2)+'<small>%</small>', (s.verify.blocks_bad?t('tile.badblocks','{n} bad blocks',{n:s.verify.blocks_bad}):t('tile.clean','clean'))]);
   } else if(peak>0.5){
@@ -10082,18 +10146,10 @@ function pipeline(s,mbps,queued,done,failed){
     drawRes();
   } else rc.style.display='none';
 
-  // Pipeline lanes.
+  // Pipeline lanes are shown inline on the active queue row; keep the
+  // standalone card hidden so it never duplicates the active job.
   const pc=document.getElementById('pipecard');
-  if(s.active){
-    pc.style.display='';
-    let L=lane('',t('lane.download','downloading'),s.downloaded,s.total,`${gb(s.downloaded)} / ${gb(s.total)} ${unit('GB')}`);
-    if(s.verify && s.verify.blocks_total>0)
-      L+=lane('verify',t('lane.verify','verifying'),s.verify.blocks_done,s.verify.blocks_total,
-        `${s.verify.blocks_done}/${s.verify.blocks_total} ${t('lane.blk','blk')}${s.verify.blocks_bad?` · <span class="bad">${t('lane.bad','{n} bad',{n:s.verify.blocks_bad})}</span>`:''}`);
-    const ew=(s.files||[]).reduce((a,f)=>a+f.written,0), es=(s.files||[]).reduce((a,f)=>a+f.size,0);
-    if(es>0) L+=lane('extract',t('lane.extract','unpacking'),ew,es,`${gb(ew)} / ${gb(es)} ${unit('GB')}`);
-    setHtml('lanes',L);
-  } else pc.style.display='none';
+  if(pc) pc.style.display='none';
 
   // Providers: live rate, utilization, share.
   const provc=document.getElementById('provcard'), servers=s.servers||[];
@@ -10704,6 +10760,33 @@ function actLine(s){
   }
   return '';
 }
+function pipeInlineHtml(s){
+  const st=lastStats;
+  if(!st||!st.active) return {bars:'',tip:''};
+  const parts=[`${t('lane.download','downloading')} ${gb(st.downloaded)} / ${gb(st.total)} ${unit('GB')}`];
+  let bars='', meta=[];
+  const v=st.verify;
+  if(v && v.blocks_total>0){
+    const vpct=Math.min(100, v.blocks_done*100/v.blocks_total);
+    parts.push(`${t('lane.verify','verifying')} ${v.blocks_done}/${v.blocks_total} ${t('lane.blk','blk')}${v.blocks_bad?` · ${t('lane.bad','{n} bad',{n:v.blocks_bad})}`:''}`);
+    if(v.blocks_done>0){
+      bars+=`<div class="bar subbar verify"><i style="width:${vpct}%"></i></div>`;
+      meta.push(`<span>${esc(t('lane.verify','verifying'))} ${Math.round(vpct)}%${v.blocks_bad?` · <span class="bad">${esc(t('lane.bad','{n} bad',{n:v.blocks_bad}))}</span>`:''}</span>`);
+    }
+  }
+  const ew=(st.files||[]).reduce((a,f)=>a+(f.written||0),0);
+  const es=(st.files||[]).reduce((a,f)=>a+(f.size||0),0);
+  if(es>0){
+    const epct=Math.min(100, ew*100/es);
+    parts.push(`${t('lane.extract','unpacking')} ${gb(ew)} / ${gb(es)} ${unit('GB')}`);
+    if(ew>0){
+      bars+=`<div class="bar subbar extract"><i style="width:${epct}%"></i></div>`;
+      meta.push(`<span>${esc(t('lane.extract','unpacking'))} ${Math.round(epct)}%</span>`);
+    }
+  }
+  if(meta.length) bars+=`<div class="dim pipemeta">${meta.join('')}</div>`;
+  return {bars, tip:parts.join(' · ')};
+}
 function actSub(s){
   const txt=actLine(s);
   // §129 4b: when the attribution engine has a shortfall verdict for
@@ -11062,11 +11145,8 @@ function renderQueue(){
   // mid-drag must not leave a button offering to clear nothing.
   const qc=document.getElementById('qClear');
   if(qc) qc.style.display=qCount(lastQ)?'':'none';
-  // TODO 309(b): the hover half of the pause warning, repainted here
-  // because this runs on every poll and already holds `lastQ`. Above the
-  // drag guard with the other numbers: what pausing costs keeps moving
-  // while a row is mid-drag.
   paintPauseHint();
+  paintQueueFree();
   // The queue-wide forecast comes off the header now. It used to be
   // summed here over every slot, which a PAGE cannot do - and the
   // banner below names a figure ("this queue needs about N GB"), so a
@@ -11325,9 +11405,10 @@ function renderQueue(){
     // §129 2f: the checkbox renders its state straight from the Set, so
     // selection survives every setHtml tbody re-render by construction.
     const selBox=`<td class="selcol" onclick="selCellClick(event,'q',this)" ondblclick="event.stopPropagation()"><input type="checkbox" class="rowsel" data-sel="${s.nzo_id}"${qSel.has(s.nzo_id)?' checked':''} onclick="selClick(event,'q',this)" aria-label="${escA(t('sel.row','Select {name}',{name:s.filename||s.name}))}"></td>`;
+    const pipe=dl?pipeInlineHtml(s):{bars:'',tip:''};
     return `<tr class="qrow${open?' open':''}" data-id="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}">${selBox}<td>${esc(s.filename||s.name)}${tail?'':forceChip(s)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.cat)}${originGlyph(s.origin)}${ruleBadge(s)}${pz?' '+pzLabel:''}${tail?` <span class="dim">· ${tailWord}</span>`:''}${defer}</td><td class="nowrap">${fmtMB(s.mb)}</td>
       <td class="nowrap dim"${tail?` title="${escA(t('queue.left.done','nothing left to download - every byte is in; this row is finishing'))}"`:''}>${tail?'-':fmtMB(s.mbleft)}</td><td class="nowrap mono" title="${escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'))}">${tail?`<span class="dim">${tailWord}</span>`:actWord?`<span class="dim">${actWord}</span>`:pz?'-':est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity)}</td>
-      <td><div class="bar"><i style="width:${s.percentage}%"></i></div>${actSub(s)}</td>
+      <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="bar"><i style="width:${s.percentage}%"></i></div>${pipe.bars}${actSub(s)}</td>
       <td class="nowrap" style="text-align:end">${ctl}</td></tr>`+
       (open?`<tr class="drawer"><td colspan="7">${drawerHtml(s)}</td></tr>`:'');
   }).join('')||(qSearch?`<tr><td colspan="7" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
@@ -14953,7 +15034,7 @@ addEventListener('keydown', e=>{ if(e.key==='Escape'){
   // handlers for one key means the second sees a dialog the first has
   // already closed, and falls through to exactly the chain this guards.
   if(askCancel()) return;
-  closeMenu(true); fsClose(); adCancel(); gbClose(); cuClose(); fuClose(); keyCancel(); shClose(); pvClose(); impCancel(); } });
+  closeMenu(true); fsClose(); adCancel(); nzbModalClose(); gbClose(); cuClose(); fuClose(); keyCancel(); shClose(); pvClose(); impCancel(); } });
 // Arrow-walk the open menu. Wraps at both ends, the way a menu should.
 function menuKey(e){
   const m=document.getElementById('ctxmenu'); if(!m) return;
@@ -16132,9 +16213,15 @@ function eventsNearSample(i){
       ? `<br><span style="color:var(--ok)">\u25cf</span> ${esc(t('chart.prefetch','early start {r}',{r:fmtRate(pf)}))}`
         +` <span class="dim">${esc(t('chart.prefetch.total','· {r} on the line',{r:fmtRate(v+pf)}))}</span>`
       : '';
+    const lg=(speedPos()==='bar'&&poolEvents.length)?document.getElementById('evLegend'):null;
+    const evKeyHtml=lg?`<div style="display:flex;flex-wrap:wrap;gap:2px 8px;border-top:1px solid var(--line);margin-top:5px;padding-top:4px;font-size:10px;color:var(--dim)">${lg.innerHTML}</div>`:'';
     tip.innerHTML=`${fmtRate(v)}${pk}${pfLine}<br><span class="dim">${ago===0?t('chart.now','now'):t('chart.ago','{n}s ago',{n:ago})}</span>`
-      +eventsNearSample(i);
-    tip.style.left=(e.clientX+12)+'px'; tip.style.top=(e.clientY-8)+'px'; tip.style.opacity='1';
+      +eventsNearSample(i)+evKeyHtml;
+    tip.style.opacity='1';
+    const tw=tip.offsetWidth||180, th=tip.offsetHeight||40;
+    const tx=Math.min(e.clientX+12, Math.max(8, window.innerWidth-tw-8));
+    const ty=Math.min(Math.max(8, e.clientY-8), Math.max(8, window.innerHeight-th-8));
+    tip.style.left=tx+'px'; tip.style.top=ty+'px';
   });
   cv.addEventListener('mouseleave', ()=>tip.style.opacity='0');
 })();
@@ -17545,6 +17632,7 @@ addEventListener('drop', e=>{
   (async()=>{
     const picked=entries.length ? await _walkEntries(entries) : flat;
     const files=await _expandDropped(picked);
+    nzbModalClose();
     if(files.length) uploadNzbs(files, stream);
     else if(!picked.length) toast(t('toast.onlynzb','Only .nzb files can be added.'), true);
   })();
@@ -17554,7 +17642,11 @@ if(_pick) _pick.addEventListener('change', async ()=>{
   if(_pick.files.length){ const f=await _expandDropped([..._pick.files]); if(f.length) uploadNzbs(f); }
   _pick.value='';
 });
-addEventListener('click', e=>{ if(e.target && (e.target.classList?.contains('idlepick')||e.target.id==='addNzbBtn')) _pick.click(); });
+addEventListener('click', e=>{
+  if(!e.target) return;
+  if(e.target.closest?.('#addNzbBtn')) nzbModalOpen();
+  else if(e.target.classList?.contains('idlepick')) _pick.click();
+});
 
 // ---- Installed-app extras ------------------------------------------
 // Two Chromium-PWA features. Both are no-ops in a plain tab, in the mac
@@ -17656,21 +17748,54 @@ async function addNzblnk(link){
     tick();
   }catch(e){ toast(e.message, true); }
 }
-// The visible link field beside Add NZB: the body-paste handler below
-// cannot fire on touch (nothing outside a field can receive a paste
-// there), so this is the affordance that makes nzblnk reachable at all
-// on a tablet - and the discoverable one everywhere else.
-{
-  const box=document.getElementById('addLink');
-  const take=()=>{
-    const v=box.value.trim();
-    if(!v) return;
-    if(isNzblnk(v)){ addNzblnk(v); box.value=''; }
-    else toast(t('toast.notlink','That is not an nzblnk: link. For an .nzb file, use Add NZB or drop it here.'), true);
-  };
-  box.addEventListener('keydown', e=>{ if(e.key==='Enter') take(); });
-  // A paste should just work without an extra Enter.
-  box.addEventListener('paste', ()=>setTimeout(take, 0));
+// The visible link field in the Add NZB dialog plus direct paste/drop
+// support across the page.
+function isHttpUrl(s){ return /^\s*https?:\/\/\S+/i.test(s||''); }
+async function addNzbUrl(url){
+  const clean=url.trim();
+  toast('Fetching NZB URL…');
+  try{
+    const j=await api('addurl', `&name=${encodeURIComponent(clean)}`, null, true);
+    if(!j.status){
+      toast(tErr(j.error)||t('err.rejected','rejected'), true);
+      return;
+    }
+    const held=(j.held||[]).length;
+    (j.nzo_ids||[]).forEach(id=>addedSaid.add(id));
+    snd('added'); say('added', t('say.added','Download added: {name}.',{name:sayShort(clean)}));
+    toast(held
+      ? t('toast.addedHeld','Added, but held as a duplicate of something you already have: it waits, paused, until that copy fails. Use ⏫ on the row to download it anyway.')
+      : tn('toast.added',1,'Added {n} download to the queue.','Added {n} downloads to the queue.'));
+    tick();
+  }catch(e){ toast(e.message, true); }
+}
+function nzbModalOpen(){
+  const ov=document.getElementById('nzbov'), box=document.getElementById('nzbmodal'), inp=document.getElementById('addLink');
+  if(!ov||!box) return;
+  if(inp) inp.value='';
+  ov.classList.add('on');
+  modalOpen(box, inp);
+}
+function nzbModalClose(){
+  const ov=document.getElementById('nzbov'), box=document.getElementById('nzbmodal'), inp=document.getElementById('addLink');
+  if(ov) ov.classList.remove('on');
+  if(box) modalClose(box);
+  if(inp) inp.value='';
+}
+function nzbModalPick(){
+  nzbModalClose();
+  if(_pick) _pick.click();
+}
+function nzbModalSubmit(){
+  const inp=document.getElementById('addLink');
+  const v=(inp&&inp.value||'').trim();
+  if(!v){ if(inp) inp.focus(); return; }
+  if(isNzblnk(v)){ nzbModalClose(); addNzblnk(v); }
+  else if(isHttpUrl(v)){ nzbModalClose(); addNzbUrl(v); }
+  else{
+    toast('Enter an http(s):// URL or nzblnk: link.', true);
+    if(inp) inp.focus();
+  }
 }
 // Paste anywhere that is not a field the user is typing into.
 addEventListener('paste', e=>{
@@ -17689,6 +17814,7 @@ addEventListener('drop', e=>{
   const text=e.dataTransfer.getData('text/uri-list')||e.dataTransfer.getData('text')||'';
   if(!isNzblnk(text)) return;
   e.preventDefault(); _dragN=0; _dz.classList.remove('on');
+  nzbModalClose();
   addNzblnk(text);
 });
 
@@ -21576,7 +21702,7 @@ function renderSetupSteps(c){
 // preference system with two doors. Labels come straight from each
 // card's (translated) h3, so a card renamed or added later shows up
 // here by existing, with no second list to keep in sync.
-const LOOK_CARDS=['rescard','provcard','pipecard','watchCard','browseCard'];
+const LOOK_CARDS=['rescard','provcard','watchCard','browseCard'];
 function welcomeLookIds(){
   return LOOK_CARDS.filter(id=>document.getElementById(id))
     // Cards a body class already suppresses (indexer off) stay out of
@@ -22080,6 +22206,32 @@ function renderSpeedNumber(){
 // targetSpeed, not shownSpeed: the tween is still gliding down for a
 // second after a job ends, and the line should go when the download
 // does, not trail it.
+let lastSessionBytes=0, lastDiskHost=null, lastSysArgs=null;
+function paintQueueFree(){
+  const ql=document.getElementById('qleft'), qlt=document.getElementById('qleftTxt');
+  if(ql && qlt){
+    const totLeft=parseFloat(lastQ&&lastQ.mbleft)||0;
+    qlt.textContent=lastQ?(totLeft>0?fmtMB(totLeft):'0 '+unit('GB'))+' '+t('col.left','Left'):'';
+  }
+  const qf=document.getElementById('qfree'), qft=document.getElementById('qfreeTxt');
+  if(!qf||!qft) return;
+  const H=lastDiskHost;
+  if(H && H.disk_total_bytes){
+    const fb=H.disk_free_bytes||0, pct=100*fb/H.disk_total_bytes;
+    const dcls=(fb<25e9||pct<5)?'bad':(pct<15?'warn':'');
+    qf.className='qstat '+(dcls||'dim')+' mono';
+    qft.textContent=t('queue.free','{gb} GB free',{gb:(fb/1e9).toFixed(1)})+(dcls?' · '+t('res.lowspace','low space'):'');
+    qf.title=t('queue.free.title','Free space on the download disk.');
+  } else if(lastQ && lastQ.diskspace1!=null){
+    const freeGB=parseFloat(lastQ.diskspace1)||0;
+    const dcls=freeGB<25?'bad':'';
+    qf.className='qstat '+(dcls||'dim')+' mono';
+    qft.textContent=t('queue.free','{gb} GB free',{gb:freeGB.toFixed(1)})+(dcls?' · '+t('res.lowspace','low space'):'');
+    qf.title=t('queue.free.title','Free space on the download disk.');
+  } else {
+    qft.textContent='';
+  }
+}
 function renderSpeedEquiv(){
   const el=document.getElementById('speedEquiv');
   const eq = (!UNIT_BITS && targetSpeed>0) ? bitsEquivalent(shownSpeed) : '';
@@ -22089,6 +22241,7 @@ function renderSpeedEquiv(){
   if(sm){
     const parts=[t('hero.throughput','Throughput')];
     if(s) parts.push(s);
+    parts.push(`${t('tile.downloaded','Downloaded')} ${gb(lastSessionBytes)} ${unit('GB')}`);
     sm.title=parts.join(' · ');
   }
 }
@@ -22285,6 +22438,18 @@ function layoutPrefs(){
   return {v:4, order:[], hidden:[], chartH:{}, density:{}, cols:{}, stack:{}, balance:false, speedPos:'bar'};
 }
 function speedPos(){ return layoutPrefs().speedPos==='card'?'card':'bar'; }
+function syncHeroActive(){
+  const hc=document.getElementById('heroCard'); if(!hc) return;
+  const act=document.getElementById('active');
+  const tip=document.getElementById('evTip');
+  const hist=document.getElementById('histChart');
+  const histShown=!!(hist&&hist.parentElement&&hist.parentElement.style.display!=='none');
+  const qHidden=!!document.getElementById('queueCard')?.classList.contains('userhidden');
+  const has=speedPos()==='bar'
+    ? !!(histShown || (qHidden && act && act.childNodes.length))
+    : !!((act&&act.childNodes.length)||(tip&&tip.style.display!=='none')||histShown);
+  hc.classList.toggle('has-active', has);
+}
 function applySpeedPos(){
   const inBar=speedPos()==='bar';
   document.body.classList.toggle('speed-in-bar', inBar);
@@ -22295,6 +22460,8 @@ function applySpeedPos(){
   if(cv && cvDst && cv.parentElement!==cvDst) cvDst.insertBefore(cv, cvDst.firstChild);
   const lsDst=document.getElementById(inBar?'spdDrop':'hdrLimitWrap');
   if(ls && lsDst && ls.parentElement!==lsDst) lsDst.appendChild(ls);
+  syncHeroActive();
+  if(lastSysArgs) updateSysSummary(...lastSysArgs);
   const sel=document.getElementById('s_speedpos');
   if(sel) sel.value=inBar?'bar':'card';
   const btn=document.getElementById('layoutSpeedBtn');
@@ -22337,6 +22504,7 @@ function toggleSysDrawer(){
   setSysOpen(dash.classList.contains('syscollapsed'), true);
 }
 function updateSysSummary(H, servers, srefs, agg){
+  lastSysArgs=[H, servers, srefs, agg];
   const bar=document.getElementById('sysBar'), sum=document.getElementById('sysSummary');
   if(!bar||!sum) return;
   const rc=document.getElementById('rescard'), pc=document.getElementById('provcard');
@@ -22985,7 +23153,7 @@ function movableCards(){
   // which folds it in by id - so "not movable" is exactly what this
   // exclusion means, and no more.
   return [...document.querySelectorAll('#dashview>.card')]
-    .filter(c=>c.id && c.id!=='welcomeCard' && c.id!=='heroCard');
+    .filter(c=>c.id && c.id!=='welcomeCard' && c.id!=='heroCard' && c.id!=='pipecard');
 }
 // A card can be off the dashboard for reasons that are nothing to do
 // with the user's own layout: a body class the app sets, or an inline
@@ -23068,6 +23236,7 @@ function hideCard(id, on){
   saveLayoutPrefs(p);
   const c=document.getElementById(id);
   if(c) c.classList.toggle('userhidden', on);
+  if(id==='queueCard') syncHeroActive();
   renderHiddenBar();
   renderCardMgr();
   dismissLayoutTip();
@@ -23096,6 +23265,7 @@ function barLink(text, title, fn){
 function renderHiddenBar(){
   const bar=document.getElementById('hiddenBar'), p=layoutPrefs();
   const hid=p.hidden.filter(id=>document.getElementById(id));
+  bar.classList.toggle('empty', !hid.length);
   // Nothing hidden. Three outcomes, and which one you get turns on
   // whether this device has card tools at all.
   if(!hid.length){
@@ -24002,6 +24172,7 @@ function initLayout(){
 applyCardArrangement();
 initLayout();
 applySpeedPos();
+syncBurnToggle();
 // Not inside initLayout: on a touch pointer that returns early, and the
 // Settings row still has to be hidden rather than left offering a mode
 // with no controls behind it.
