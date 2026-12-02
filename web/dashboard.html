@@ -423,7 +423,7 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
    the hint text inside its own card, so twenty sections offered nothing
    to scan by. The title takes --fg; --dim is left to the trailing hint
    spans, which is the distinction that was missing. */
-.card h3{margin:0 0 12px;font-size:14px;letter-spacing:.005em;color:var(--fg);font-weight:650}
+.card h3{display:flow-root;margin:0 0 12px;font-size:14px;letter-spacing:.005em;color:var(--fg);font-weight:650}
 .card h3 .dim{font-weight:400}
 .hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 /* The number block has a floor width and tabular digits so a growing
@@ -464,7 +464,7 @@ button.qstat-btn:hover,button.qstat-btn:focus-visible{color:var(--fg);background
 button.qstat-btn.burn-on{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
 button.qstat-btn .burnchev{width:12px;height:12px;opacity:.65;transition:transform .16s ease}
 button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
-.qstats button.ghost{margin:0}
+.qstats button.ghost{margin:0;height:26px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center}
 .qstats #qSearch{margin:0;height:26px;padding:2px 8px;font-size:12px;font-weight:400;
   text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
 #dashSubbar .seg{display:inline-flex;gap:3px;padding:3px;border-radius:10px;
@@ -1164,12 +1164,28 @@ tr.drawer:hover{background:transparent}
 .drow .jfst{flex:0 0 auto;min-width:66px;text-align:end;font-size:11.5px}
 .drow .jfpr{flex:0 0 auto;margin:0;padding:0 5px;font-size:11px;line-height:1.5}
 .drow.jfrec .dname{opacity:.7}
-.jfhead{font-size:11px;color:var(--dim);margin:0 0 3px}
+.jfhead{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;font-weight:500;color:var(--dim);margin:0 0 5px}
 .jfhead.two{margin-top:9px;padding-top:7px;border-top:1px dashed var(--line)}
-.jfmore{margin:4px 0 2px;margin-inline-start:0}
+.jfmore{margin:4px 0 2px;margin-inline-start:0;display:inline-flex;align-items:center;gap:4px}
 .dsrv{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:12px;color:var(--dim)}
 .dsrv b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
 .dgrid{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:12.5px;max-width:420px}
+.dmeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12.5px}
+.dmeta-item{display:inline-flex;align-items:center;gap:5px}
+.dmeta-lbl{color:var(--dim);font-size:11.5px}
+.dmeta-nzb{font-size:11.5px;color:var(--dim);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsec{margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+.dhealth{margin-top:9px;font-size:12px}
+.dhealth-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.dhealth-status{display:inline-flex;align-items:center;gap:5px;font-weight:500}
+.dhealth-det{margin-top:6px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--line);font-size:11.5px;color:var(--dim);line-height:1.45}
+.dhealth-det .dsrv{margin-top:0;margin-bottom:6px}
+.dchev{transition:transform .14s ease}
+.dchev.open{transform:rotate(90deg)}
+.dfoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+.dfoot .ghost.mini{margin:0;display:inline-flex;align-items:center;gap:5px}
+.dfoot .ghost.mini.dfoot-end{margin-inline-start:auto}
+.dfoot-note{font-size:11.5px;color:var(--dim)}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{padding:7px 8px;text-align:start;border-top:1px solid var(--line)}
 th{color:var(--dim);font-weight:500;border-top:none;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
@@ -1654,7 +1670,7 @@ body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
    they can reach, never a row painting over the card's neighbour or off
    the edge of it (History's action buttons hung 34px out of a 1202px
    card, with nothing to clip or scroll them). */
-.cardscroll{overflow-x:auto}
+.cardscroll{overflow-x:auto;clear:both}
 /* Card resize, for any card that grows with the number of things in it.
    The scroll goes on a WRAPPER, never on the table, and the card is a
    flex column - so the heading and controls stay put, the wrapper takes
@@ -8013,9 +8029,9 @@ function shapeBadge(tag){
 // let itself be read as a percentage would be the whole feature going
 // wrong.
 function healthLabel(b){
-  return b==='green' ? t('queue.health.green','looks complete')
-       : b==='amber' ? t('queue.health.amber','may still be landing')
-       : b==='red'   ? t('queue.health.red','may be incomplete')
+  return b==='green' ? t('queue.health.green','Looks complete')
+       : b==='amber' ? t('queue.health.amber','May still be propagating')
+       : b==='red'   ? t('queue.health.red','May be incomplete')
        : '';
 }
 function healthTip(h){
@@ -8038,8 +8054,8 @@ function healthWorse(h){
   return (r&&r.bucket&&(HRANK[r.bucket]||0)>(HRANK[h.bucket]||0)) ? r : null;
 }
 function recLabel(b){
-  return b==='amber' ? t('queue.health.rec.amber','repair data may be missing')
-       : b==='red'   ? t('queue.health.rec.red','repair data is missing')
+  return b==='amber' ? t('queue.health.rec.amber','Repair data may be missing')
+       : b==='red'   ? t('queue.health.rec.red','Repair data missing')
        : '';
 }
 function recTip(r){
@@ -8050,19 +8066,29 @@ function recTip(r){
 // per-server split (which is the part that separates "nobody has this"
 // from "the cheap block account does not"), and the standing reminder
 // that none of it can stop the download.
-function healthDetail(h){
+function healthDetail(h, id){
   if(!h||!h.bucket) return '';
   const cls = h.bucket==='green' ? 'ok' : h.bucket==='red' ? 'bad' : 'warn';
   const per=(h.per_server||[]).map(x=>
     `<span>${esc(String(x.host).replace(/^(news|reader)\./,''))} <b>${x.have}</b>/${h.sampled}</span>`).join('');
   const w=healthWorse(h);
-  return `<div class="${cls}" style="font-size:12px;margin-top:7px">${t('drawer.health','Pre-flight check:')} ${esc(healthLabel(h.bucket))}<br>
-    <span class="dim">${esc(healthTip(h))}</span>`+
-    (per?`<div class="dsrv">${per}</div>`:'')+
-    (w?`<div class="${w.bucket==='red'?'bad':'warn'}" style="margin-top:6px">${esc(recLabel(w.bucket))}<br><span class="dim">${esc(recTip(w))}</span></div>`:'')+
-    (h.sunk?`<div class="dim" style="margin-top:4px">${t('drawer.health.sunk','Waiting behind items of the same priority that checked out better. Raise its priority or drag it up to run it now.')}</div>`:'')+
-    `<div class="dim" style="margin-top:4px">${t('drawer.health.hint','Advisory only. A post that was uploaded moments ago looks exactly like one that is gone, so nzbfast never blocks, pauses or fails a job because of this check. A clean result means the articles answered, not that their contents are intact: a small number of providers answer for removed articles with dummy data, which only the real download catches.')}</div>`+
-    `</div>`;
+  const auto=h.bucket!=='green'||!!w;
+  const open=id?(auto?!JF_FOLD.health.has(id):JF_FOLD.health.has(id)):auto;
+  const summary=`${h.present}/${h.sampled} sampled · ${h.age_days}d old`+(h.answered>1?` · ${h.answered} servers`:'');
+  const tog=id?`<button class="ghost mini" style="margin:0;display:inline-flex;align-items:center;gap:4px" onclick="event.stopPropagation();jfFold('health',${jsArg(id)})">${svgIc('chevron-right','dchev'+(open?' open':''))} ${esc(t('hist.detail','Details'))}</button>`:'';
+  return `<div class="dhealth">`+
+    `<div class="dhealth-row">`+
+      `<span class="dhealth-status ${cls}">${svgIc(h.bucket==='green'?'check-circle':'alert-circle')} ${esc(t('drawer.health','Pre-flight'))}: ${esc(healthLabel(h.bucket))}</span>`+
+      `<span class="dim">${esc(summary)}</span>`+
+      tog+
+    `</div>`+
+    (w?`<div class="${w.bucket==='red'?'bad':'warn'}" style="margin-top:4px">${esc(recLabel(w.bucket))} (${w.present}/${w.sampled} sampled)</div>`:'')+
+    (h.sunk?`<div class="dim" style="margin-top:4px">${esc(t('drawer.health.sunk','Queued behind healthier items of the same priority. Increase priority or reorder to run sooner.'))}</div>`:'')+
+    (open?`<div class="dhealth-det">`+
+      (per?`<div class="dsrv">${per}</div>`:'')+
+      `<div>${esc(t('drawer.health.hint','Advisory sample only: downloads always proceed regardless of this result. Some providers return placeholder data for removed articles, which is only detected during download.'))}</div>`+
+    `</div>`:'')+
+  `</div>`;
 }
 // §282 item 12: the engine has concluded this download cannot finish,
 // and the row says so and offers the way out. The two halves are
@@ -8776,7 +8802,7 @@ function renderHistory(slots){
                    :t('hist.retry.title','Retry: the journal resumes from what already downloaded'));
       const retryable=failed&&!rotted;
       const actSig=(s.password_required?'k':'')+((leadSearch||rotted)?'f':'')+(retryable?'r':'');
-      const ctl=(s.password_required?`<button class="ghost mini" title="${escA(t('hist.unlock.title','Archive is password-protected: enter the password to unpack the verified volumes'))}" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">🔑 ${t('hist.unlock','unlock')}</button>`:'')+
+      const ctl=(s.password_required?`<button class="ghost mini" title="${escA(t('hist.unlock.title','Archive is password-protected: enter the password to unpack the verified volumes'))}" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">${svgIc('key')} ${t('hist.unlock','unlock')}</button>`:'')+
         ((leadSearch||rotted)?`<button class="ghost mini" title="${escA(t('hist.find.title','Search the wall and your indexers for another release of this title'))}" onclick="event.stopPropagation();findAnother(${jsArg(s.nzo_id)})">🔎 ${t('hist.find','find another')}</button>`:'')+
         // U8: when the daemon's one useful move is a settings row or
         // the output folder, put that control ON the row - the same
@@ -9742,7 +9768,7 @@ async function histFullRow(id){
 // it. `space` is deliberately absent: a full disk has its own richer row
 // with the live free-space number, right below this one.
 function histFixBtn(s){
-  const b=(label,fn,tip)=>`<button class="mini" title="${escA(tip)}" onclick="event.stopPropagation();${fn}">${esc(label)}</button>`;
+  const b=(label,fn,tip,ic)=>`<button class="mini" title="${escA(tip)}" onclick="event.stopPropagation();${fn}">${ic?ic+' ':''}${esc(label)}</button>`;
   switch(s.fail_action){
     case 'search': return b('🔎 '+t('hist.act.find','Find another release'),
       `findAnother(${jsArg(s.nzo_id)})`,
@@ -9753,9 +9779,10 @@ function histFixBtn(s){
     case 'path': return b('📂 '+t('hist.act.folder','Show the folder'),
       `openItem(${jsArg(s.nzo_id)},'folder')`,
       t('hist.act.folder.title','Open this job’s output folder, where the evidence is'));
-    case 'password': return b('🔑 '+t('hist.unlock','unlock'),
+    case 'password': return b(t('hist.unlock','unlock'),
       `unlockJob(${jsArg(s.nzo_id)})`,
-      t('hist.unlock.title','Archive is password-protected: enter the password to unpack the verified volumes'));
+      t('hist.unlock.title','Archive is password-protected: enter the password to unpack the verified volumes'),
+      svgIc('key'));
     case 'retry': return b('↻ '+t('hist.act.retrynow','Retry now'),
       `retryJob(${jsArg(s.nzo_id)})`,
       t('hist.retry.title','Retry: the journal resumes from what already downloaded'));
@@ -9954,7 +9981,7 @@ async function toggleHistRow(tr){
   if(s.password_required&&!failed)
     rows.push([t('hist.pw.head','Password'),
       esc(t('hist.pw.body','This archive is waiting for its password. Nothing is missing and nothing re-downloads: the password only unlocks the unpack.'))
-      +` <button class="mini" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">🔑 ${esc(t('hist.unlock','unlock'))}</button>`]);
+      +` <button class="mini" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">${svgIc('key')} ${esc(t('hist.unlock','unlock'))}</button>`]);
   // UX §16: what verification actually found, and - the case that had no
   // words at all - that it never ran. `bad_blocks` is null for a post
   // that carried no PAR2 and for a resume that mapped no block, and both
@@ -10004,7 +10031,7 @@ async function toggleHistRow(tr){
   rows.push([t('col.location','Location'),
     esc(s.storage||s.path||'')
     +` <button class="ghost mini" title="${escA(t('hist.showfolder.title',"Open this download's folder on the machine running nzbfast"))}" onclick="event.stopPropagation();openItem(${jsArg(s.nzo_id)},'folder')">📂 ${esc(t('menu.showfolder','Show in folder'))}</button>`
-    +`<div style="margin-top:6px"><button class="ghost mini danger" title="${escA(t('hist.delfiles.title','Remove this entry AND delete the downloaded files from disk. Asks first.'))}" data-snd="remove" onclick="event.stopPropagation();delHistFiles(${jsArg(s.nzo_id)})">🗑 ${esc(t('menu.removefiles','Remove and delete files…'))}</button></div>`]);
+    +`<div style="margin-top:6px"><button class="ghost mini danger" title="${escA(t('hist.delfiles.title','Remove this entry AND delete the downloaded files from disk. Asks first.'))}" data-snd="remove" onclick="event.stopPropagation();delHistFiles(${jsArg(s.nzo_id)})">${svgIc('trash')} ${esc(t('menu.removefiles','Remove & delete files'))}</button></div>`]);
   // UX §18: ...and the OTHER location, when the move stopped part way.
   // Immediately under Location on purpose - that row is the half-truth
   // this one corrects, and a user about to delete "the download folder"
@@ -10061,15 +10088,15 @@ async function toggleHistRow(tr){
   // control here, or the click folds the row shut. A record whose spool
   // was cleared answers 404 and dlNzb says so in a toast.
   rows.push([t('drawer.nzbfile','NZB file'),
-    `<button class="ghost mini" title="${escA(t('drawer.getnzb.title',"Save this job's .nzb file - nzbfast keeps its own copy even after the original is gone"))}" onclick="event.stopPropagation();dlNzb(${jsArg(s.nzo_id)})">⬇ ${t('drawer.getnzb','Download .nzb')}</button>`]);
+    `<button class="ghost mini" title="${escA(t('drawer.getnzb.title',"Save this job's .nzb file - nzbfast keeps its own copy even after the original is gone"))}" onclick="event.stopPropagation();dlNzb(${jsArg(s.nzo_id)})">${svgIc('dl')} ${t('drawer.getnzb','Download .nzb')}</button>`]);
   // The report, beside the .nzb - the two "take this away with you"
   // actions of the drawer, and the only two that produce something to
   // paste or attach. It is still in the ⋯ menu; this is the copy that
   // makes anyone reach for it, and the drawer is where a user who is
   // trying to work out what went wrong already is.
   rows.push([t('rep.title','Download report'),
-    `<button class="ghost mini" style="margin-inline-start:0" onclick="event.stopPropagation();jobReport(${jsArg(s.nzo_id)})">🧾 ${esc(t('menu.report','Create report'))}</button>`
-    +`<div class="dim" style="margin-top:4px">${esc(t('rep.what','Everything about this one download as text you can paste into a support thread: what it is, which servers it used, what the NZB contained, and this job\'s own log lines. Your usernames, passwords and API keys are not in it, and your home folder is written as ~.'))}</div>`]);
+    `<button class="ghost mini" style="margin-inline-start:0" onclick="event.stopPropagation();jobReport(${jsArg(s.nzo_id)})">${svgIc('report')} ${esc(t('menu.report','Create report'))}</button>`
+    +`<div class="dim" style="margin-top:4px">${esc(t('rep.what','Copies a diagnostic summary (job details, server usage, NZB contents, and logs) to the clipboard. Credentials and API keys are redacted, and home paths are shortened to ~.'))}</div>`]);
   // What the container itself says it holds. Only for a job that
   // finished with files on disk - a failed one has nothing to read.
   // ...and a button to actually play it. The block spelled out codecs,
@@ -11352,7 +11379,7 @@ function renderQueue(){
     // It is the button it looks like now - same unlockJob the drawer and
     // the history row call, stopPropagation so it does not just fold the
     // row open instead.
-    const defer=(s.password_needed?` <button class="ghost mini warn" title="${escA(t('queue.pwneeded.title2','This archive is password-protected. Enter the password here - the download keeps running, and with the password it unpacks in one pass.'))}" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">🔑 ${t('queue.pwneeded','needs a password')}</button>`:'')+
+    const defer=(s.password_needed?` <button class="ghost mini warn" title="${escA(t('queue.pwneeded.title2','This archive is password-protected. Enter the password here - the download keeps running, and with the password it unpacks in one pass.'))}" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">${svgIc('key')} ${t('queue.pwneeded','needs a password')}</button>`:'')+
       // The watchdog tried this job, got nowhere, and moved it to the
       // back of the queue - and until 26 Aug 2026 the row said so in a
       // dim `title=` tooltip that nothing invites you to hover and that
@@ -11921,6 +11948,10 @@ function originIcon(o){
   if(o.startsWith('arr:')) return ARR_ICON[o.slice(4)]||ORIGIN_ICON.arr;
   return ORIGIN_ICON[o.split(':')[0]]||'';
 }
+// Reusable sprite icon helper (icons live in web/ui-tokens.html).
+function svgIc(name, cls){
+  return `<svg class="ic${cls?' '+cls:''}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
 // The bare mark, for places that print the origin's name beside it - the
 // drawers - so the row badge and the sentence teach each other.
 function originIconHtml(o){
@@ -11931,23 +11962,21 @@ function originGlyph(o){
   const ic=originIcon(o);
   const l=o?originLabel(o):'';
   if(!ic||!l) return '';
-  return ` <span class="obadge" title="${escA(t('drawer.origin','added by')+' '+l)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#${ic}"/></svg></span>`;
+  return ` <span class="obadge" title="${escA(t('drawer.origin','Source')+' '+l)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#${ic}"/></svg></span>`;
 }
 // "Create report" lived in history's ⋯ menu and nowhere else. A menu
 // item is found by people already looking for it, and this is the one
 // thing worth sending when a download goes wrong - so it was the least
-// discoverable feature we have. It gets a NAME and a sentence here,
-// because the sentence is the reason it is safe to paste: a control
-// that does not say what it hands over does not get clicked by anyone
-// careful, and the careful user is exactly who files the bug.
+// discoverable feature we have.
 //
 // The daemon's job_report reads the queue store as well as history, so
 // this works on a job that is still downloading - which is when the
 // report is worth most, and the state history could never offer.
+function reportBtn(s){
+  return `<button class="ghost mini" title="${escA(t('rep.what','Copies a diagnostic summary (job details, server usage, NZB contents, and logs) to the clipboard. Credentials and API keys are redacted, and home paths are shortened to ~.'))}" onclick="event.stopPropagation();jobReport(${jsArg(s.nzo_id)})">${svgIc('report')} ${esc(t('menu.report','Create report'))}</button>`;
+}
 function reportBlock(s){
-  return `<div style="font-size:12px;margin-top:9px;padding-top:7px;border-top:1px dashed var(--line)">
-    <button class="ghost mini" style="margin-inline-start:0" onclick="event.stopPropagation();jobReport(${jsArg(s.nzo_id)})">🧾 ${esc(t('menu.report','Create report'))}</button>
-    <div class="dim" style="margin-top:4px">${esc(t('rep.what','Everything about this one download as text you can paste into a support thread: what it is, which servers it used, what the NZB contained, and this job\'s own log lines. Your usernames, passwords and API keys are not in it, and your home folder is written as ~.'))}</div></div>`;
+  return `<div class="dsec">${reportBtn(s)}</div>`;
 }
 // ---------------------------------------------------------------------
 // TODO 274: the drawer's file list, read from the per-file API
@@ -11971,7 +12000,7 @@ function reportBlock(s){
 // moment the job starts, `live` flips and the fetch above takes over
 // with a table to read instead of a file to parse.
 const JOBFILES={};                         // nzo_id -> {at, j, busy}
-const JF_FOLD={rec:new Set(), all:new Set()};   // per-job: repair set, long list
+const JF_FOLD={rec:new Set(), all:new Set(), health:new Set()}; // per-job: repair set, long list, pre-flight details
 const JF_CAP=25;                           // payload rows before "show all"
 function jfFetch(id, live, tail){
   const e=JOBFILES[id]||(JOBFILES[id]={});
@@ -12077,11 +12106,11 @@ function jfBody(id,live,tail){
   let h=(clip?pay.slice(0,JF_CAP):pay).map(f=>jfRow(id,f,live,bare)).join('');
   if(pay.length>JF_CAP)
     h+=`<button class="ghost mini jfmore" onclick="event.stopPropagation();jfFold('all',${jsArg(id)})">${
-      clip?esc(t('drawer.files.more','show all ({n})',{n:pay.length})):esc(t('drawer.files.less','show fewer'))}</button>`;
+      clip?esc(t('drawer.files.more','Show all ({n})',{n:pay.length})):esc(t('drawer.files.less','Show fewer'))}</button>`;
   if(rec.length){
     const open=JF_FOLD.rec.has(id);
     h+=`<button class="ghost mini jfmore" onclick="event.stopPropagation();jfFold('rec',${jsArg(id)})">${
-      open?'&#9662;':'&#9656;'} ${esc(t('drawer.files.rec','repair files ({n})',{n:rec.length}))}</button>`;
+      svgIc('chevron-right','dchev'+(open?' open':''))} ${esc(t('drawer.files.rec','Repair files ({n})',{n:rec.length}))}</button>`;
     if(open) h+=rec.map(f=>jfRow(id,f,live,bare)).join('');
   }
   return h;
@@ -12112,7 +12141,7 @@ function jfHtml(id,live,tail){
   // which is worse than either of them being a little behind.
   if(tail&&!JF_TAILED.has(id)){ JF_TAILED.add(id); if(JOBFILES[id]) JOBFILES[id].at=0; }
   jfFetch(id,live,tail);
-  return `<div class="jfhead">${esc(t('drawer.files.head','what this post contains'))}</div>`+
+  return `<div class="jfhead">${esc(t('drawer.files.head','Files'))}</div>`+
     `<div id="jf-${escA(id)}">${jfBody(id,live,tail)}</div>`;
 }
 // "Download this file next", to the extent the queue can honour it.
@@ -12173,7 +12202,7 @@ function drawerHtml(s){
         <span class="dim mono nowrap">${fmtSize(f.written)} / ${fmtSize(f.size)}</span></div>`;
     }).join('');
     const files=jfHtml(s.nzo_id,true)+
-      (wr?`<div class="jfhead two">${esc(t('drawer.files.unpack','being unpacked right now'))}</div>${wr}`:'');
+      (wr?`<div class="jfhead two">${esc(t('drawer.files.unpack','Unpacking'))}</div>${wr}`:'');
     const v=st.verify||{};
     const vline=v.blocks_total>0?`<div class="dim" style="font-size:12px;margin-top:7px">${t('lane.verify','verifying')} ${v.blocks_done}/${v.blocks_total} ${t('drawer.blocks','blocks')}${v.blocks_bad?` · <span class="bad">${t('lane.bad','{n} bad',{n:v.blocks_bad})}</span>`:' · '+t('tile.clean','clean')}</div>`:'';
     const bkeys=rowKeys(st.servers);
@@ -12185,20 +12214,13 @@ function drawerHtml(s){
     // watch-folder pickup starts downloading at once, so the drawer a
     // user opens to ask "why is this here?" was exactly the one branch
     // that never said.
-    const oline=dol?`<div class="dim" style="font-size:12px;margin-top:7px">${t('drawer.origin','added by')} ${originIconHtml(s.origin)}${esc(dol)}</div>`:'';
-    // reportBlock rides directly under the whyslow panel here rather
-    // than at the foot of the drawer: on a downloading row the panel is
-    // the diagnosis and the report is that same diagnosis as text to
-    // send, and a preview probe below can be tall enough to push a
-    // footer off the screen entirely. The other two branches have no
-    // panel, so there it IS the foot.
+    const oline=dol?`<div class="dim" style="font-size:12px;margin-top:7px">${t('drawer.origin','Source')} ${originIconHtml(s.origin)}${esc(dol)}</div>`:'';
     // TODO 304 stage 2: this branch is where a BACKGROUND fetch lands -
     // an insurance run is `Downloading` and is the active job while it
     // runs - so the row that most needs to say it is not an ordinary
     // download is exactly the one that would have missed the block.
-    return files+vline+sline+oline+forceBlock(s)+whyslowBlock(s)+reportBlock(s)+mediaWarnBlock(s.media)+insBlock(s)+altSwitchBlock(s)+pwBlock(s)
-      +`<div style="font-size:12px;margin-top:7px">${nzbBlock(s)}</div>`
-      +qDelFilesBlock(s)
+    return files+vline+sline+oline+forceBlock(s)+whyslowBlock(s)+mediaWarnBlock(s.media)+insBlock(s)+altSwitchBlock(s)
+      +drawerFooter(s,true)
       +(previewMode==='off'?'':probeHtml(s.nzo_id));
   }
   // Finishing: neither of the two branches around this one fits. The
@@ -12225,43 +12247,35 @@ function drawerHtml(s){
     // promote_file would answer "moved 0" on every row it appeared on.
     // The third argument is what the fetch cadence and the stale-row
     // guards key off (jfHtml).
-    return `<div style="font-size:12.5px">${t('drawer.finishing','Downloaded. {phase} - nothing more is being downloaded for this job.',{phase:esc(tStatus(s.status))})}</div>`
+    return `<div style="font-size:12.5px">${t('drawer.finishing','Downloaded: {phase}.',{phase:esc(tStatus(s.status))})}</div>`
       +vline
-      +`<div style="margin-top:9px;padding-top:7px;border-top:1px dashed var(--line)">${jfHtml(s.nzo_id,false,true)}</div>`
-      +(dol?`<div class="dim" style="font-size:12px;margin-top:7px">${t('drawer.origin','added by')} ${originIconHtml(s.origin)}${esc(dol)}</div>`:'')
-      +mediaWarnBlock(s.media)+altSwitchBlock(s)+healthDetail(s.health)
-      +`<div style="font-size:12px;margin-top:7px">${nzbBlock(s)}</div>`
-      +qDelFilesBlock(s)
-      +reportBlock(s);
+      +`<div class="dsec">${jfHtml(s.nzo_id,false,true)}</div>`
+      +(dol?`<div class="dim" style="font-size:12px;margin-top:7px">${t('drawer.origin','Source')} ${originIconHtml(s.origin)}${esc(dol)}</div>`:'')
+      +mediaWarnBlock(s.media)+altSwitchBlock(s)+healthDetail(s.health, s.nzo_id)
+      +drawerFooter(s,false);
   }
   const prios=[[2,'Force',t('prio.force','Force')],[1,'High',t('prio.high','High')],[0,'Normal',t('prio.normal','Normal')],[-1,'Low',t('prio.low','Low')]];
-  return `<div class="dgrid">
-      <span class="dim">${t('drawer.size','size')}</span><span class="mono">${fmtMB(s.mb)}</span>
-      <span class="dim">${t('drawer.priority','priority')}</span><span><select class="ctl" onchange="setPrio(${jsArg(s.nzo_id)},this.value)">${
+  const prioTip=t('drawer.tiebreak','Higher priorities (Force, High) download first; queue order breaks ties within the same priority. Drag rows or use ↑/↓ to reorder.');
+  const nzbName=s.nzb_path?s.nzb_path.split(/[/\\]/).pop():'';
+  return `<div class="dmeta">
+      <span class="dmeta-item" title="${escA(prioTip)}"><span class="dmeta-lbl">${t('drawer.priority','Priority')}</span><select class="ctl" onchange="setPrio(${jsArg(s.nzo_id)},this.value)">${
         // A duplicate-held row's priority (-3) is not in the list, and
         // an unmatched <select> silently rendered its first option -
         // "Force" - as if selected. Show the truth as a disabled entry;
         // picking a real priority still works (and ⏫ is the actual
         // release).
         (prios.some(([,n])=>s.priority===n)?'':`<option selected disabled>${t('queue.dup','held (duplicate)')}</option>`)+
-        prios.map(([v,n,l])=>`<option value="${v}"${s.priority===n?' selected':''}>${l}</option>`).join('')}</select>${
-        // ...and say what picking one does. The instruction to raise the
-        // priority has been on this row since M14f; it used to write the
-        // number and leave the job just as parked, because a hold is a
-        // PAUSE. Now the write releases it, so the sentence is true - and
-        // worth stating, because "held" is not a state a priority menu
-        // obviously escapes.
-        dupHeld(s)
-          ? `<br><span class="dim" style="font-size:11.5px">${t('drawer.dup.hint','Picking a priority downloads this copy anyway: it releases the hold as well as setting the priority. ⏫ does both in one click.')}</span>`
-          : ''}</span>
-      <span class="dim">${t('drawer.category','category')}</span><span>${esc(s.cat==='*'?t('drawer.nocat','none'):s.cat)}</span>
-      ${s.sab_pp!=null?`<span class="dim">${t('drawer.pp','post-processing')}</span><span style="font-size:12px">${esc(s.sab_pp<=1
-        ?t('drawer.pp.skip','pp={n} was requested (skip repair or unpack). Repair and unpack are part of the one-pass download itself, so the request is recorded here and the download runs normally.',{n:s.sab_pp})
-        :t('drawer.pp.normal','pp={n} was requested, which matches normal behavior: repair and unpack happen during the download, and sample cleanup follows your cleanup settings.',{n:s.sab_pp}))}</span>`:''}
-      ${s.script_override?`<span class="dim">${t('drawer.script','script')}</span><span class="mono" style="font-size:11.5px">${esc(s.script_override)}</span>`:''}
-      ${dol?`<span class="dim">${t('drawer.origin','added by')}</span><span>${originIconHtml(s.origin)}${esc(dol)}</span>`:''}
-      ${s.nzb_path?`<span class="dim">${t('drawer.nzbfile','NZB file')}</span><span class="mono" style="word-break:break-all;font-size:11.5px">${esc(s.nzb_path)} ${nzbBlock(s)}</span>`:''}
+        prios.map(([v,n,l])=>`<option value="${v}"${s.priority===n?' selected':''}>${l}</option>`).join('')}</select></span>
+      <span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.size','Size')}</span><span class="mono">${fmtMB(s.mb)}</span></span>
+      <span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.category','Category')}</span><span>${esc(s.cat==='*'?t('drawer.nocat','None'):s.cat)}</span></span>
+      ${dol?`<span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.origin','Source')}</span><span>${originIconHtml(s.origin)}${esc(dol)}</span></span>`:''}
+      ${nzbName?`<span class="dmeta-item" title="${escA(s.nzb_path)}"><span class="dmeta-lbl">${t('drawer.nzbfile','NZB file')}</span><span class="mono dmeta-nzb">${esc(nzbName)}</span></span>`:''}
     </div>`+
+    (dupHeld(s)?`<div class="dim" style="font-size:11.5px;margin-top:5px">${t('drawer.dup.hint','Picking a priority downloads this copy anyway: it releases the hold as well as setting the priority. ⏫ does both in one click.')}</div>`:'')+
+    (s.sab_pp!=null?`<div class="dim" style="font-size:12px;margin-top:5px"><span class="dmeta-lbl">${t('drawer.pp','Post-processing')}:</span> ${esc(s.sab_pp<=1
+      ?t('drawer.pp.skip','pp={n} was requested (skip repair or unpack). Repair and unpack are part of the one-pass download itself, so the request is recorded here and the download runs normally.',{n:s.sab_pp})
+      :t('drawer.pp.normal','pp={n} was requested, which matches normal behavior: repair and unpack happen during the download, and sample cleanup follows your cleanup settings.',{n:s.sab_pp}))}</div>`:'')+
+    (s.script_override?`<div class="dim" style="font-size:12px;margin-top:5px"><span class="dmeta-lbl">${t('drawer.script','Script')}:</span> <span class="mono" style="font-size:11.5px">${esc(s.script_override)}</span></div>`:'')+
     forceBlock(s)+
     // The same listing the running job gets, which this branch had none
     // of: get_files answers a queued job from its own spooled .nzb, so
@@ -12269,7 +12283,7 @@ function drawerHtml(s){
     // is the moment it is worth most, since it is still cheap to remove.
     // No promote here: the daemon downloads one job at a time, so there
     // is no pending queue of this job's to reorder yet.
-    `<div style="margin-top:9px;padding-top:7px;border-top:1px dashed var(--line)">${jfHtml(s.nzo_id,false)}</div>`+
+    `<div class="dsec">${jfHtml(s.nzo_id,false)}</div>`+
     // A stopped or paused job keeps whatever its download already read,
     // and that is exactly when the warning matters most: this is the
     // moment the user decides whether to resume it at all.
@@ -12283,7 +12297,7 @@ function drawerHtml(s){
     // panel and the `[defer]` line in the log say the same thing in the
     // same words - the count and the clock are the only text added
     // here, and both are facts rather than a second verdict.
-    (s.deferred?`<div id="deferBlk" class="dim" style="font-size:12px;margin-top:7px;padding-top:7px;border-top:1px dashed var(--line)">
+    (s.deferred?`<div id="deferBlk" class="dim dsec" style="font-size:12px">
       <b>${t('drawer.benched','Tried, and moved to the back of the queue:')}</b> ${esc(s.defer_reason||'')}<br>
       ${s.defer_at>0?`${t('drawer.benched.at','Last set aside {t} ago.',{t:fmtEta(Math.max(1,Math.round(Date.now()/1000-s.defer_at)))})} `:''}${
         s.defer_count>1?t('drawer.benched.tries','Tried and set aside {n} times.',{n:s.defer_count}):''}<br>
@@ -12300,14 +12314,10 @@ function drawerHtml(s){
     insBlock(s)+
     altOfferBlock(s)+
     altSwitchBlock(s)+
-    healthDetail(s.health)+
+    healthDetail(s.health, s.nzo_id)+
     (s.prefetching?`<div class="ok" style="font-size:12px;margin-top:7px">${t('drawer.prefetch2','Prefetching on idle servers: {s} landed while the active download runs.',{s:fmtMB(s.prefetched_mb||0)})}
       <span class="dim">${t('drawer.prefetch.hint',"If it can't finish there, the progress is kept and the normal download resumes from it.")}</span></div>`:'')+
-    pwBlock(s)+
-    `<div class="dim" style="font-size:11.5px;margin-top:7px">${t('drawer.tiebreak','Queue order breaks ties within a priority: Force/High items download first regardless of position.')}
-      ${t('drawer.reorder','Reorder with the ↑ ↓ buttons on each row, or by dragging a row with the mouse.')}</div>`+
-    qDelFilesBlock(s)+
-    reportBlock(s);
+    drawerFooter(s,true);
 }
 // M24 queue-side password entry (Gary's report: the history 🔑 was the
 // only way in, and it exists only AFTER a job has finished and parked
@@ -12336,7 +12346,7 @@ async function dlNzb(id){
   }catch(e){ toast(t('drawer.getnzb.gone','The stored copy of this NZB is gone: nzbfast keeps the .nzb only while its job is in the queue or in History, and clears the rest about an hour after they are removed.'),true); }
 }
 function nzbBlock(s){
-  return `<button class="ghost mini" title="${escA(t('drawer.getnzb.title',"Save this job's .nzb file - nzbfast keeps its own copy even after the original is gone"))}" onclick="dlNzb(${jsArg(s.nzo_id)})">⬇ ${t('drawer.getnzb','Download .nzb')}</button>`;
+  return `<button class="ghost mini" title="${escA(t('drawer.getnzb.title',"Save this job's .nzb file - nzbfast keeps its own copy even after the original is gone"))}" onclick="event.stopPropagation();dlNzb(${jsArg(s.nzo_id)})">${svgIc('dl')} ${esc(t('drawer.getnzb','Download .nzb'))}</button>`;
 }
 // GH #86: the per-row half of "let a cancel delete the files". It lives
 // in the drawer rather than on the row, for the reason History's own
@@ -12350,12 +12360,25 @@ function nzbBlock(s){
 // writers, so the daemon defers the removal to park() rather than
 // racing them; qFilesToast says so instead of claiming the disk space
 // is already back.
+function qDelFilesBtn(s, cls){
+  return `<button class="ghost mini danger${cls?' '+cls:''}" title="${escA(t('queue.delfiles.title','Remove this download from the queue AND delete what it has already written to disk. Asks first.'))}" data-snd="remove" onclick="event.stopPropagation();qDelFiles(${jsArg(s.nzo_id)})">${svgIc('trash')} ${esc(t('menu.removefiles','Remove & delete files'))}</button>`;
+}
 function qDelFilesBlock(s){
-  return `<div style="font-size:12px;margin-top:7px"><button class="ghost mini danger" title="${escA(t('queue.delfiles.title','Remove this download from the queue AND delete what it has already written to disk. Asks first.'))}" data-snd="remove" onclick="event.stopPropagation();qDelFiles(${jsArg(s.nzo_id)})">🗑 ${esc(t('menu.removefiles','Remove and delete files…'))}</button></div>`;
+  return `<div style="font-size:12px;margin-top:7px">${qDelFilesBtn(s)}</div>`;
+}
+function pwBtn(s){
+  return `<button class="ghost mini" title="${escA(t('drawer.pw.title','Attach the archive password now: the download unpacks with it the moment it needs one, instead of parking as password-required'))}" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">${svgIc('key')} ${esc(t('drawer.pw.set','Set password'))}</button>`+
+    (s.has_password?`<span class="dfoot-note">${esc(t('drawer.pw.stored','Password saved'))}</span>`:'');
 }
 function pwBlock(s){
-  return `<div style="font-size:12px;margin-top:7px"><button class="ghost mini" title="${escA(t('drawer.pw.title','Attach the archive password now: the download unpacks with it the moment it needs one, instead of parking as password-required'))}" onclick="unlockJob(${jsArg(s.nzo_id)})">🔑 ${t('drawer.pw.set','Set password…')}</button>`+
-    (s.has_password?` <span class="dim">${t('drawer.pw.stored','A password is stored for this download.')}</span>`:'')+
+  return `<div style="font-size:12px;margin-top:7px">${pwBtn(s)}</div>`;
+}
+function drawerFooter(s, showPw){
+  return `<div class="dfoot">`+
+    nzbBlock(s)+
+    (showPw?pwBtn(s):'')+
+    reportBtn(s)+
+    qDelFilesBtn(s, 'dfoot-end')+
   `</div>`;
 }
 async function setPrio(id,v){
@@ -13649,7 +13672,7 @@ function deleteKeptRow(f){
   // Only when the daemon kept a copy of the NZB. Offered first, because
   // it is the thing the user is most likely to want next - and it is
   // additive (it adds a download), where dismiss ends the row.
-  const again=f.retry?`<button class="ghost mini" title="${escA(t('hist.kept.again.title','Add this release to the queue again, from the copy of the NZB kept when the delete could not remove the files. Nothing already on disk is touched.'))}" data-p="${escA(f.path)}" onclick="retryDeleteKept(this,this.dataset.p)">⬇ ${esc(t('hist.kept.again','download it again'))}</button> `:'';
+  const again=f.retry?`<button class="ghost mini" title="${escA(t('hist.kept.again.title','Add this release to the queue again, from the copy of the NZB kept when the delete could not remove the files. Nothing already on disk is touched.'))}" data-p="${escA(f.path)}" onclick="retryDeleteKept(this,this.dataset.p)">${svgIc('dl')} ${esc(t('hist.kept.again','download it again'))}</button> `:'';
   return `<div style="margin:2px 0">⚠ ${msg}${why} ${again}${btn}</div>`;
 }
 // The note itself. Two sentences at most, and the second one only when
@@ -15156,9 +15179,9 @@ function histMenu(e, id, failed){
     it(`onclick="openItem(${jsArg(id)},'folder')"`,`📂&nbsp; ${t('menu.showfolder','Show in folder')}`)+
     it(`onclick="changeCat(${jsArg(id)})"`,`🗂&nbsp; ${t('menu.changecat','Change category…')}`)+
     (failed?it(`data-snd="top" onclick="retryJob(${jsArg(id)})"`,`↻&nbsp; ${t('menu.retry','Retry download')}`):'')+
-    it(`onclick="jobReport(${jsArg(id)})"`,`🧾&nbsp; ${t('menu.report','Create report')}`)+
+    it(`onclick="jobReport(${jsArg(id)})"`,`${svgIc('report')}&nbsp; ${t('menu.report','Create report')}`)+
     `<hr>`+it(`data-snd="remove" onclick="delHist(${jsArg(id)})"`,`✕&nbsp; ${t('menu.remove','Remove from history')}`)+
-    it(`class="danger" data-snd="remove" onclick="delHistFiles(${jsArg(id)})"`,`🗑&nbsp; ${t('menu.removefiles','Remove and delete files…')}`);
+    it(`class="danger" data-snd="remove" onclick="delHistFiles(${jsArg(id)})"`,`${svgIc('trash')}&nbsp; ${t('menu.removefiles','Remove & delete files')}`);
   document.body.appendChild(m);
   m.addEventListener('keydown', menuKey);
   const btn=e.detail===0 ? (e.target.closest&&e.target.closest('button')) : null;
