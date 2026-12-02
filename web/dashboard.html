@@ -253,17 +253,54 @@ button.pill:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
    The current destination stays the loudest thing in the row: rest,
    hover and .on are one ramp (8/16/28% fill, 34/60/100% border), so it
    is marked by DEPTH rather than by being the only coloured pill. */
-header .pill,header button.ghost,header select.ctl{
+header .pill,header button.ghost,header select.ctl,header .qsplit-btn{
   background:var(--ctl-bg);border-color:var(--ctl-line);color:var(--ctl-fg)}
 header a.pill:hover,header button.pill:not(.upd):hover,
-header button.ghost:hover,header select.ctl:hover{
+header button.ghost:hover,header select.ctl:hover,header .qsplit-btn:hover{
   background:var(--ctl-bg-hi);border-color:var(--ctl-line-hi);color:var(--fg)}
 header a.pill.on{background:var(--ctl-bg-on);border-color:var(--acc);color:var(--fg)}
+/* Unified queue status + pause/menu split pill in the header. */
+.qsplit{display:inline-flex;align-items:stretch;flex:none}
+.qsplit #statusPill{border-start-end-radius:0;border-end-end-radius:0;margin:0}
+.qsplit-btn{display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--ctl-line);border-radius:0 99px 99px 0;
+  margin-inline-start:-1px;padding:4px 8px;font:inherit;font-size:12px;line-height:inherit;cursor:pointer}
+.qsplit-btn:focus-visible{outline:1px solid var(--acc);outline-offset:2px;position:relative;z-index:1}
+#sndBtn.iconbtn{display:inline-flex;align-items:center;justify-content:center;padding:5px 9px}
+#sndBtn.muted{opacity:.58}
+/* Inline throughput + sparkline + speed limit pill in the top header bar. */
+.hdr-add{height:28px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center;white-space:nowrap;flex:none}
+.hdr-speed{display:none;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
+body.speed-in-bar .hdr-speed{display:inline-flex}
+body.speed-in-bar #hdrLimitWrap,body.speed-in-bar #limitSrc{display:none!important}
+body.speed-in-bar #heroCard .hero-speed-col,
+body.speed-in-bar #heroCard #heroChartWrap{display:none}
+body.speed-in-bar #heroCard{padding:9px 16px}
+body.speed-in-bar #heroCard .hero{gap:12px}
+.hdr-spark{position:relative;width:180px;height:28px;flex:0 1 180px;min-width:88px;overflow:hidden}
+.hdr-spark>canvas{display:block;width:100%;height:100%}
+.spd-pill{display:inline-flex;align-items:stretch;height:28px;border:1px solid var(--ctl-line);
+  border-radius:var(--radius-sm);background:var(--ctl-bg);color:var(--fg);overflow:hidden;flex:none}
+.spd-main{display:inline-flex;align-items:center;gap:6px;padding:0 9px;font-size:12.5px;
+  font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spd-slot{display:inline-flex;align-items:baseline}
+.spd-slot .num{font-size:13px;font-weight:650;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.spd-slot .num small{font-size:11px;color:var(--dim);font-weight:450}
+.spd-cap{font-size:11px;font-weight:500;color:var(--warn);margin-inline-start:2px}
+.spd-ic{color:var(--ctl-fg);opacity:.85;width:1em;height:1em}
+.spd-drop{position:relative;width:24px;display:inline-flex;align-items:center;justify-content:center;
+  border-inline-start:1px solid var(--ctl-line);color:var(--ctl-fg);cursor:pointer;transition:background .12s}
+.spd-drop:hover{background:var(--ctl-bg-hi);color:var(--fg)}
+.spd-drop select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;
+  margin:0;padding:0;border:0;min-height:0}
+.dashfoot{margin-top:18px;padding:4px 2px;text-align:end;font-size:12px;color:var(--dim)}
+.dashfoot .v{cursor:pointer;user-select:text;-webkit-user-select:text}
+.dashfoot .v:hover{color:var(--fg)}
 /* The icon inside a header select is chrome, not text, and at --dim on a
    tinted fill it read as a smudge. Same tint as the label it labels. */
 header .selwrap .selic,header .selwrap .selcaret{color:var(--ctl-fg)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-body.paused .hero .num,body.paused #speedChart{opacity:.5}
+body.paused .hero .num,body.paused #speed,body.paused #speedChart{opacity:.5}
 /* The pause control itself changes colour while the queue is held, not
    only its label: a header reading "Resume" in the same grey as every
    other ghost button went unnoticed for 13 hours once, after a stray
@@ -271,8 +308,8 @@ body.paused .hero .num,body.paused #speedChart{opacity:.5}
    the pause-all hotkey). Filled amber rather than the outline-only
    `button.warn` look, so it reads as a STATE the page is in and not as
    one more warning action. */
-body.paused #pauseBtn{color:var(--warn);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,transparent);font-weight:600}
-body.paused #pauseBtn:hover{background:color-mix(in srgb,var(--warn) 30%,transparent)}
+body.paused #pauseBtn,body.paused .qsplit #statusPill,body.paused .qsplit .qsplit-btn{color:var(--warn);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,transparent);font-weight:600}
+body.paused #pauseBtn:hover,body.paused .qsplit #statusPill:hover,body.paused .qsplit .qsplit-btn:hover{background:color-mix(in srgb,var(--warn) 30%,transparent)}
 #tip{position:fixed;pointer-events:none;background:var(--surface-2);border:1px solid var(--line);
   border-radius:7px;padding:5px 9px;font-size:12px;font-variant-numeric:tabular-nums;
   box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;transition:opacity .1s;z-index:9}
@@ -388,38 +425,91 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
    spans, which is the distinction that was missing. */
 .card h3{margin:0 0 12px;font-size:14px;letter-spacing:.005em;color:var(--fg);font-weight:650}
 .card h3 .dim{font-weight:400}
-.hero{display:flex;align-items:flex-end;gap:20px}
-/* The number block is FIXED-width and the digits tabular: a growing
-   readout ("0.0" → "104.3") must never change the flex layout - that
-   shoved the chart canvas sideways every tick (the "judder"). */
-.hero>div:first-child{flex:none;width:168px}
-.hero .num{font-size:40px;font-weight:680;line-height:1;letter-spacing:-.02em;
+.hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+/* The number block has a floor width and tabular digits so a growing
+   readout ("0.0" -> "104.3") never shifts adjacent controls. */
+.hero>div:first-child{flex:none;min-width:118px}
+.hero .num{font-size:30px;font-weight:680;line-height:1;letter-spacing:-.02em;
   font-variant-numeric:tabular-nums}
-.hero .num small{font-size:15px;color:var(--dim);font-weight:400}
-.hero .sub{color:var(--dim);font-size:13px;margin-bottom:4px}
-/* The equivalence line holds its row whether or not it has text in it:
-   a figure that appears the moment a download starts and vanishes when
-   it ends would otherwise resize the hero card twice per job. Height,
-   not visibility - an empty box costs one line and never shifts.
-
-   width:0 + min-width:100% is the horizontal half of the same promise,
-   and it is not optional. Full/Classic pin this column at 168px, but
-   DENSE lets it size to its content - so a line of nowrap text that
-   appears when a download starts was measured shoving the chart canvas
-   110px to the right, and back again when it ended. Zero specified
-   width keeps the text out of the column's intrinsic size; the
-   percentage min-width paints it across whatever the column settles
-   at. Same rule the fixed 168px above exists for. */
-/* #pfNow is the early start's live figure and the key to its trace on
-   the chart, and it comes and goes far more often than the equivalence
-   line above - so it takes the SAME reserved row, for the same measured
-   reason, rather than being allowed to resize the hero card every time
-   a prefetch starts or winds down. */
+.hero .num small{font-size:13px;color:var(--dim);font-weight:400}
+.hero .sub{color:var(--dim);font-size:11.5px;margin-bottom:3px}
 .hero #speedEquiv,.hero #pfNow{font-size:11px;line-height:14px;height:14px;margin-top:3px;
   width:0;min-width:100%;overflow:hidden;white-space:nowrap}
+.hero .tiles.hero-kpis{flex:1 1 260px;background:none;border:0;border-radius:0;padding:0;gap:6px 22px}
 /* min-width:0, NOT width:100% - full-width made the canvas overflow the
    card to the right of its fixed-width sibling. */
-.hero .chartwrap{flex:1;min-width:0;height:88px}
+.hero .chartwrap{flex:1 1 180px;max-width:340px;min-width:150px;height:64px}
+#active:empty{display:none;margin:0}
+#heroCard.idlecompact .sub{display:none}
+#heroCard.idlecompact .num{font-size:25px}
+#heroCard.idlecompact #speedEquiv:empty,#heroCard.idlecompact #pfNow:empty{display:none}
+#heroCard.idlecompact #evLegend{display:none!important}
+#evLegend{opacity:.55;transition:opacity .15s}
+#heroCard:hover #evLegend{opacity:1}
+/* Sub-navigation bar for Overview vs System & Usage + Customise layout trigger. */
+#dashSubbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:-2px 0 -2px}
+body.speed-in-bar #heroCard .hero,
+body.speed-in-bar #evLegend{display:none!important}
+body.speed-in-bar #heroCard #active{margin-top:0}
+body.speed-in-bar:not(.layoutedit) #heroCard:not(.has-active){display:none!important}
+body:not(.layoutedit) #hiddenBar.empty{display:none!important}
+.qstats{float:inline-end;display:inline-flex;align-items:center;gap:12px;margin-top:-2px;
+  text-transform:none;letter-spacing:0;font-weight:450;font-size:12.5px}
+.qstat{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.qstat .ic{opacity:.85}
+button.qstat-btn{background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);
+  padding:2px 6px;margin:-2px -6px;min-height:0;font:inherit;color:var(--dim);cursor:pointer;
+  transition:background-color .14s ease,border-color .14s ease,color .14s ease}
+button.qstat-btn:hover,button.qstat-btn:focus-visible{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
+button.qstat-btn.burn-on{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
+button.qstat-btn .burnchev{width:12px;height:12px;opacity:.65;transition:transform .16s ease}
+button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
+.qstats button.ghost{margin:0}
+.qstats #qSearch{margin:0;height:26px;padding:2px 8px;font-size:12px;font-weight:400;
+  text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
+#dashSubbar .seg{display:inline-flex;gap:3px;padding:3px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--line)}
+#dashSubbar .seg button{background:none;border:0;color:var(--dim);font-size:12.5px;
+  font-weight:550;padding:4px 12px;border-radius:7px;cursor:pointer;text-transform:capitalize}
+#dashSubbar .seg button:hover{color:var(--fg)}
+#dashSubbar .seg button.on{background:var(--surface-2);color:var(--fg)}
+#dashSubbar .seg button:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+#dashview[data-dashtab="overview"] #usageCard,
+#dashview[data-dashtab="overview"] #setupCard,
+#dashview[data-dashtab="overview"] #benchCard{display:none!important}
+#dashview[data-dashtab="system"] #heroTiles,
+#dashview[data-dashtab="system"] #queueCard,
+#dashview[data-dashtab="system"] #pipecard,
+#dashview[data-dashtab="system"] #histCard,
+#dashview[data-dashtab="system"] #browseCard,
+#dashview[data-dashtab="system"] #watchCard,
+#dashview[data-dashtab="system"] #sysBar,
+#dashview[data-dashtab="system"] #rescard,
+#dashview[data-dashtab="system"] #provcard,
+#dashview[data-dashtab="system"] #layoutTip,
+#dashview[data-dashtab="system"] #layoutBar,
+#dashview[data-dashtab="system"] #hiddenBar{display:none!important}
+#dashview[data-dashtab="system"] #layoutOpen{display:none!important}
+#dashview[data-dashtab="system"] #usageCard,
+#dashview[data-dashtab="system"] #setupCard,
+#dashview[data-dashtab="system"] #benchCard{display:block!important}
+#dashview[data-dashtab="system"] #usageCard.capped,
+#dashview[data-dashtab="system"] #benchCard.capped{display:flex!important}
+/* Collapsible Resources & Providers bar (Option A). */
+.sysbar{display:flex;align-items:center;gap:10px;width:100%;text-align:start;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:10px 16px;color:var(--fg);font-size:13px;font-weight:600;cursor:pointer;
+  transition:border-color .14s ease,background-color .14s ease}
+.sysbar:hover{border-color:color-mix(in srgb,var(--fg) 26%,var(--line));filter:none}
+button.sysbar:active:not(:disabled){transform:none;filter:none;background:var(--surface-2)}
+.sysbar:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+.sysbar .syschev{transition:transform .16s ease;color:var(--dim)}
+.sysbar[aria-expanded="true"] .syschev{transform:rotate(90deg)}
+.sysbar .systitle{white-space:nowrap}
+.sysbar .syssum{font-weight:400;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+body:not(.layoutedit):not(.dense) #dashview.syscollapsed #rescard,
+body:not(.layoutedit):not(.dense) #dashview.syscollapsed #provcard{display:none!important}
+body.dense #sysBar{display:none!important}
 /* §6a resizable charts: the wrapper owns the height (native corner
    grabber via resize:vertical); the canvas just fills it - fit() reads
    clientWidth/Height every frame, so contents rescale for free. */
@@ -433,7 +523,7 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
 .chartwrap{position:relative;overflow:hidden;min-height:34px;max-height:70vh}
 .chgrip{position:absolute;inset-inline:0;bottom:0;height:11px;cursor:ns-resize;
   display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;
-  opacity:.55;transition:opacity .14s;touch-action:none}
+  opacity:0;pointer-events:none;transition:opacity .14s;touch-action:none}
 .chgrip::before{content:"";width:32px;height:3px;border-radius:2px;background:var(--dim)}
 /* Corner ridges (bottom trailing corner): people reach for the corner to
    resize, so the corner shows something to grab. Purely visual - the grip
@@ -444,12 +534,11 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
   background:repeating-linear-gradient(135deg,var(--dim) 0 1.5px,transparent 1.5px 4px);
   clip-path:polygon(100% 0,100% 100%,0 100%)}
 [dir=rtl] .chgrip::after{transform:scaleX(-1)}
-.chartwrap:hover .chgrip,.chgrip:focus-visible,.chgrip.on{opacity:1}
-/* On hover (and while dragging - .on outlives :hover under pointer
-   capture) the centre dash stretches into a full-width hairline: the
-   whole bottom edge reads as draggable, which it is. Keyboard focus
-   keeps the 52px dash; a hairline is a poor focus target. */
-.chartwrap:hover .chgrip::before,.chgrip.on::before{width:100%;height:2px}
+.chgrip:focus-visible,.chgrip.on{opacity:1;pointer-events:auto}
+/* While dragging (.on outlives :hover under pointer capture) the centre
+   dash stretches into a full-width hairline. Keyboard focus keeps the
+   52px dash; a hairline is a poor focus target. */
+.chgrip.on::before{width:100%;height:2px}
 .chgrip.on::before,.chgrip:focus-visible::before{background:var(--acc)}
 .chgrip:focus-visible::before{width:52px}
 .chgrip.on::after,.chgrip:focus-visible::after{
@@ -462,22 +551,10 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
 /* §6c: class beats the data-driven style.display='' reveals, so a
    hidden card can never re-pop itself. */
 .userhidden{display:none!important}
-/* §6b/6c per-card controls. Dim but ALWAYS present, not hover-only:
-   at opacity 0 they were invisible at rest, so resize/reorder/hide went
-   unnoticed for four days by the person who asked for them. .3 reads as
-   quiet furniture next to the h3's var(--dim), and hover still brings
-   them up to full. */
-/* margin-inline-end, not just the internal gap: several h3s float a hint
-   span end-ward too (Queue, Providers), and that span lands immediately
-   right of the tools. At opacity 0 the collision was invisible; at .3 the
-   × butts straight into the hint text. */
-/* §Stage5: the tools were emoji at opacity .3 with no hit target beyond
-   the glyph itself. Now icons on currentColor, each in a real 24px
-   button, at an opacity that reads as available rather than as a smudge. */
-.cardtools{float:inline-end;display:inline-flex;gap:2px;align-items:center;opacity:.5;
+/* §6b/6c per-card controls: hidden at rest, revealed in layoutedit mode. */
+.cardtools{float:inline-end;display:none;gap:2px;align-items:center;opacity:0;
   margin-inline-end:8px;
   transition:opacity .15s;text-transform:none;letter-spacing:0;font-weight:400}
-.card:hover .cardtools,.cardtools:focus-within{opacity:1}
 .cardtools>*{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;
   color:var(--dim);background:none;border:0;padding:0;cursor:pointer;font-size:13px}
 .cardtools>*:hover{color:var(--fg);background:var(--surface-2)}
@@ -508,27 +585,19 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
    It is a UI STATE and nothing else - never written to layoutPrefs.
    Storing it there would make layoutTipDue() read "already arranged" and
    hand Reset layout a mode to forget. */
-#layoutBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end;
+#layoutBar{display:none;flex-wrap:wrap;align-items:center;gap:8px;justify-content:stretch;
   margin:0 4px 2px;font-size:12.5px}
-/* At rest: one dim right-aligned link, quieter than a card heading. */
+/* At rest: one dim right-aligned link in #dashSubbar. */
 #layoutOpen{background:none;border:0;color:var(--dim);font-size:12px;cursor:pointer;
-  display:inline-flex;align-items:center;gap:5px;padding:2px 5px;border-radius:6px;
-  opacity:.8;transition:opacity .15s,color .15s,background .15s}
+  display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:6px;
+  opacity:.85;transition:opacity .15s,color .15s,background .15s}
 #layoutOpen:hover{color:var(--fg);opacity:1;background:var(--surface-2)}
 #layoutOpen:focus-visible{outline:1px solid var(--acc);outline-offset:1px;opacity:1;color:var(--fg)}
 #layoutPanel{display:none}
 body.layoutedit #layoutOpen{display:none}
-/* Both onboarding states quieten this strip: each asks for one specific
-   next action (add a server, start a download) and arranging cards is not
-   it. But `:not(.layoutedit)` is load-bearing, not tidiness. #layoutDone
-   lives INSIDE this bar, so suppressing it while the mode is ON left a
-   mode with no visible way out - Escape still worked, but nothing on
-   screen said so, and the state it happened in is the NEW INSTALL, which
-   is exactly the user this mode exists for. An affordance may be quiet at
-   rest; the way out of a mode may never be. */
-body.firstrun:not(.layoutedit) #layoutBar,
-body.nojobs:not(.layoutedit) #layoutBar{display:none}
-body.layoutedit #layoutBar{justify-content:stretch}
+body.firstrun:not(.layoutedit) #layoutOpen,
+body.nojobs:not(.layoutedit) #layoutOpen{display:none}
+body.layoutedit #layoutBar{display:flex}
 body.layoutedit #layoutPanel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;flex:1;
   background:var(--surface-2);border:1px solid var(--acc);border-radius:10px;padding:8px 12px;
   font-size:12.5px;color:var(--dim)}
@@ -550,7 +619,7 @@ body.layoutedit #heroTiles>#heroCard{outline:1px dashed var(--acc);outline-offse
 #heroCard>.cardtools{position:absolute;top:10px;inset-inline-end:14px;float:none;z-index:2}
 /* The tools stop being quiet furniture: full opacity, a real bordered hit
    target, and the word beside the icon rather than hidden in a tooltip. */
-body.layoutedit .cardtools{opacity:1}
+body.layoutedit .cardtools{display:inline-flex;opacity:1}
 body.layoutedit .cardtools>*{width:auto;grid-auto-flow:column;gap:4px;padding:0 7px;
   color:var(--fg);background:var(--surface-2);border:1px solid var(--line)}
 body.layoutedit .cardtools>*:hover{border-color:var(--acc)}
@@ -573,7 +642,8 @@ body.layoutedit .ctlbl{display:inline;font-size:11px;line-height:1;white-space:n
    source order and lose on .chgrip, so the two grips would disagree), and
    it leaves the keyboard focus ring's deliberate 52px dash alone - a
    full-width hairline is a poor focus target. */
-body.layoutedit .cardgrip,body.layoutedit .chgrip{opacity:1}
+body.layoutedit .cardgrip,body.layoutedit .chgrip{height:11px;margin:2px -12px -9px;overflow:visible;opacity:1;pointer-events:auto}
+body.layoutedit .chgrip{margin:0}
 body.layoutedit .cardgrip:not(:focus-visible)::before,
 body.layoutedit .chgrip:not(:focus-visible)::before{background:var(--acc);width:100%;height:2px}
 body.layoutedit .cardgrip::after,body.layoutedit .chgrip::after{
@@ -596,6 +666,7 @@ body.layoutedit .cardfixed{display:block;margin:8px 0 0;padding-top:6px;
    them through .userhidden would have written a first-run state into the
    user's saved card layout and left it there forever. */
 body.firstrun #dashview>.card:not(#welcomeCard),
+body.firstrun #heroTiles,body.firstrun #dashSubbar,body.firstrun #sysBar,
 body.firstrun #tiles,body.firstrun #layoutTip,
 body.firstrun #hiddenBar{display:none}
 /* §129 4c: the SECOND empty state. A configured server is not a working
@@ -836,15 +907,14 @@ body.compact #dashview th,body.compact #dashview td,
    real height - vertical spacing is the cards' own bottom margin. */
 body.dense #dashview{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));grid-auto-rows:8px;grid-auto-flow:row dense;gap:0 10px;align-items:start}
 body.dense #dashview>*{margin:0 0 10px}
-body.dense #dashview>#welcomeCard,body.dense #dashview>#heroTiles,
+body.dense #dashview>#welcomeCard,body.dense #dashview>#dashSubbar,body.dense #dashview>#heroTiles,
 body.dense #dashview>#queueCard,
+body.dense #dashview>#sysBar,
 body.dense #dashview>#layoutTip,body.dense #dashview>#layoutBar,
 body.dense #dashview>#hiddenBar{grid-column:1/-1}
-/* The headline: hero left half, tiles right half, one strip. The shell
-   is display:contents everywhere else - only dense makes it a row. */
+/* The headline: hero holds both rate and KPI strip on one row. */
 body.dense #heroTiles{display:flex;gap:10px;align-items:stretch}
-body.dense #heroTiles>#heroCard{flex:1 1 50%;min-width:0;padding:8px 14px}
-body.dense #heroTiles>.tiles{flex:1 1 50%;min-width:0;align-content:center}
+body.dense #heroTiles>#heroCard{flex:1 1 100%;min-width:0;padding:8px 14px}
 /* A card is never allowed to paint over its column neighbour: wide
    tables scroll inside their own card instead (History's release names
    were bleeding across the gutter). The scroller's half of that is
@@ -997,6 +1067,10 @@ body.dense #dashview .chgrip{display:none}
 .lane .lbl{color:var(--dim);text-transform:capitalize}
 .bar{height:9px;border-radius:5px;background:var(--surface-2);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:5px;background:var(--acc);transition:width .5s ease}
+.bar.subbar{height:4px;margin-top:3px;border-radius:3px}
+.bar.subbar.verify i{background:var(--ok)}
+.bar.subbar.extract i{background:var(--acc2)}
+.pipemeta{font-size:11px;margin-top:2px;display:flex;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
 /* One line, ellipsized to the cell it sits in. width:0 keeps the nowrap
    sentence out of the auto-layout width algorithm (a 60-char whyslow
    clause would otherwise widen the Progress column to fit itself);
@@ -1158,13 +1232,20 @@ select.ctl:focus{outline:1px solid var(--acc)}
 .selwrap .selcaret{position:absolute;inset-inline-end:7px;pointer-events:none;color:var(--dim);
   width:.9em;height:.9em}
 /* Card-header toolbar (Connection tuning): floats right on desktop. */
-.h3tools{float:inline-end;margin-top:-4px;display:flex;gap:8px}
+.h3tools{float:inline-end;margin-top:-4px;display:flex;align-items:center;gap:8px}
 /* Contextual help: a quiet ? on a card header deep-links into the manual. */
 .hlp{float:inline-end;margin:1px 0 0;margin-inline-start:8px;width:17px;height:17px;line-height:16px;text-align:center;
   border:1px solid var(--line);border-radius:99px;color:var(--dim);text-decoration:none;
-  font-size:11px;font-weight:600;opacity:.5;flex:none}
+  font-size:11px;font-weight:600;opacity:.5;flex:none;transition:opacity .15s}
 .hlp:hover{opacity:1;color:var(--acc);border-color:var(--acc)}
-.h3tools .hlp{float:none;margin:0}
+.h3tools .hlp,.qstats .hlp{float:none;margin:0}
+#dashview .card .hlp{opacity:0}
+#dashview .card:hover .hlp,#dashview .card:focus-within .hlp,body.layoutedit #dashview .card .hlp{opacity:.65}
+#dashview .card .hlp:hover{opacity:1}
+/* Empty-state polish for Queue and History. */
+#queueCard.is-empty #queue thead,#histCard.is-empty #hist thead{display:none}
+#queueCard.is-empty #qSearch,#histCard.is-empty #histFilter,#histCard.is-empty #histSearch{display:none}
+#queueCard.is-empty #queue td,#histCard.is-empty #hist td{border:0;padding:4px 2px}
 /* Same quiet shape for the settings-card copy-link (a <button>, so it
    has to unset the accent fill every other button carries). */
 button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .15s}
@@ -1357,12 +1438,19 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
    rules rather than bending .fsbody's two-pane grid. Deliberately BELOW
    #fsov and #keyov: an expired key mid-add puts the key modal on top of
    this one, and answering it is the way out. */
-#adov{position:fixed;inset:0;z-index:68;display:none;place-items:center;
+#adov,#nzbov{position:fixed;inset:0;z-index:68;display:none;place-items:center;
   background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
-#adov.on{display:grid}
-#admodal{background:var(--surface);border:1px solid var(--line);border-radius:14px;
+#adov.on,#nzbov.on{display:grid}
+#admodal,#nzbmodal{background:var(--surface);border:1px solid var(--line);border-radius:14px;
   width:min(520px,96vw);max-height:88vh;display:flex;flex-direction:column;
   box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+#nzbmodal{width:min(460px,96vw)}
+.nzbpickbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  padding:12px 14px;border:1px dashed var(--ctl-line);border-radius:10px;
+  background:var(--surface-2);color:var(--fg);font-size:13px;font-weight:550;cursor:pointer}
+.nzbpickbtn:hover{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--surface-2))}
+.nzbsep{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.nzbsep::before,.nzbsep::after{content:"";flex:1;height:1px;background:var(--line)}
 .adbody{padding:14px 16px;display:flex;flex-direction:column;gap:13px;overflow-y:auto}
 /* The names being added. Capped rather than unbounded: a folder drop can
    be forty files, and the controls must stay on screen. */
@@ -1543,8 +1631,8 @@ body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
 /* Drag the bottom edge to cap the card's height; past that it scrolls.
    Same idea as the chart grip, and the same reason it is a visible bar
    rather than a hit zone you have to know about. */
-.cardgrip{position:relative;height:11px;margin:2px -12px -9px;cursor:ns-resize;display:flex;align-items:flex-end;
-  justify-content:center;padding-bottom:2px;opacity:.55;transition:opacity .14s;touch-action:none}
+.cardgrip{position:relative;height:0;margin:0;overflow:hidden;cursor:ns-resize;display:flex;align-items:flex-end;
+  justify-content:center;padding-bottom:2px;opacity:0;pointer-events:none;transition:opacity .14s;touch-action:none}
 .cardgrip::before{content:"";width:32px;height:3px;border-radius:2px;background:var(--dim)}
 /* Corner ridges + hover hairline: same affordance treatment as .chgrip
    above (see the comment there). The strip already covers the corner;
@@ -1553,8 +1641,8 @@ body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
   background:repeating-linear-gradient(135deg,var(--dim) 0 1.5px,transparent 1.5px 4px);
   clip-path:polygon(100% 0,100% 100%,0 100%)}
 [dir=rtl] .cardgrip::after{transform:scaleX(-1)}
-.card:hover .cardgrip,.cardgrip:focus-visible,.cardgrip.on{opacity:1}
-.card:hover .cardgrip::before,.cardgrip.on::before{width:100%;height:2px}
+.cardgrip:focus-visible,.cardgrip.on{height:11px;margin:2px -12px -9px;overflow:visible;opacity:1;pointer-events:auto}
+.cardgrip.on::before{width:100%;height:2px}
 .cardgrip.on::before,.cardgrip:focus-visible::before{background:var(--acc)}
 .cardgrip:focus-visible::before{width:52px}
 .cardgrip.on::after,.cardgrip:focus-visible::after{
@@ -2119,13 +2207,10 @@ input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--war
      Pause button rides the same row instead of orphaning on its own. */
   .selwrap{flex:1 1 auto;min-width:0}
   .selwrap select.ctl{flex:1 1 auto;min-width:0;width:100%}
-  #pauseBtn{flex:0 0 auto}
-  /* Online/offline. The dot carries the state, the first word confirms
-     it, and the second word says what clicking DOES: colour alone is not
-     a signal for a red-green colourblind user, and a bare "Online" with a
-     light beside it reads as a status lamp nobody thinks to press (audit
-     U2) - which is why the one control that frees the account for another
-     machine went unfound. */
+  .hdr-spark{width:110px;flex:1 1 90px}
+  .qsplit{flex:0 0 auto}
+  /* Online/offline. Only shown in the header while offline as a clear
+     alert/reconnect control. */
   #netBtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px}
   #netDot{width:8px;height:8px;border-radius:50%;flex:none;
     background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent)}
@@ -2145,6 +2230,7 @@ input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--war
   /* Card-header toolbar drops under the title and wraps. */
   .h3tools{float:none;margin:10px 0 0;flex-wrap:wrap}
   .h3tools select.sel{min-width:0!important;flex:1 1 140px}
+  .qstats{float:none;display:flex;flex-wrap:wrap;gap:8px 14px;margin:8px 0 0}
   /* Queue / History / Browse tables → stacked card-style rows. */
   #queue thead,#hist thead,#idx thead{display:none}
   #queue tbody tr,#hist tbody tr,#idx tbody tr{display:block;padding:10px 2px;border-top:1px solid var(--line)}
@@ -2202,7 +2288,7 @@ input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--war
      clicked at all - a drag region swallows the press. Anything
      interactive that joins the header belongs on this list. */
   header a,header button,header select,header input,header label,
-  header .pill,header .selwrap,header .logo,header .v,
+  header .pill,header .selwrap,header .hdr-speed,header .logo,header .v,
   header #busyChips>*{-webkit-app-region:no-drag;app-region:no-drag}
 }
 /* The mac wrapper (macapp/) hosts this page in a WKWebView whose window
@@ -2281,41 +2367,6 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        install with no login is a button that logs you out of nothing. -->
   <a href="#" class="pill" id="navSignout" style="text-decoration:none;display:none" data-i18n-title="hdr.signout.title" title="Sign this browser out of the dashboard" onclick="return signOut()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-signout"/></svg> <span data-i18n="hdr.signout">sign out</span></a>
   </nav>
-  <!-- The version, AFTER the nav for the same reason as the two chips
-       below it, and it did not used to be. It is EMPTY in the markup and
-       filled by script on load, so sitting inside the <h1> it widened
-       the logo block by 66px the moment the version arrived and shoved
-       the four destinations sideways on every page load - the exact
-       "the navbar isn't static, it shifts around" complaint the chip
-       comment below cites. It also made the nav start 91px further right
-       here than on the wall, so the same four buttons landed in two
-       different places depending on which page you were on.
-
-       THIS ELEMENT IS HIDDEN IN THE WEBSITE CAPTURES, and that is why
-       `website/SCREENSHOTS.manifest` no longer records a crate version.
-       The four marketing shots used to render it, so every release - a
-       patch touching no pixel included - left all four reading an old
-       number and reddened tools/shot-version-gate.py until somebody
-       re-ran a 30-minute rig. The shoot scripts now inject
-       `#ver{display:none!important}` before navigating, so the captures
-       carry no version at all and only a REAL UI change asks for a new
-       one. That is also why the `beta N` trap is retired: the script at
-       the bottom of this file writes the version AND the beta suffix
-       into this one element, so hiding it takes both, and
-       `packaging/beta-serial.txt` no longer has to be zeroed to shoot.
-
-       WHAT THAT COSTS YOU, the reader, is one line of bookkeeping: if
-       you MATERIALLY change what those four captures show - the header,
-       the card set or its order, the queue drawer, the top of Settings -
-       bump `ui-revision` in `website/SCREENSHOTS.manifest`. That is now
-       the only thing that asks for a re-shoot, and nothing can bump it
-       for you: no gate here can read a PNG, so an unbumped revision is a
-       stale picture nothing will report. The gate's header says so
-       plainly and carries the age warning that is the backstop. -->
-  <span class="v" id="ver" role="button" tabindex="0"
-    data-i18n-title="hdr.ver.title" title="Check for updates" aria-label="Check for updates"
-    onclick="jumpToUpdates()"
-    onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();jumpToUpdates()}"></span>
   <!-- AFTER the nav, and that ordering is the fix for a real complaint
        ("the navbar isn't static, it shifts around", reddit 16 Aug). The
        header is one wrapping flex row, so anything that appears BEFORE
@@ -2336,7 +2387,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        every drain is not a surprise worth a permanent badge. -->
   <button type="button" class="pill" id="finChip" style="display:none"></button>
   <span class="grow"></span>
-  <span class="selwrap"><svg class="ic selic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gauge"/></svg>
+  <span class="selwrap" id="hdrLimitWrap"><svg class="ic selic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gauge"/></svg>
   <svg class="ic selcaret" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg>
   <select class="ctl" id="limitSel" data-i18n-title="hdr.limit.title" title="Speed limit" aria-label="Speed limit" onchange="setLimit(this.value)">
     <option value="0" data-i18n="hdr.limit.none">no limit</option>
@@ -2351,44 +2402,44 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <!-- Whose cap is in force, when it is not the operator's own. Empty
        and hidden until the daemon says a schedule entry set it. -->
   <span class="dim" id="limitSrc" style="display:none;font-size:12px"></span>
-  <span class="selwrap"><svg class="ic selic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>
-  <svg class="ic selcaret" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg>
-  <select class="ctl" id="pauseSel" data-i18n-title="hdr.pausefor.title" title="Pause for…" aria-label="Pause for…" onchange="pauseFor(this.value)">
-    <option value="" data-i18n="hdr.pausefor">pause for…</option>
-    <option value="15" data-i18n="hdr.pausefor.15">15 min</option>
-    <option value="30" data-i18n="hdr.pausefor.30">30 min</option>
-    <option value="60" data-i18n="hdr.pausefor.60">1 hour</option>
-    <option value="180" data-i18n="hdr.pausefor.180">3 hours</option>
-  </select></span>
-  <!-- Indexing state belongs where it can be SEEN. It was paused for a
-       benchmark, and the only sign was a card most of the way down the
-       Browse view - so a whole morning of posts went unindexed with
-       nothing on screen saying so. -->
+  <span class="hdr-speed" id="hdrSpeed" oncontextmenu="return hdrSpeedMenu(event)">
+    <span class="hdr-spark" id="hdrSpark"></span>
+    <span class="spd-pill" id="spdPill">
+      <span class="spd-main" id="spdMain">
+        <span class="spd-slot" id="hdrSpeedSlot"></span>
+        <span class="spd-cap" id="spdCap" style="display:none"></span>
+        <svg class="ic spd-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gauge"/></svg>
+      </span>
+      <span class="spd-drop" id="spdDrop">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg>
+      </span>
+    </span>
+  </span>
+  <button type="button" class="ghost hdr-add" id="addNzbBtn" data-i18n-title="queue.add.title"
+    title="Choose an .nzb file to download - dropping one anywhere on this page works too"
+    data-i18n="queue.add">+ Add NZB…</button>
+  <!-- Indexing state belongs where it can be SEEN. -->
   <button class="ghost" id="idxPill" onclick="toggleIdxPaused()" style="display:none"></button>
-  <!-- Operable for the same reason the chips beside it are: this is the
-       most-looked-at word on the page, and it was the one status here
-       you could not act on. A menu rather than a click-to-toggle - the
-       pill is wide, and "Pause" and "Pause now" are a real choice, not
-       a confirmation. The Pause button next to it keeps its one-click
-       path; nothing moved. -->
-  <button type="button" class="pill live" id="statusPill" aria-haspopup="menu"
-    onclick="queueMenu(event)" data-i18n="status.connecting"
-    data-i18n-title="chip.q.title" title="Click to pause or resume the queue">connecting</button>
   <!-- Background-subsystem chips (stats.busy). Rendered by
        renderBusyChips; empty span costs nothing when the daemon is
        doing nothing in the background. -->
   <span id="busyChips" style="display:contents"></span>
-  <button class="ghost" id="pauseBtn" onclick="togglePause()" data-i18n-title="hdr.pause.title" title="Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like." data-i18n="hdr.pause">Pause</button>
-  <button class="ghost mini" id="pauseNowBtn" onclick="pauseNow()" style="display:none" data-i18n-title="hdr.pausenow.title" title="Pause now - stops instantly and frees the line; the few in-flight articles re-download on resume." data-i18n="hdr.pausenow">now</button>
-  <!-- Offline is not a louder Pause. Pause stops the QUEUE and leaves
-       indexing running, so the account stays occupied; offline hangs up
-       everything and touches no provider. Most usenet accounts allow
-       only one or two addresses at once, so "let me use this from my
-       laptop" needs the second one, and needs it without waiting out an
-       idle timeout. -->
-  <button class="ghost" id="sndBtn" data-noblip onclick="toggleSounds()" aria-pressed="true"
-    data-i18n-title="set.snd.master" title="Sounds" aria-label="Sounds"><span id="sndIcon" aria-hidden="true">🔊</span></button>
-  <button class="ghost" id="netBtn" onclick="toggleOffline()" data-i18n-title="hdr.online.title" title="Online - connected to your providers. Disconnect hangs up every connection, so another machine or another app can use the account. Downloads pause and pick up where they left off.">
+  <!-- Unified queue control: primary pill pauses/resumes on click, caret
+       opens pause-now, timed pauses, and online/offline toggle. -->
+  <span class="qsplit" id="qSplit">
+    <button type="button" class="pill live" id="statusPill"
+      onclick="togglePause()" data-i18n="status.connecting"
+      data-i18n-title="hdr.pause.title" title="Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like.">connecting</button>
+    <button type="button" class="qsplit-btn" id="qMenuBtn" aria-haspopup="menu"
+      onclick="queueMenu(event)" data-i18n-title="chip.q.label" title="Queue controls"
+      aria-label="Queue controls"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg></button>
+  </span>
+  <button class="ghost iconbtn" id="sndBtn" data-noblip onclick="toggleSounds()" aria-pressed="true"
+    data-i18n-title="set.snd.master" title="Sounds" aria-label="Sounds"><svg class="ic" id="sndIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-vol-on"/></svg></button>
+  <!-- Offline badge only shown in the header while disconnected so the
+       user has an obvious one-click way to reconnect; disconnecting is in
+       the queue dropdown menu. -->
+  <button class="ghost" id="netBtn" style="display:none" onclick="toggleOffline()" data-i18n-title="hdr.online.title" title="Online - connected to your providers. Disconnect hangs up every connection, so another machine or another app can use the account. Downloads pause and pick up where they left off.">
     <span class="dot" id="netDot" aria-hidden="true"></span><span id="netTxt" data-i18n="hdr.online">Online · disconnect</span></button>
 </header>
 <div id="finishbar"></div>
@@ -2414,7 +2465,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <button class="ghost mini" onclick="dismissAppNotice()" data-i18n="app.wrap.got">Got it</button>
 </div>
 
-<div id="dashview">
+<div id="dashview" data-dashtab="overview" class="syscollapsed">
 
 <div class="card" id="welcomeCard" style="display:none">
   <h3 data-i18n="welcome.title">Welcome to nzbfast</h3>
@@ -2451,6 +2502,18 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <button id="showAll" onclick="showAllCards()" data-i18n="setup.showall">Show the full dashboard anyway</button>
 </div>
 
+<div id="dashSubbar">
+  <div class="seg" role="tablist" aria-label="Dashboard view">
+    <button type="button" role="tab" id="tabOverview" class="on" aria-selected="true" onclick="setDashTab('overview')" data-i18n="hdr.dash">dashboard</button>
+    <button type="button" role="tab" id="tabSystem" aria-selected="false" onclick="setDashTab('system')"><span data-i18n="usage.title">Data usage</span> &amp; <span data-i18n="setup.title">Setup</span></button>
+  </div>
+  <button id="layoutOpen" style="display:none" onclick="setLayoutEdit(true)" aria-pressed="false"
+    data-i18n-title="layout.mode.open.title"
+    title="Show the controls for moving, resizing, compacting and hiding dashboard cards"
+    aria-label="Show the controls for moving, resizing, compacting and hiding dashboard cards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-grid"/></svg>
+    <span data-i18n="layout.mode.open">Customise layout</span></button>
+</div>
+
 <!-- Dense-only pairing shell: display:contents everywhere else, so in
      Full/Classic the hero and tiles stay direct flex items of #dashview
      exactly as before (the #heroTiles>* rule mirrors #dashview>* for
@@ -2461,9 +2524,9 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 <div id="heroTiles">
 <div class="card" id="heroCard">
   <div class="hero">
-    <div>
+    <div class="hero-speed-col">
       <div class="sub" data-i18n="hero.throughput">Throughput</div>
-      <div class="num" id="speed">0 <small>MB/s</small></div>
+      <div id="heroSpeedSlot"><div class="num" id="speed">0 <small>MB/s</small></div></div>
       <!-- U10: the same speed in the units an ISP quotes. Its row is
            reserved in CSS, so appearing and going does not move the
            card. -->
@@ -2474,7 +2537,8 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
            time. -->
       <div class="dim" id="pfNow"></div>
     </div>
-    <div class="chartwrap"><canvas id="speedChart"></canvas></div>
+    <div class="tiles hero-kpis" id="tiles"></div>
+    <div class="chartwrap" id="heroChartWrap"><canvas id="speedChart"></canvas></div>
   </div>
   <!-- Marker key for the event ticks on the trace. Hidden until the
        first event exists, so a quiet daemon keeps a clean card. -->
@@ -2495,8 +2559,6 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div class="chartwrap" style="height:50px;margin-top:10px;display:none"><canvas id="histChart" data-i18n-title="hero.hist.title2" title="How this session's speed samples distribute - height is time spent at that speed, left is slow, right is peak"></canvas></div>
   <div id="active" style="margin-top:12px"></div>
 </div>
-
-<div class="tiles" id="tiles"></div>
 </div><!-- /#heroTiles -->
 <!-- §12a/§6: one-time "these controls exist" line. NOT a .card - it must
      never become a movable/hideable block itself, and it sits between
@@ -2516,77 +2578,32 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
      the mode is on the panel replaces it in place.
      Built in markup rather than by JS so applyI18n reaches every string
      on a locale switch with no restamp entry needed. -->
-<div id="layoutBar" style="display:none">
-  <button id="layoutOpen" onclick="setLayoutEdit(true)" aria-pressed="false"
-    data-i18n-title="layout.mode.open.title"
-    title="Show the controls for moving, resizing, compacting and hiding dashboard cards"
-    aria-label="Show the controls for moving, resizing, compacting and hiding dashboard cards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-grid"/></svg>
-    <span data-i18n="layout.mode.open">Customise layout</span></button>
+<div id="layoutBar">
   <div id="layoutPanel" role="group" aria-labelledby="layoutPanelTitle">
     <span class="lehint"><b id="layoutPanelTitle" data-i18n="layout.mode.on">Customising layout</b><br>
       <span data-i18n="layout.mode.help">Every card you can rearrange is outlined. Drag one by its Move handle, or focus that handle and press the up and down arrow keys. Cards that hold a list have a bar on the bottom edge that changes their height, and any card that cannot be resized that way says why. Compact fits a card into less space, and Hide sends it to the Hidden bar at the foot of the page.</span></span>
+    <button class="ghost mini" id="layoutSpeedBtn" onclick="toggleSpeedPos()"></button>
     <button class="ghost mini" onclick="resetLayout()" data-i18n="set.ui.layout.btn">Reset layout</button>
     <button class="mini" id="layoutDone" onclick="setLayoutEdit(false)" data-i18n="layout.mode.done">Done</button>
   </div>
 </div>
 
-<div class="card half" id="rescard" style="display:none" data-fixedh="chart">
-  <h3 data-i18n="res.title">Resources</h3>
-  <div class="legend" id="resLegend"></div>
-  <div class="chartwrap" style="height:110px"><canvas id="resChart"></canvas></div>
-</div>
-
-<div class="card half" id="pipecard" style="display:none" data-fixedh="1">
-  <h3 data-i18n="pipe.title">What this download is doing now <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400" data-i18n="pipe.sub">· these run at the same time</span></h3>
-  <div id="lanes"></div>
-</div>
-<div class="card" id="provcard" style="display:none">
-  <h3 data-i18n="prov.title">Providers <span class="dim" id="provsum" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h3>
-<!-- No colour key above the chart. Every series has a row below carrying
-     the same swatch and the same host name, so a key here stated the
-     mapping a second time - a tester read the two as different facts and
-     asked which one was authoritative. The rows ARE the key: they are
-     pinned to rowOrder like the chart is, so a row keeps its colour
-     wherever the speed re-sort moves it. -->
-  <div class="chartwrap" id="provChartWrap" style="height:60px;margin-bottom:8px"><canvas id="provChart"></canvas></div>
-<!-- The provider blocks are the growable part: one per configured
-     server, and a refused one grows a .srvwhy paragraph under it. The
-     legend and the chart stay outside the scroller - the chart has its
-     own grip and resizing it is a different gesture. -->
-  <div class="cardscroll"><div id="servers"></div></div>
-  <div class="cardgrip" data-card="provcard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
-</div>
-
 <div class="card" id="queueCard">
   <h3 data-i18n="queue.title">Queue <span class="dim mono" id="qcount"></span>
-<!-- Placed and styled like History's #histClear, and first among the
-     floats so it lands at the same edge of the same header; the
-     free-space readout keeps its place just inside it. Hidden while
-     the queue is empty, for the same reason that one is: a button
-     whose whole job is already done is noise. -->
-<button class="ghost" id="qClear" style="float:inline-end;margin-top:-4px;margin-inline-start:10px;display:none"
-  data-snd="remove" onclick="clearQueue(this)" data-i18n-title="queue.clear.title"
-  title="Remove every download from the queue. Nothing is deleted from disk."
-  data-i18n="queue.clear">Clear queue</button>
-<span class="dim mono" id="qfree" style="float:inline-end;text-transform:none;letter-spacing:0;font-weight:400"></span>
-</h3>
-<!-- Visible add affordances. Drag-drop and body-paste still work, but
-     neither exists on touch, and the old empty-state link vanished the
-     moment one job was queued - leaving a tablet with no way to add a
-     second NZB. The click delegator has listened for #addNzbBtn since
-     the empty-state link shipped; the button itself was never added. -->
-<div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
-  <button class="ghost mini" id="addNzbBtn" data-i18n-title="queue.add.title" title="Choose an .nzb file to download - dropping one anywhere on this page works too" data-i18n="queue.add">+ Add NZB…</button>
-  <input class="txt" id="addLink" data-i18n-placeholder="queue.link.ph" placeholder="or paste an nzblnk: link here" aria-label="or paste an nzblnk: link here" style="flex:1;min-width:0;max-width:340px" spellcheck="false">
-  <!-- GitHub #97: search the WHOLE queue, not the page on screen. The
-       daemon matches (SAB's search= on the queue read, the same names
-       the history search matches), so it reaches row 9,000 of a queue
-       the page only holds 250 of. Static markup, never re-rendered, so
-       a poll cannot take the caret. -->
+<span class="qstats" id="qstats">
+  <button type="button" class="qstat qstat-btn dim mono" id="qleft" onclick="toggleBurnChart()" aria-expanded="false"
+    title="What is still to download across the whole queue - click to show or hide the burn-down chart"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg><span id="qleftTxt"></span><svg class="ic burnchev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+  <span class="qstat dim mono" id="qfree"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drive"/></svg><span id="qfreeTxt"></span></span>
+  <!-- GitHub #97: search the WHOLE queue, not the page on screen. -->
   <input id="qSearch" class="mini" type="search" data-i18n-placeholder="queue.search" placeholder="search queue…" aria-label="search queue…"
     oninput="setQSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';setQSearch('')}"
-    spellcheck="false" style="margin-inline-start:auto;max-width:180px;min-width:0">
-</div>
+    spellcheck="false">
+  <button class="ghost" id="qClear" style="display:none"
+    data-snd="remove" onclick="clearQueue(this)" data-i18n-title="queue.clear.title"
+    title="Remove every download from the queue. Nothing is deleted from disk."
+    data-i18n="queue.clear">Clear queue</button>
+</span>
+</h3>
   <div class="chartwrap" style="height:52px;margin-bottom:8px;display:none"><canvas id="burnChart" data-i18n-title="queue.burn.title" title="What is still to download across the whole queue - the burn-down to zero"></canvas></div>
   <div id="qspace" class="warn" style="display:none;font-size:12.5px;margin-bottom:8px"></div>
   <!-- U8: no blanket dim - each row classes itself (warn for a real
@@ -2616,6 +2633,56 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div class="cardgrip" data-card="queueCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
 
+<div class="card half" id="pipecard" style="display:none" data-fixedh="1">
+  <h3 data-i18n="pipe.title">What this download is doing now <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400" data-i18n="pipe.sub">· these run at the same time</span></h3>
+  <div id="lanes"></div>
+</div>
+<div class="card" id="histCard">
+  <h3 data-i18n="hist.title">History <span class="dim" id="vhsum" style="text-transform:none;letter-spacing:0;font-weight:400"></span>
+    <span class="h3tools">
+    <button class="ghost" id="histClear" style="display:none"
+      data-snd="remove" onclick="clearHistDone(this)" data-i18n="hist.clear">Clear completed</button>
+    <button class="ghost" id="histClearFailed" style="display:none"
+      data-snd="remove" onclick="clearHistFailed(this)" data-i18n="hist.clearfailed">Clear failed</button>
+    </span></h3>
+  <div class="chartwrap" style="height:46px;margin-bottom:8px;display:none"><canvas id="vhChart" data-i18n-title="hist.vh.title" title="Bad PAR2 blocks per download, oldest → newest - a rising tail means articles are arriving damaged"></canvas></div>
+  <!-- Downloads whose record was deleted but whose files are still on
+       disk, one line each. It lives HERE, under History, because the row
+       that used to name that folder is what the delete removed - this is
+       the note standing in its place. Persistent, not a toast: the files
+       are still there tomorrow. -->
+  <!-- overflow-wrap (inherited, so it reaches the <bdi>): the whole point
+       of the row is a full absolute path, and one long unbroken one has
+       no space to wrap at - it would widen the card and take the document
+       with it. -->
+  <div id="deleteKept" class="warn" style="display:none;font-size:12.5px;margin-bottom:8px;overflow-wrap:anywhere"></div>
+<!-- §188: the one-time note after an upgrade re-derived the quality
+     labels on old history rows. Not `warn`: nothing is wrong and there
+     is nothing to fix, it just explains why a label the user may have
+     complained about has changed by itself. -->
+  <div id="histUpgraded" class="dim" style="display:none;font-size:12.5px;margin-bottom:8px"></div>
+<!-- Failure-driven diversity nudge: repeated missing-article failures in
+     the rows below usually mean every configured server sits on the same
+     backbone, so it lives here next to the evidence. Dismissible, and the
+     dismissal remembers WHICH failure was newest, so it only comes back
+     for genuinely new failures - never as a nag. -->
+  <div id="divNudge" class="dim" style="display:none;font-size:12.5px;margin-bottom:8px"></div>
+  <div class="filterbar" id="histFilter"></div>
+<!-- §129 2f: bulk actions for the checked history rows. Delete rides the
+     API's comma-separated value= in one call (trash-aware server-side,
+     same as the per-row ✕); retry loops the single-item op per row. -->
+<div class="bulkbar" id="hselbar" role="toolbar" data-i18n-title="sel.h.bar" title="Actions for the selected history entries" aria-label="Actions for the selected history entries">
+  <span class="count" id="hselcount"></span>
+  <button class="ghost mini" data-snd="top" onclick="hBulkRetry()" data-i18n-title="sel.retry.title" title="Retry the selected downloads: each resumes from what already arrived" data-i18n="sel.retry">↻ Retry</button>
+  <button class="ghost mini" data-snd="remove" onclick="hBulkDelete()" data-i18n-title="sel.hdel.title" title="Remove the selected entries from history. The downloads themselves stay in their own folders." data-i18n="sel.remove">✕ Remove</button>
+  <button class="ghost mini" data-snd="remove" onclick="hBulkDeleteFiles()" data-i18n-title="sel.hfiles.title" title="Remove the selected entries AND delete their downloaded files from disk" data-i18n="sel.delfiles">Remove + delete files</button>
+  <button class="ghost mini" onclick="selClear('h')" data-i18n="sel.clear">Clear selection</button>
+</div>
+  <div class="cardscroll"><table id="hist"><thead><tr><th class="selcol" onclick="selCellClick(event,'h',this)"><input type="checkbox" id="hSelAll" onclick="selAllClick(this,'h')" data-i18n-title="sel.h.all" title="Select every history entry listed" aria-label="Select every history entry listed"></th><th data-i18n="col.name">Name</th><th class="hsize" data-i18n="col.size">Size</th><th class="hacts"></th></tr></thead><tbody></tbody></table>
+  <div id="histMore" style="margin-top:6px"></div></div>
+  <div class="cardgrip" id="histGrip" data-card="histCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
+</div>
+
 <div class="card" id="browseCard">
   <h3 data-i18n="browse.title">Browse index <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400" data-i18n="browse.sub">· search what's on Usenet</span></h3>
   <div id="idxStatus" class="dim" style="font-size:12.5px;margin-bottom:9px"></div>
@@ -2639,7 +2706,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 
 <div class="card" id="watchCard">
   <h3 data-i18n="watch.title">Watchlist <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400" data-i18n="watch.sub">· auto-grab &amp; quality upgrades</span>
-    <button class="ghost" style="float:inline-end;margin-top:-4px" onclick="watchCheckNow(this)" data-i18n="watch.check">Check now</button></h3>
+    <span class="h3tools"><button class="ghost" onclick="watchCheckNow(this)" data-i18n="watch.check">Check now</button></span></h3>
   <div id="wlStatus" class="dim" style="font-size:12.5px;margin-bottom:9px"></div>
   <div id="wlCal" style="display:none;margin-bottom:12px"></div>
   <div id="wlGiveup" style="display:none;margin-bottom:12px"></div>
@@ -2697,50 +2764,35 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div class="cardgrip" data-card="watchCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
 
-<div class="card" id="histCard">
-  <h3 data-i18n="hist.title">History <span class="dim" id="vhsum" style="text-transform:none;letter-spacing:0;font-weight:400"></span>
-    <span class="h3tools">
-    <button class="ghost" id="histClear" style="display:none"
-      data-snd="remove" onclick="clearHistDone(this)" data-i18n="hist.clear">Clear completed</button>
-    <button class="ghost" id="histClearFailed" style="display:none"
-      data-snd="remove" onclick="clearHistFailed(this)" data-i18n="hist.clearfailed">Clear failed</button>
-    </span></h3>
-  <div class="chartwrap" style="height:46px;margin-bottom:8px;display:none"><canvas id="vhChart" data-i18n-title="hist.vh.title" title="Bad PAR2 blocks per download, oldest → newest - a rising tail means articles are arriving damaged"></canvas></div>
-  <!-- Downloads whose record was deleted but whose files are still on
-       disk, one line each. It lives HERE, under History, because the row
-       that used to name that folder is what the delete removed - this is
-       the note standing in its place. Persistent, not a toast: the files
-       are still there tomorrow. -->
-  <!-- overflow-wrap (inherited, so it reaches the <bdi>): the whole point
-       of the row is a full absolute path, and one long unbroken one has
-       no space to wrap at - it would widen the card and take the document
-       with it. -->
-  <div id="deleteKept" class="warn" style="display:none;font-size:12.5px;margin-bottom:8px;overflow-wrap:anywhere"></div>
-<!-- §188: the one-time note after an upgrade re-derived the quality
-     labels on old history rows. Not `warn`: nothing is wrong and there
-     is nothing to fix, it just explains why a label the user may have
-     complained about has changed by itself. -->
-  <div id="histUpgraded" class="dim" style="display:none;font-size:12.5px;margin-bottom:8px"></div>
-<!-- Failure-driven diversity nudge: repeated missing-article failures in
-     the rows below usually mean every configured server sits on the same
-     backbone, so it lives here next to the evidence. Dismissible, and the
-     dismissal remembers WHICH failure was newest, so it only comes back
-     for genuinely new failures - never as a nag. -->
-  <div id="divNudge" class="dim" style="display:none;font-size:12.5px;margin-bottom:8px"></div>
-  <div class="filterbar" id="histFilter"></div>
-<!-- §129 2f: bulk actions for the checked history rows. Delete rides the
-     API's comma-separated value= in one call (trash-aware server-side,
-     same as the per-row ✕); retry loops the single-item op per row. -->
-<div class="bulkbar" id="hselbar" role="toolbar" data-i18n-title="sel.h.bar" title="Actions for the selected history entries" aria-label="Actions for the selected history entries">
-  <span class="count" id="hselcount"></span>
-  <button class="ghost mini" data-snd="top" onclick="hBulkRetry()" data-i18n-title="sel.retry.title" title="Retry the selected downloads: each resumes from what already arrived" data-i18n="sel.retry">↻ Retry</button>
-  <button class="ghost mini" data-snd="remove" onclick="hBulkDelete()" data-i18n-title="sel.hdel.title" title="Remove the selected entries from history. The downloads themselves stay in their own folders." data-i18n="sel.remove">✕ Remove</button>
-  <button class="ghost mini" data-snd="remove" onclick="hBulkDeleteFiles()" data-i18n-title="sel.hfiles.title" title="Remove the selected entries AND delete their downloaded files from disk" data-i18n="sel.delfiles">Remove + delete files</button>
-  <button class="ghost mini" onclick="selClear('h')" data-i18n="sel.clear">Clear selection</button>
+<div id="sysBar" style="display:none">
+  <button type="button" id="sysToggle" class="sysbar" aria-expanded="false" onclick="toggleSysDrawer()">
+    <svg class="ic syschev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+    <span class="systitle"><span data-i18n="res.title">Resources</span> &amp; <span data-i18n="prov.title">Providers</span></span>
+    <span class="syssum dim" id="sysSummary"></span>
+  </button>
 </div>
-  <div class="cardscroll"><table id="hist"><thead><tr><th class="selcol" onclick="selCellClick(event,'h',this)"><input type="checkbox" id="hSelAll" onclick="selAllClick(this,'h')" data-i18n-title="sel.h.all" title="Select every history entry listed" aria-label="Select every history entry listed"></th><th data-i18n="col.name">Name</th><th class="hsize" data-i18n="col.size">Size</th><th class="hacts"></th></tr></thead><tbody></tbody></table>
-  <div id="histMore" style="margin-top:6px"></div></div>
-  <div class="cardgrip" id="histGrip" data-card="histCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
+
+<div class="card half" id="rescard" style="display:none" data-fixedh="chart">
+  <h3 data-i18n="res.title">Resources</h3>
+  <div class="legend" id="resLegend"></div>
+  <div class="chartwrap" style="height:110px"><canvas id="resChart"></canvas></div>
+</div>
+
+<div class="card half" id="provcard" style="display:none">
+  <h3 data-i18n="prov.title">Providers <span class="dim" id="provsum" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h3>
+<!-- No colour key above the chart. Every series has a row below carrying
+     the same swatch and the same host name, so a key here stated the
+     mapping a second time - a tester read the two as different facts and
+     asked which one was authoritative. The rows ARE the key: they are
+     pinned to rowOrder like the chart is, so a row keeps its colour
+     wherever the speed re-sort moves it. -->
+  <div class="chartwrap" id="provChartWrap" style="height:60px;margin-bottom:8px"><canvas id="provChart"></canvas></div>
+<!-- The provider blocks are the growable part: one per configured
+     server, and a refused one grows a .srvwhy paragraph under it. The
+     legend and the chart stay outside the scroller - the chart has its
+     own grip and resizing it is a different gesture. -->
+  <div class="cardscroll"><div id="servers"></div></div>
+  <div class="cardgrip" data-card="provcard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
 
 <div class="card" id="usageCard">
@@ -2868,6 +2920,11 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
       <option value="comfortable" data-i18n="set.look.density.mid">Comfortable</option>
       <option value="compact" data-i18n="set.look.density.compact">Compact</option>
       <option value="spacious" data-i18n="set.look.density.spacious">Spacious</option>
+    </select></div>
+  <div class="row"><label data-i18n="hero.throughput">Throughput<span class="hint">show live speed and sparkline in the top menu bar, or in a separate card on the dashboard</span></label>
+    <select class="sel" id="s_speedpos" style="max-width:200px" onchange="setSpeedPos(this.value)">
+      <option value="bar">Menu bar</option>
+      <option value="card">Separate card</option>
     </select></div>
   <!-- §6e Fill gaps. Browser-local like every look control, but stored
        in layoutPrefs rather than a LOOK_KEY: it is an arrangement choice,
@@ -3327,7 +3384,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="download" data-sk="diversity" id="divCard">
-  <h3 data-i18n="div.title">Server diversity <button class="ghost" style="float:inline-end;margin-top:-4px" onclick="runDiv(this)" data-i18n="div.analyse">Analyze</button></h3>
+  <h3 data-i18n="div.title">Server diversity <span class="h3tools"><button class="ghost" onclick="runDiv(this)" data-i18n="div.analyse">Analyze</button></span></h3>
   <div id="divOut" class="dim" style="font-size:13px" data-i18n="div.blurb">Checks whether your providers are really the same network under
     different brands, or genuinely different sources. Different sources are what rescue a post one of them is missing.</div>
 </div>
@@ -4059,7 +4116,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="system" data-sk="log" id="logCard">
-  <h3 data-i18n="log.title">Log <span style="float:inline-end;margin-top:-4px;display:inline-flex;gap:6px;align-items:center">
+  <h3 data-i18n="log.title">Log <span class="h3tools" style="gap:6px">
     <select class="sel" id="logView" onchange="renderLog()" data-i18n-title="log.view.title" title="choose which lines the pane shows, and what Export saves" aria-label="choose which lines the pane shows, and what Export saves">
       <option value="all" data-i18n="log.view.all">everything</option>
       <option value="app" data-i18n="log.view.app">app, without the indexer</option>
@@ -4098,6 +4155,10 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   </div><!-- /setmain -->
 </div><!-- /setshell -->
 </div><!-- /settingsview -->
+<footer class="dashfoot"><span class="v" id="ver" role="button" tabindex="0"
+  data-i18n-title="hdr.ver.title" title="Check for updates" aria-label="Check for updates"
+  onclick="jumpToUpdates()"
+  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();jumpToUpdates()}"></span></footer>
 
 </div><div id="tip"></div>
 <div id="drop">
@@ -4167,6 +4228,29 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
     <span class="grow"></span>
     <button class="ghost" onclick="adCancel()" data-i18n="btn.cancel">Cancel</button>
     <button id="adok" onclick="adOk()" data-i18n="add.ok">Add</button>
+  </div>
+</div></div>
+<div id="nzbov" onclick="if(event.target===this)nzbModalClose()"><div id="nzbmodal" role="dialog" aria-modal="true" aria-labelledby="nzbtitle">
+  <div class="fshead"><b id="nzbtitle">Add NZB</b><span class="grow"></span>
+    <button type="button" class="ghost mini" onclick="nzbModalClose()" data-i18n-title="btn.close.title"
+      title="Close this panel" aria-label="Close this panel">✕</button></div>
+  <div class="adbody">
+    <button type="button" class="nzbpickbtn" id="nzbPickBtn" onclick="nzbModalPick()">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg>
+      <span>Choose .nzb file…</span>
+    </button>
+    <div class="nzbsep"><span>or</span></div>
+    <div class="adfield">
+      <label for="addLink">URL or nzblnk: link</label>
+      <input class="txt" id="addLink" type="text" autocomplete="off" spellcheck="false"
+        placeholder="https://… or nzblnk:?h=…" aria-label="URL or nzblnk: link"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();nzbModalSubmit()}">
+    </div>
+  </div>
+  <div class="adfoot">
+    <span class="grow"></span>
+    <button type="button" class="ghost" onclick="nzbModalClose()" data-i18n="btn.cancel">Cancel</button>
+    <button type="button" id="nzbAddGo" onclick="nzbModalSubmit()" data-i18n="add.ok">Add</button>
   </div>
 </div></div>
 <!-- API-key entry (TODO §129 phase 0b). This used to be a bare
@@ -4841,7 +4925,7 @@ function injectHelp(){
     } else a.dataset.i18nTitle='hlp.title';
     a.onclick=e=>{ if(e.metaKey||e.ctrlKey||e.shiftKey||e.button) return;
       e.preventDefault(); openHelp(anchor); };
-    (h3.querySelector('.h3tools')||h3).appendChild(a);
+    (h3.querySelector('.h3tools,.qstats')||h3).appendChild(a);
   }
   injectCardLinks();
   // The header 📖 pill opens the drawer at the manual's top, too.
@@ -5856,10 +5940,7 @@ function paintNet(){
   const b=document.getElementById('netBtn'), x=document.getElementById('netTxt');
   if(!b||!x) return;
   document.body.classList.toggle('offline', offline);
-  // The i18n keys move with the text, like portLockNotice(): applyI18n()
-  // re-reads data-i18n on every locale change, and the static markup says
-  // "online" - so switching language while offline would otherwise put
-  // "Online" back over an offline daemon.
+  b.style.display = offline ? '' : 'none';
   x.dataset.i18n = offline?'hdr.offline':'hdr.online';
   b.dataset.i18nTitle = offline?'hdr.offline.title':'hdr.online.title';
   x.textContent = offline?t('hdr.offline','Offline · reconnect'):t('hdr.online','Online · disconnect');
@@ -5885,7 +5966,8 @@ async function pauseFor(mins){
     const r=await api('pause','&value='+mins);
     if(reportRefusal(r)) notePauseExempt(r);
   }
-  document.getElementById('pauseSel').value='';
+  const ps=document.getElementById('pauseSel');
+  if(ps) ps.value='';
   tick();
 }
 async function setLimit(v){
@@ -6276,17 +6358,17 @@ function chartDetail(cv){
 // jumping once a second. Returns the mapping for overlay drawing.
 function drawArea(cv, data, color, frac=0, floorMax=0){
   const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
-  const n=data.length; if(n<2) return null;
+  const inBar=!!cv.closest('.hdr-spark');
+  const pad=inBar?2:4;
+  const n=data.length;
+  if(n<2){
+    if(inBar){
+      ctx.beginPath(); ctx.moveTo(0,h-pad); ctx.lineTo(w,h-pad);
+      ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke();
+    }
+    return null;
+  }
   const vis=visN(w), s0=Math.max(0,n-vis);        // draw the last `vis` samples
-  // Y-scale smoothing: the window max of a SPIKY series (throughput)
-  // changes on almost every sample, and snapping the whole chart to the
-  // new scale once a second reads as judder against the smooth x-glide.
-  // VU-meter rule: scale UP instantly (never clip an incoming spike),
-  // decay DOWN a little per frame (state rides on the canvas element).
-  // `floorMax` (§125) pins the scale's lower bound: with a known link
-  // peak the chart is anchored to it, so a blip past the peak pokes
-  // above the 100% rule and then the scale settles back to the anchor
-  // instead of the whole history breathing with the window max.
   const target=Math.max(...data.slice(s0),floorMax,0.001);
   let max=target;
   if(!MOTION_OFF){
@@ -6295,16 +6377,19 @@ function drawArea(cv, data, color, frac=0, floorMax=0){
     else { max=d0+(target-d0)*0.06; if((max-target)/target<0.002) max=target; }
     cv._dispMax=max;
   }
-  const pad=4, step=w/(vis-1);
+  const step=w/(vis-1);
   const x=i=>w-((n-1-i)+frac)*step, y=v=>h-pad-(v/max)*(h-pad*2);
   ctx.beginPath(); ctx.moveTo(x(s0),h);
   for(let i=s0;i<n;i++) ctx.lineTo(x(i),y(data[i]));
   ctx.lineTo(x(n-1),h); ctx.closePath();
-  const g=ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,color+'55'); g.addColorStop(1,color+'05');
+  const g=ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,color+(inBar?'68':'55')); g.addColorStop(1,color+(inBar?'20':'05'));
   ctx.fillStyle=g; ctx.fill();
   ctx.beginPath();
-  for(let i=s0;i<n;i++) i>s0?ctx.lineTo(x(i),y(data[i])):ctx.moveTo(x(i),y(data[i]));
-  ctx.strokeStyle=color; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.stroke();
+  const padLeft=inBar && x(s0)>0;
+  if(padLeft){ ctx.moveTo(0,y(0)); ctx.lineTo(x(s0),y(0)); }
+  for(let i=s0;i<n;i++) (i>s0||padLeft)?ctx.lineTo(x(i),y(data[i])):ctx.moveTo(x(i),y(data[i]));
+  ctx.strokeStyle=color; ctx.lineWidth=inBar?1.6:2; ctx.lineJoin='round'; ctx.stroke();
   return {ctx,x,y,w,h,s0};
 }
 // Throughput chart wrapper: area + moving average + high/low watermarks.
@@ -6315,7 +6400,8 @@ function pctOfPeak(mbps){
 }
 function drawSpeed(frac=0){
   const cv=document.getElementById('speedChart');
-  const det=chartDetail(cv);
+  const inBar=!!cv.closest('.hdr-spark');
+  const det=inBar?'summary':chartDetail(cv);
   // §125: with a known link peak the chart is anchored - the peak is
   // 100%, drawn as a rule with ~4% of air above it so the rule reads as
   // a line, not the ceiling. Working well is a band riding the rule;
@@ -6351,19 +6437,14 @@ function drawSpeed(frac=0){
   }
   ctx.font='9px -apple-system,system-ui,sans-serif';
   if(det==='summary'){
-    // Summary form: the trace, plus the two figures the watermarks would
-    // have carried. Two dashed rules and their labels need ~14px of clear
-    // run each and turn to mush at this height. With an anchor, "% of
-    // link" says more than the window peak the label used to carry.
-    const last=speedHist[speedHist.length-1]||0;
-    ctx.fillStyle=css('--dim'); ctx.textAlign='right';
-    ctx.fillText(peak
-      ? `${fmtRate(last)} · ${pctOfPeak(last)}`
-      : `${fmtRate(last)} · ${t('chart.peak','peak')} `+fmtRate(Math.max(...speedHist.slice(s0))), w-4, 10);
-    ctx.textAlign='left';
-    // The markers still draw at this height - they are the part of the
-    // chart that explains the line, and a condensed hero card is not a
-    // reason to lose the explanation. Only the watermark rules go.
+    if(!inBar){
+      const last=speedHist[speedHist.length-1]||0;
+      ctx.fillStyle=css('--dim'); ctx.textAlign='right';
+      ctx.fillText(peak
+        ? `${fmtRate(last)} · ${pctOfPeak(last)}`
+        : `${fmtRate(last)} · ${t('chart.peak','peak')} `+fmtRate(Math.max(...speedHist.slice(s0))), w-4, 10);
+      ctx.textAlign='left';
+    }
     drawEventMarks(m);
     return;
   }
@@ -6553,10 +6634,11 @@ function dismissEvTip(){
   const el=document.getElementById('evTip');
   if(!el) return;
   el.style.display='none'; el.replaceChildren(); delete el.dataset.on;
+  syncHeroActive();
 }
 function renderEvTip(){
   const el=document.getElementById('evTip');
-  if(!el || el.dataset.on || localStorage.evKeySeen) return;
+  if(!el || el.dataset.on || localStorage.evKeySeen || speedPos()==='bar') return;
   // Onboarding owns the screen while it is up, and the hero is not what
   // it is asking about. Same guard the layout nudge uses.
   const b=document.body.classList;
@@ -6586,6 +6668,7 @@ function renderEvTip(){
   // retires the sentence that asked for it.
   const cv=document.getElementById('speedChart');
   if(cv) cv.addEventListener('mouseenter', dismissEvTip, {once:true});
+  syncHeroActive();
 }
 // Stacked area of per-provider rates (same right-anchored scroll).
 function drawStacked(cv, rows, frac=0){
@@ -6696,15 +6779,11 @@ function drawRes(frac=0){
     {data:resHist.dw.map(v=>100*v/dwScale), color:css('--p4'), cap:fmtRate(dwScale)},
     {data:resHist.net.map(v=>100*v/netScale), color:css('--p0'), cap:fmtRate(netScale)},
   ], frac);
-  const freePct=H.disk_total_bytes?100*H.disk_free_bytes/H.disk_total_bytes:100;
-  // No stats at all (disk_stat stubbed, e.g. Windows) must not cry wolf.
-  const dcls=!H.disk_total_bytes?'':(H.disk_free_bytes<25e9||freePct<5)?'bad':(freePct<15?'warn':'');
   setHtml('resLegend',
     `<span><i aria-hidden="true" style="background:${css('--p5')}"></i>CPU ${(H.cpu_pct||0).toFixed(0)}%</span>`+
     `<span><i aria-hidden="true" style="background:${css('--p1')}"></i>RAM ${fmtBytes(H.rss_bytes||0)}${H.rss_budget?' / '+fmtBytes(H.rss_budget)+' '+t('res.budget','budget'):''}</span>`+
     `<span><i aria-hidden="true" style="background:${css('--p4')}"></i>${t('res.diskwrite','Disk write')} ${fmtRate(resHist.dw[resHist.dw.length-1]||0)}</span>`+
-    `<span><i aria-hidden="true" style="background:${css('--p0')}"></i>${t('res.net','Net')} ${fmtRate(resHist.net[resHist.net.length-1]||0)}</span>`+
-    (H.disk_total_bytes?`<span class="${dcls}" style="margin-inline-start:auto">${t('res.free','{n} free on disk',{n:fmtBytes(H.disk_free_bytes||0)})}${dcls?' - '+t('res.lowspace','low space'):''}</span>`:''));
+    `<span><i aria-hidden="true" style="background:${css('--p0')}"></i>${t('res.net','Net')} ${fmtRate(resHist.net[resHist.net.length-1]||0)}</span>`);
 }
 
 // Speed histogram: how the session's speed samples distribute across 16
@@ -6728,10 +6807,11 @@ function setHeroHist(on){
 }
 function drawHistogram(){
   const cv=document.getElementById('histChart');
-  if(!heroHist()){ cv.parentElement.style.display='none'; return; }
+  if(!heroHist()){ cv.parentElement.style.display='none'; syncHeroActive(); return; }
   const s=speedHist.filter(v=>v>0.5);
-  if(s.length<10){ cv.parentElement.style.display='none'; return; }
+  if(s.length<10){ cv.parentElement.style.display='none'; syncHeroActive(); return; }
   cv.parentElement.style.display='';
+  syncHeroActive();
   const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
   const B=16, peak=Math.max(...s), axisH=12, topPad=11, bw=w/B;
   const buckets=new Array(B).fill(0);
@@ -6798,9 +6878,25 @@ let burnLive=false;
 // The whole queue's declared size in MiB (the header's `mb`), refreshed
 // every poll: the burn-down's 100%.
 let burnTotal=0;
+function isBurnOpen(){ try{ return localStorage.nzbfastBurnOpen==='1'; }catch(_){ return false; } }
+function syncBurnToggle(){
+  const ql=document.getElementById('qleft');
+  if(!ql) return;
+  const open=isBurnOpen();
+  ql.setAttribute('aria-expanded', open?'true':'false');
+  ql.classList.toggle('burn-on', open);
+}
+function toggleBurnChart(){
+  const next=!isBurnOpen();
+  try{ localStorage.nzbfastBurnOpen=next?'1':'0'; }catch(_){}
+  syncBurnToggle();
+  drawBurn(burnLive?chartFrac:0);
+  if(typeof applyDenseMasonry==='function') applyDenseMasonry();
+}
 function drawBurn(frac=0){
   const cv=document.getElementById('burnChart');
-  if(burnHist.length<3){ cv.parentElement.style.display='none'; return; }
+  if(!cv) return;
+  if(!isBurnOpen() || burnHist.length<3){ cv.parentElement.style.display='none'; return; }
   cv.parentElement.style.display='';
   // WHAT THE HEIGHT MEANS. drawArea scales to the tallest sample in view
   // when nothing tells it otherwise, and a burn-down has a natural scale
@@ -6923,12 +7019,14 @@ let idleSince=0;
 function updateIdleCompact(downloading){
   if(downloading) idleSince=0;
   else if(!idleSince) idleSince=Date.now();
-  const on = !downloading && (Date.now()-idleSince>=60_000);
+  const resOn = !downloading && (Date.now()-idleSince>=60_000);
   let changed=false;
   const dens=layoutPrefs().density;
   for(const id of ['heroCard','rescard']){
     const c=document.getElementById(id); if(!c) continue;
-    const want = on && !uiCompact() && dens[id]!=='compact';
+    // Compact the top hero immediately when idle so Queue rises above the fold;
+    // keep the 60s hysteresis for Resources.
+    const want = (id==='heroCard' ? !downloading : resOn) && !uiCompact() && dens[id]!=='compact';
     if(c.classList.contains('idlecompact')!==want){
       c.classList.toggle('idlecompact', want); changed=true;
     }
@@ -7171,6 +7269,9 @@ function busyCfg(name,val){ setCfg(name,val); }
 // this whole change exists to remove.
 function busyGoCard(id){
   setView('dash');
+  if(id==='usageCard'||id==='setupCard'||id==='benchCard') setDashTab('system');
+  else setDashTab('overview');
+  if(id==='rescard'||id==='provcard') setSysOpen(true, false);
   const c=document.getElementById(id); if(!c) return;
   c.scrollIntoView({block:'start',behavior:MOTION_OFF?'auto':'smooth'});
   c.classList.remove('clickflash'); void c.offsetWidth; c.classList.add('clickflash');
@@ -7215,10 +7316,22 @@ function openPillMenu(e,label,rows){
 function queueMenu(e){
   const pill=document.getElementById('statusPill');
   if(pill && pill.classList.contains('down')) return false;
-  const rows = paused
-    ? [['hdr.resume','Resume',"togglePause()"]]
-    : [['hdr.pause','Pause',"togglePause()"],
-       ['chip.q.pausenow','Pause now',"pauseNow()"]];
+  const dlNow=!!(lastQ && lastQ.slots && lastQ.slots.some(s=>s.status==='Downloading'));
+  const rows=[];
+  if(paused){
+    rows.push(['hdr.resume','Resume',"togglePause()"]);
+  } else {
+    rows.push(['hdr.pause','Pause',"togglePause()"]);
+    if(dlNow) rows.push(['chip.q.pausenow','Pause now',"pauseNow()"]);
+    rows.push(null,
+      ['hdr.pausefor','Pause for…',''],
+      ['hdr.pausefor.15','15 min',"pauseFor(15)"],
+      ['hdr.pausefor.30','30 min',"pauseFor(30)"],
+      ['hdr.pausefor.60','1 hour',"pauseFor(60)"],
+      ['hdr.pausefor.180','3 hours',"pauseFor(180)"]);
+  }
+  rows.push(null, [offline?'hdr.offline':'hdr.online',
+    offline?'Offline · reconnect':'Online · disconnect', "toggleOffline()"]);
   return openPillMenu(e, t('chip.q.label','Queue controls'), rows);
 }
 function busyMenu(e,tok){
@@ -7264,7 +7377,7 @@ function busyMoreMenu(e){
 // sentinel's place behind it.
 function headerWrapped(){
   const h=document.querySelector('header');
-  const l=h && h.lastElementChild;
+  const l=h && [...h.children].reverse().find(el=>el.offsetParent!==null);
   if(!h||!l) return false;
   return Math.round(l.getBoundingClientRect().y) > Math.round(h.firstElementChild.getBoundingClientRect().y);
 }
@@ -7347,6 +7460,7 @@ async function tick(){
         `<span class="bad">${esc(t('status.keyneeded','API key needed'))}</span> `
         +`<span class="dim">${esc(t('key.needed','This daemon needs its API key before the dashboard can show anything. Settings > Security has it on the machine running nzbfast.'))}</span> `
         +`<button class="ghost mini" onclick="reenterKey()">${esc(t('key.enter','Enter key'))}</button>`);
+      syncHeroActive();
       if(wasOffline){ wasOffline=false; snd('conn', true); say('conn',t('say.connBack','Connection restored.')); }
       return;
     }
@@ -7447,9 +7561,8 @@ async function tick(){
     // green one beside "Extracting" would read as an unpack that stopped.
     pill.className = 'pill' + (paused?' off':busy?' live':' stale');
     paintPauseBtn();
-    // "Pause now" only helps mid-transfer - hide it when paused or idle.
-    document.getElementById('pauseNowBtn').style.display =
-      (downloading && !paused) ? '' : 'none';
+    const pnb=document.getElementById('pauseNowBtn');
+    if(pnb) pnb.style.display = (downloading && !paused) ? '' : 'none';
     // `busy`, not `downloading`: collapsing the hero to its idle layout
     // while a job repairs or unpacks hides the one card that says so.
     updateIdleCompact(busy);
@@ -7538,6 +7651,13 @@ async function tick(){
           lsrc.textContent=t('hdr.limit.sched','your schedule');
           lsrc.title=t('hdr.limit.sched.title','A schedule entry set this limit. Change it here to override it until the next entry fires.');
         }
+      }
+      const cap=document.getElementById('spdCap');
+      if(cap){
+        const lim=(+q.speedlimit_abs||0);
+        if(q.auto_speed){ cap.style.display=''; cap.textContent='auto'; }
+        else if(lim>0){ cap.style.display=''; cap.textContent=fmtRate(lim/1e6); }
+        else cap.style.display='none';
       }
     }
     linkPeak=(+q.link_peak||0)/1e6; linkPeakSrc=q.link_peak_src||'';
@@ -7680,7 +7800,8 @@ async function tick(){
         tn('queue.nonerunning',qCount(q),
            'nothing running · {n} item held or paused',
            'nothing running · {n} items held or paused')}</span>`);
-    } else setHtml('active',`<button type="button" class="dim idlepick" title="${escA(t('queue.idle.drop.tip','drop it anywhere on this page, or click to choose a file'))}">${t('queue.idle.drop2','idle · drop a .nzb here')}</button>`);
+    } else setHtml('active','');
+    syncHeroActive();
 
     document.getElementById('qcount').textContent=qCount(q)
       ?`${tn('queue.count',qCount(q),'{n} item','{n} items')}${runLeft>0&&mbps>0?` · ${t('queue.timeleft','{t} left',{t:fmtEta(runLeft/mbps)})}`:''}`:'';
@@ -7797,6 +7918,7 @@ async function tick(){
       `<span class="bad">${esc(t('status.daemonDown','daemon unreachable'))}</span> `
       +`<span class="dim">${esc(t('status.daemonDown.retry','still trying, every {s} s',{s:PERIOD}))}</span> `
       +`<button class="ghost mini" onclick="tick()">${esc(t('status.daemonDown.now','try now'))}</button>`);
+    syncHeroActive();
     if(!wasOffline){ wasOffline=true; snd('conn', false); say('conn',t('say.connLost','Connection to nzbfast lost.')); }
   }finally{ ticking=false; }
 }
@@ -8561,6 +8683,8 @@ function renderHistory(slots){
   // whole payload to count themselves (there is no whole payload).
   const counts=(lastHist&&lastHist.counts)||{};
   const total=lastHist?lastHist.noofslots:0;
+  const hc=document.getElementById('histCard');
+  if(hc) hc.classList.toggle('is-empty', !total && !histSearch && cur==='all');
   const count=k=>counts[k]||0;
   const labels={all:t('hist.f.all','All'), done:t('hist.f.done','Completed'),
     failed:t('hist.f.failed','Failed'), locked:t('hist.f.locked','Needs password')};
@@ -10022,19 +10146,23 @@ function pipeline(s,mbps,queued,done,failed){
   if(s.verify && s.verify.blocks_total>0)
     health=100*(s.verify.blocks_total-s.verify.blocks_bad)/s.verify.blocks_total;
 
-  // Session tiles.
+  // Session tiles: non-redundant figures only (Queue/History counts sit in
+  // the cards right underneath, and Disk free lives here once).
   const totalBytes=(s.servers||[]).reduce((a,x)=>a+(x.bytes||0),0);
-  setHtml('tiles',[
+  lastSessionBytes=totalBytes;
+  lastDiskHost=s.host||null;
+  paintQueueFree();
+  renderSpeedEquiv();
+  const peak=Math.max(...speedHist,0);
+  const kpis=[
     [t('tile.downloaded','Downloaded'), gb(totalBytes)+" <small>"+unit('GB')+"</small>", t('tile.session','this session')],
-    [t('tile.queue','Queue'), queued, queued===1?t('tile.item','item'):t('tile.items','items')],
-    [t('tile.completed','Completed'), `<span class="ok">${done}</span>`, failed?`<span class="bad">${t('tile.failed','{n} failed',{n:failed})}</span>`:t('tile.nofail','no failures')],
-    // Never round UP to a clean sheet. 3 bad blocks in 800,000 is
-    // 99.9996%, which num(_,2) printed as "100.00%" directly above the
-    // words "3 bad blocks" - the tile contradicting its own sub-line.
-    // Any damage at all caps the figure just short of whole.
-    health!=null?[t('tile.verify','Verify health'), num(s.verify.blocks_bad?Math.min(health,99.99):health,health>=100?0:2)+'<small>%</small>', (s.verify.blocks_bad?t('tile.badblocks','{n} bad blocks',{n:s.verify.blocks_bad}):t('tile.clean','clean'))]
-      :[t('tile.peak','Peak speed'), fmtRate(Math.max(...speedHist,0)), t('tile.sessionmax','session max')],
-  ].map(([k,val,sub])=>`<div class="tile"><span class="k">${k}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`).join(''));
+  ];
+  if(health!=null){
+    kpis.push([t('tile.verify','Verify health'), num(s.verify.blocks_bad?Math.min(health,99.99):health,health>=100?0:2)+'<small>%</small>', (s.verify.blocks_bad?t('tile.badblocks','{n} bad blocks',{n:s.verify.blocks_bad}):t('tile.clean','clean'))]);
+  } else if(peak>0.5){
+    kpis.push([t('tile.peak','Peak speed'), fmtRate(peak), t('tile.sessionmax','session max')]);
+  }
+  setHtml('tiles', kpis.map(([k,val,sub])=>`<div class="tile"><span class="k">${k}</span><span class="val">${val}</span>${sub?`<span class="sub">${sub}</span>`:''}</div>`).join(''));
 
   // Host resources: CPU / RAM / disk / net on one chart. Net rides the
   // aggregate MB/s already computed; the rest come from the host block.
@@ -10059,18 +10187,10 @@ function pipeline(s,mbps,queued,done,failed){
     drawRes();
   } else rc.style.display='none';
 
-  // Pipeline lanes.
+  // Pipeline lanes are shown inline on the active queue row; keep the
+  // standalone card hidden so it never duplicates the active job.
   const pc=document.getElementById('pipecard');
-  if(s.active){
-    pc.style.display='';
-    let L=lane('',t('lane.download','downloading'),s.downloaded,s.total,`${gb(s.downloaded)} / ${gb(s.total)} ${unit('GB')}`);
-    if(s.verify && s.verify.blocks_total>0)
-      L+=lane('verify',t('lane.verify','verifying'),s.verify.blocks_done,s.verify.blocks_total,
-        `${s.verify.blocks_done}/${s.verify.blocks_total} ${t('lane.blk','blk')}${s.verify.blocks_bad?` · <span class="bad">${t('lane.bad','{n} bad',{n:s.verify.blocks_bad})}</span>`:''}`);
-    const ew=(s.files||[]).reduce((a,f)=>a+f.written,0), es=(s.files||[]).reduce((a,f)=>a+f.size,0);
-    if(es>0) L+=lane('extract',t('lane.extract','unpacking'),ew,es,`${gb(ew)} / ${gb(es)} ${unit('GB')}`);
-    setHtml('lanes',L);
-  } else pc.style.display='none';
+  if(pc) pc.style.display='none';
 
   // Providers: live rate, utilization, share.
   const provc=document.getElementById('provcard'), servers=s.servers||[];
@@ -10138,6 +10258,7 @@ function pipeline(s,mbps,queued,done,failed){
     });
     const agg=Object.values(rates).reduce((a,b)=>a+b,0);
     document.getElementById('provsum').textContent=tn('prov.backbones',servers.length,'{n} backbone','{n} backbones')+' · '+fmtRate(agg);
+    updateSysSummary(s.host, servers, srefs, agg);
     drawStacked(document.getElementById('provChart'), rowOrder);
     // Display order: re-sorted by performance every provSortSecs (0 =
     // keep server order). Colors stay pinned to rowOrder (first-seen),
@@ -10340,6 +10461,7 @@ function pipeline(s,mbps,queued,done,failed){
     // N5).
     provc.style.display='';
     document.getElementById('provsum').textContent=t('prov.idle','not downloading right now');
+    updateSysSummary(s.host, servers, srefs, 0);
     setHtml('servers', srefs.map(r=>`<div class="srv" data-host="${escA(r.host)}">
       <span class="host" title="${escA(r.host)}">${esc(r.host.replace(/^(news|reader)\./,''))}</span>
       <span><span class="${r.permanent?'bad':'warn'}">${r.permanent
@@ -10349,7 +10471,10 @@ function pipeline(s,mbps,queued,done,failed){
         : t('prov.stat.capped','at its connection limit')}</span>${
         r.at?` <span class="dim">· ${esc(shortWhen(r.at))}</span>`:''}</span>
       <span></span><span></span>${refusalDetailHtml(r.host, r.line, r.permanent, !!r.source_ips)}</div>`).join(''));
-  } else provc.style.display='none';
+  } else {
+    provc.style.display='none';
+    updateSysSummary(s.host, servers, srefs, 0);
+  }
 }
 
 // §G: one refused provider's own sentence, INLINE - it used to be a
@@ -10675,6 +10800,33 @@ function actLine(s){
     case 'indexwait':return t('queue.act.indexwait','waiting for index maintenance to let go - the download and unpack are done');
   }
   return '';
+}
+function pipeInlineHtml(s){
+  const st=lastStats;
+  if(!st||!st.active) return {bars:'',tip:''};
+  const parts=[`${t('lane.download','downloading')} ${gb(st.downloaded)} / ${gb(st.total)} ${unit('GB')}`];
+  let bars='', meta=[];
+  const v=st.verify;
+  if(v && v.blocks_total>0){
+    const vpct=Math.min(100, v.blocks_done*100/v.blocks_total);
+    parts.push(`${t('lane.verify','verifying')} ${v.blocks_done}/${v.blocks_total} ${t('lane.blk','blk')}${v.blocks_bad?` · ${t('lane.bad','{n} bad',{n:v.blocks_bad})}`:''}`);
+    if(v.blocks_done>0){
+      bars+=`<div class="bar subbar verify"><i style="width:${vpct}%"></i></div>`;
+      meta.push(`<span>${esc(t('lane.verify','verifying'))} ${Math.round(vpct)}%${v.blocks_bad?` · <span class="bad">${esc(t('lane.bad','{n} bad',{n:v.blocks_bad}))}</span>`:''}</span>`);
+    }
+  }
+  const ew=(st.files||[]).reduce((a,f)=>a+(f.written||0),0);
+  const es=(st.files||[]).reduce((a,f)=>a+(f.size||0),0);
+  if(es>0){
+    const epct=Math.min(100, ew*100/es);
+    parts.push(`${t('lane.extract','unpacking')} ${gb(ew)} / ${gb(es)} ${unit('GB')}`);
+    if(ew>0){
+      bars+=`<div class="bar subbar extract"><i style="width:${epct}%"></i></div>`;
+      meta.push(`<span>${esc(t('lane.extract','unpacking'))} ${Math.round(epct)}%</span>`);
+    }
+  }
+  if(meta.length) bars+=`<div class="dim pipemeta">${meta.join('')}</div>`;
+  return {bars, tip:parts.join(' · ')};
 }
 function actSub(s){
   const txt=actLine(s);
@@ -11026,29 +11178,16 @@ function renderQueue(){
   // `live` is every row the payload carried, the live ones a search
   // missed included; `slots` is what the table lists.
   const live=(lastQ&&lastQ.slots)||[], slots=qTableSlots(lastQ), mbps=lastMbps;
-  // Free space on the download disk (SAB's diskspace1, GB), shown in
-  // the card header - and a queue-wide forecast under it: bytes still
-  // to fetch, with sets that land volumes on disk and unpack afterwards
-  // counted at ~2x (parts + extracted payload). When the whole queue
-  // cannot fit, say so BEFORE the bandwidth is spent - the per-row chip
-  // only speaks for its own job. Above the drag guard: numbers keep
-  // moving even while a row is mid-drag.
+  const qcard=document.getElementById('queueCard');
+  if(qcard) qcard.classList.toggle('is-empty', !qCount(lastQ) && !qSearch);
   const freeGB=parseFloat(lastQ&&lastQ.diskspace1)||0;
   // Same rule as History's clear button: it appears only when it has
   // work to do. Above the drag guard with the numbers - a row leaving
   // mid-drag must not leave a button offering to clear nothing.
   const qc=document.getElementById('qClear');
   if(qc) qc.style.display=qCount(lastQ)?'':'none';
-  // TODO 309(b): the hover half of the pause warning, repainted here
-  // because this runs on every poll and already holds `lastQ`. Above the
-  // drag guard with the other numbers: what pausing costs keeps moving
-  // while a row is mid-drag.
   paintPauseHint();
-  const qf=document.getElementById('qfree');
-  if(qf){
-    qf.textContent=lastQ?t('queue.free','{gb} GB free',{gb:freeGB.toFixed(1)}):'';
-    qf.title=t('queue.free.title','Free space on the download disk.');
-  }
+  paintQueueFree();
   // The queue-wide forecast comes off the header now. It used to be
   // summed here over every slot, which a PAGE cannot do - and the
   // banner below names a figure ("this queue needs about N GB"), so a
@@ -11307,9 +11446,10 @@ function renderQueue(){
     // §129 2f: the checkbox renders its state straight from the Set, so
     // selection survives every setHtml tbody re-render by construction.
     const selBox=`<td class="selcol" onclick="selCellClick(event,'q',this)" ondblclick="event.stopPropagation()"><input type="checkbox" class="rowsel" data-sel="${s.nzo_id}"${qSel.has(s.nzo_id)?' checked':''} onclick="selClick(event,'q',this)" aria-label="${escA(t('sel.row','Select {name}',{name:s.filename||s.name}))}"></td>`;
+    const pipe=dl?pipeInlineHtml(s):{bars:'',tip:''};
     return `<tr class="qrow${open?' open':''}" data-id="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}">${selBox}<td>${esc(s.filename||s.name)}${tail?'':forceChip(s)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.cat)}${originGlyph(s.origin)}${ruleBadge(s)}${pz?' '+pzLabel:''}${tail?` <span class="dim">· ${tailWord}</span>`:''}${defer}</td><td class="nowrap">${fmtMB(s.mb)}</td>
       <td class="nowrap dim"${tail?` title="${escA(t('queue.left.done','nothing left to download - every byte is in; this row is finishing'))}"`:''}>${tail?'-':fmtMB(s.mbleft)}</td><td class="nowrap mono" title="${escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'))}">${tail?`<span class="dim">${tailWord}</span>`:actWord?`<span class="dim">${actWord}</span>`:pz?'-':est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity)}</td>
-      <td><div class="bar"><i style="width:${s.percentage}%"></i></div>${actSub(s)}</td>
+      <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="bar"><i style="width:${s.percentage}%"></i></div>${pipe.bars}${actSub(s)}</td>
       <td class="nowrap" style="text-align:end">${ctl}</td></tr>`+
       (open?`<tr class="drawer"><td colspan="7">${drawerHtml(s)}</td></tr>`:'');
   }).join('')||(qSearch?`<tr><td colspan="7" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
@@ -11573,6 +11713,7 @@ function paletteSwatch(){
 function loadLookControls(){
   const g=id=>document.getElementById(id);
   if(g('s_density')) g('s_density').value=localStorage.nzbfastDensity||'comfortable';
+  if(g('s_speedpos')) g('s_speedpos').value=speedPos();
   if(g('s_fillgaps')) g('s_fillgaps').checked=layoutPrefs().balance===true;
   for(const [key,attr] of Object.entries(LOOK_ATTRS)){
     const el=g('s_'+attr); if(el) el.value=localStorage.getItem('nzbfast'+key)||'';
@@ -13101,11 +13242,13 @@ function notePauseCost(ids){
 // puts it back the moment the cost goes away. Same move paintNet()
 // makes, and for the same reason.
 function paintPauseHint(){
-  const b=document.getElementById('pauseBtn'); if(!b) return;
+  const b=document.getElementById('pauseBtn')||document.getElementById('statusPill'); if(!b) return;
   const pc=paused?null:pauseCostOf(null);
   if(!pc){
-    b.dataset.i18nTitle='hdr.pause.title';
-    b.title=t('hdr.pause.title','Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like.');
+    if(b.id==='pauseBtn' || !paused){
+      b.dataset.i18nTitle='hdr.pause.title';
+      b.title=t('hdr.pause.title','Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like.');
+    }
     return;
   }
   delete b.dataset.i18nTitle;
@@ -14932,7 +15075,7 @@ addEventListener('keydown', e=>{ if(e.key==='Escape'){
   // handlers for one key means the second sees a dialog the first has
   // already closed, and falls through to exactly the chain this guards.
   if(askCancel()) return;
-  closeMenu(true); fsClose(); adCancel(); gbClose(); cuClose(); fuClose(); keyCancel(); shClose(); pvClose(); impCancel(); } });
+  closeMenu(true); fsClose(); adCancel(); nzbModalClose(); gbClose(); cuClose(); fuClose(); keyCancel(); shClose(); pvClose(); impCancel(); } });
 // Arrow-walk the open menu. Wraps at both ends, the way a menu should.
 function menuKey(e){
   const m=document.getElementById('ctxmenu'); if(!m) return;
@@ -16111,9 +16254,15 @@ function eventsNearSample(i){
       ? `<br><span style="color:var(--ok)">\u25cf</span> ${esc(t('chart.prefetch','early start {r}',{r:fmtRate(pf)}))}`
         +` <span class="dim">${esc(t('chart.prefetch.total','· {r} on the line',{r:fmtRate(v+pf)}))}</span>`
       : '';
+    const lg=(speedPos()==='bar'&&poolEvents.length)?document.getElementById('evLegend'):null;
+    const evKeyHtml=lg?`<div style="display:flex;flex-wrap:wrap;gap:2px 8px;border-top:1px solid var(--line);margin-top:5px;padding-top:4px;font-size:10px;color:var(--dim)">${lg.innerHTML}</div>`:'';
     tip.innerHTML=`${fmtRate(v)}${pk}${pfLine}<br><span class="dim">${ago===0?t('chart.now','now'):t('chart.ago','{n}s ago',{n:ago})}</span>`
-      +eventsNearSample(i);
-    tip.style.left=(e.clientX+12)+'px'; tip.style.top=(e.clientY-8)+'px'; tip.style.opacity='1';
+      +eventsNearSample(i)+evKeyHtml;
+    tip.style.opacity='1';
+    const tw=tip.offsetWidth||180, th=tip.offsetHeight||40;
+    const tx=Math.min(e.clientX+12, Math.max(8, window.innerWidth-tw-8));
+    const ty=Math.min(Math.max(8, e.clientY-8), Math.max(8, window.innerHeight-th-8));
+    tip.style.left=tx+'px'; tip.style.top=ty+'px';
   });
   cv.addEventListener('mouseleave', ()=>tip.style.opacity='0');
 })();
@@ -16706,7 +16855,9 @@ function snd(name,arg){
 function paintSndBtn(){
   const b=document.getElementById('sndBtn'); if(!b) return;
   b.setAttribute('aria-pressed', sndOn?'true':'false');
-  const i=document.getElementById('sndIcon'); if(i) i.textContent=sndOn?'🔊':'🔇';
+  b.classList.toggle('muted', !sndOn);
+  const u=b.querySelector('#sndIcon use');
+  if(u) u.setAttribute('href', sndOn?'#i-vol-on':'#i-vol-off');
 }
 function setSounds(on){
   sndOn=!!on; localStorage.nzbfastSounds=sndOn?'on':'off';
@@ -17522,6 +17673,7 @@ addEventListener('drop', e=>{
   (async()=>{
     const picked=entries.length ? await _walkEntries(entries) : flat;
     const files=await _expandDropped(picked);
+    nzbModalClose();
     if(files.length) uploadNzbs(files, stream);
     else if(!picked.length) toast(t('toast.onlynzb','Only .nzb files can be added.'), true);
   })();
@@ -17531,7 +17683,11 @@ if(_pick) _pick.addEventListener('change', async ()=>{
   if(_pick.files.length){ const f=await _expandDropped([..._pick.files]); if(f.length) uploadNzbs(f); }
   _pick.value='';
 });
-addEventListener('click', e=>{ if(e.target && (e.target.classList?.contains('idlepick')||e.target.id==='addNzbBtn')) _pick.click(); });
+addEventListener('click', e=>{
+  if(!e.target) return;
+  if(e.target.closest?.('#addNzbBtn')) nzbModalOpen();
+  else if(e.target.classList?.contains('idlepick')) _pick.click();
+});
 
 // ---- Installed-app extras ------------------------------------------
 // Two Chromium-PWA features. Both are no-ops in a plain tab, in the mac
@@ -17633,21 +17789,54 @@ async function addNzblnk(link){
     tick();
   }catch(e){ toast(e.message, true); }
 }
-// The visible link field beside Add NZB: the body-paste handler below
-// cannot fire on touch (nothing outside a field can receive a paste
-// there), so this is the affordance that makes nzblnk reachable at all
-// on a tablet - and the discoverable one everywhere else.
-{
-  const box=document.getElementById('addLink');
-  const take=()=>{
-    const v=box.value.trim();
-    if(!v) return;
-    if(isNzblnk(v)){ addNzblnk(v); box.value=''; }
-    else toast(t('toast.notlink','That is not an nzblnk: link. For an .nzb file, use Add NZB or drop it here.'), true);
-  };
-  box.addEventListener('keydown', e=>{ if(e.key==='Enter') take(); });
-  // A paste should just work without an extra Enter.
-  box.addEventListener('paste', ()=>setTimeout(take, 0));
+// The visible link field in the Add NZB dialog plus direct paste/drop
+// support across the page.
+function isHttpUrl(s){ return /^\s*https?:\/\/\S+/i.test(s||''); }
+async function addNzbUrl(url){
+  const clean=url.trim();
+  toast('Fetching NZB URL…');
+  try{
+    const j=await api('addurl', `&name=${encodeURIComponent(clean)}`, null, true);
+    if(!j.status){
+      toast(tErr(j.error)||t('err.rejected','rejected'), true);
+      return;
+    }
+    const held=(j.held||[]).length;
+    (j.nzo_ids||[]).forEach(id=>addedSaid.add(id));
+    snd('added'); say('added', t('say.added','Download added: {name}.',{name:sayShort(clean)}));
+    toast(held
+      ? t('toast.addedHeld','Added, but held as a duplicate of something you already have: it waits, paused, until that copy fails. Use ⏫ on the row to download it anyway.')
+      : tn('toast.added',1,'Added {n} download to the queue.','Added {n} downloads to the queue.'));
+    tick();
+  }catch(e){ toast(e.message, true); }
+}
+function nzbModalOpen(){
+  const ov=document.getElementById('nzbov'), box=document.getElementById('nzbmodal'), inp=document.getElementById('addLink');
+  if(!ov||!box) return;
+  if(inp) inp.value='';
+  ov.classList.add('on');
+  modalOpen(box, inp);
+}
+function nzbModalClose(){
+  const ov=document.getElementById('nzbov'), box=document.getElementById('nzbmodal'), inp=document.getElementById('addLink');
+  if(ov) ov.classList.remove('on');
+  if(box) modalClose(box);
+  if(inp) inp.value='';
+}
+function nzbModalPick(){
+  nzbModalClose();
+  if(_pick) _pick.click();
+}
+function nzbModalSubmit(){
+  const inp=document.getElementById('addLink');
+  const v=(inp&&inp.value||'').trim();
+  if(!v){ if(inp) inp.focus(); return; }
+  if(isNzblnk(v)){ nzbModalClose(); addNzblnk(v); }
+  else if(isHttpUrl(v)){ nzbModalClose(); addNzbUrl(v); }
+  else{
+    toast('Enter an http(s):// URL or nzblnk: link.', true);
+    if(inp) inp.focus();
+  }
 }
 // Paste anywhere that is not a field the user is typing into.
 addEventListener('paste', e=>{
@@ -17666,6 +17855,7 @@ addEventListener('drop', e=>{
   const text=e.dataTransfer.getData('text/uri-list')||e.dataTransfer.getData('text')||'';
   if(!isNzblnk(text)) return;
   e.preventDefault(); _dragN=0; _dz.classList.remove('on');
+  nzbModalClose();
   addNzblnk(text);
 });
 
@@ -21612,7 +21802,7 @@ function renderSetupSteps(c){
 // preference system with two doors. Labels come straight from each
 // card's (translated) h3, so a card renamed or added later shows up
 // here by existing, with no second list to keep in sync.
-const LOOK_CARDS=['rescard','provcard','pipecard','usageCard','benchCard','setupCard','watchCard','browseCard'];
+const LOOK_CARDS=['rescard','provcard','watchCard','browseCard'];
 function welcomeLookIds(){
   return LOOK_CARDS.filter(id=>document.getElementById(id))
     // Cards a body class already suppresses (indexer off) stay out of
@@ -22116,11 +22306,44 @@ function renderSpeedNumber(){
 // targetSpeed, not shownSpeed: the tween is still gliding down for a
 // second after a job ends, and the line should go when the download
 // does, not trail it.
+let lastSessionBytes=0, lastDiskHost=null, lastSysArgs=null;
+function paintQueueFree(){
+  const ql=document.getElementById('qleft'), qlt=document.getElementById('qleftTxt');
+  if(ql && qlt){
+    const totLeft=parseFloat(lastQ&&lastQ.mbleft)||0;
+    qlt.textContent=lastQ?(totLeft>0?fmtMB(totLeft):'0 '+unit('GB'))+' '+t('col.left','Left'):'';
+  }
+  const qf=document.getElementById('qfree'), qft=document.getElementById('qfreeTxt');
+  if(!qf||!qft) return;
+  const H=lastDiskHost;
+  if(H && H.disk_total_bytes){
+    const fb=H.disk_free_bytes||0, pct=100*fb/H.disk_total_bytes;
+    const dcls=(fb<25e9||pct<5)?'bad':(pct<15?'warn':'');
+    qf.className='qstat '+(dcls||'dim')+' mono';
+    qft.textContent=t('queue.free','{gb} GB free',{gb:(fb/1e9).toFixed(1)})+(dcls?' · '+t('res.lowspace','low space'):'');
+    qf.title=t('queue.free.title','Free space on the download disk.');
+  } else if(lastQ && lastQ.diskspace1!=null){
+    const freeGB=parseFloat(lastQ.diskspace1)||0;
+    const dcls=freeGB<25?'bad':'';
+    qf.className='qstat '+(dcls||'dim')+' mono';
+    qft.textContent=t('queue.free','{gb} GB free',{gb:freeGB.toFixed(1)})+(dcls?' · '+t('res.lowspace','low space'):'');
+    qf.title=t('queue.free.title','Free space on the download disk.');
+  } else {
+    qft.textContent='';
+  }
+}
 function renderSpeedEquiv(){
-  const el=document.getElementById('speedEquiv'); if(!el) return;
+  const el=document.getElementById('speedEquiv');
   const eq = (!UNIT_BITS && targetSpeed>0) ? bitsEquivalent(shownSpeed) : '';
   const s = eq ? t('hero.equiv','about {n}', {n:eq}) : '';
-  if(el.textContent!==s) el.textContent=s;
+  if(el && el.textContent!==s) el.textContent=s;
+  const sm=document.getElementById('spdMain');
+  if(sm){
+    const parts=[t('hero.throughput','Throughput')];
+    if(s) parts.push(s);
+    parts.push(`${t('tile.downloaded','Downloaded')} ${gb(lastSessionBytes)} ${unit('GB')}`);
+    sm.title=parts.join(' · ');
+  }
 }
 // The early start's own live figure, and the key to its green trace on
 // the chart. Both jobs are hidden behind one headline number otherwise:
@@ -22309,12 +22532,132 @@ function layoutPrefs(){
     // gets the defaults, and a blob that carries them is still readable
     // by older code, which just ignores the extra fields. No bump.
     if(p && p.v===4){ p.density=p.density||{}; p.cols=p.cols||{};
-      p.stack=(p.stack&&typeof p.stack==='object')?p.stack:{}; p.balance=p.balance===true; return p; }
+      p.stack=(p.stack&&typeof p.stack==='object')?p.stack:{}; p.balance=p.balance===true;
+      p.speedPos=p.speedPos==='card'?'card':'bar'; return p; }
   }catch(e){}
-  return {v:4, order:[], hidden:[], chartH:{}, density:{}, cols:{}, stack:{}, balance:false};
+  return {v:4, order:[], hidden:[], chartH:{}, density:{}, cols:{}, stack:{}, balance:false, speedPos:'bar'};
 }
+function speedPos(){ return layoutPrefs().speedPos==='card'?'card':'bar'; }
+function syncHeroActive(){
+  const hc=document.getElementById('heroCard'); if(!hc) return;
+  const act=document.getElementById('active');
+  const tip=document.getElementById('evTip');
+  const hist=document.getElementById('histChart');
+  const histShown=!!(hist&&hist.parentElement&&hist.parentElement.style.display!=='none');
+  const qHidden=!!document.getElementById('queueCard')?.classList.contains('userhidden');
+  const has=speedPos()==='bar'
+    ? !!(histShown || (qHidden && act && act.childNodes.length))
+    : !!((act&&act.childNodes.length)||(tip&&tip.style.display!=='none')||histShown);
+  hc.classList.toggle('has-active', has);
+}
+function applySpeedPos(){
+  const inBar=speedPos()==='bar';
+  document.body.classList.toggle('speed-in-bar', inBar);
+  const spd=document.getElementById('speed'), cv=document.getElementById('speedChart'), ls=document.getElementById('limitSel');
+  const spdDst=document.getElementById(inBar?'hdrSpeedSlot':'heroSpeedSlot');
+  if(spd && spdDst && spd.parentElement!==spdDst) spdDst.appendChild(spd);
+  const cvDst=document.getElementById(inBar?'hdrSpark':'heroChartWrap');
+  if(cv && cvDst && cv.parentElement!==cvDst) cvDst.insertBefore(cv, cvDst.firstChild);
+  const lsDst=document.getElementById(inBar?'spdDrop':'hdrLimitWrap');
+  if(ls && lsDst && ls.parentElement!==lsDst) lsDst.appendChild(ls);
+  syncHeroActive();
+  if(lastSysArgs) updateSysSummary(...lastSysArgs);
+  const sel=document.getElementById('s_speedpos');
+  if(sel) sel.value=inBar?'bar':'card';
+  const btn=document.getElementById('layoutSpeedBtn');
+  if(btn){
+    const lbl=t('hero.throughput','Throughput')+': '+(inBar?'Menu bar':'Separate card');
+    btn.textContent=lbl;
+    btn.title='Switch throughput display between the top menu bar and a separate dashboard card';
+  }
+  requestAnimationFrame(()=>{ redrawCanvases(); applyDenseMasonry(); });
+}
+function setSpeedPos(pos){
+  const p=layoutPrefs();
+  p.speedPos=pos==='card'?'card':'bar';
+  saveLayoutPrefs(p);
+  applySpeedPos();
+  renderPresetState();
+}
+function toggleSpeedPos(){ setSpeedPos(speedPos()==='bar'?'card':'bar'); }
+function hdrSpeedMenu(e){
+  return openPillMenu(e, t('hero.throughput','Throughput'), [
+    [null, t('hero.throughput','Throughput'), ''],
+    [null, 'Show as separate card', "setSpeedPos('card')"],
+  ]);
+}
+// Collapsible Resources & Providers drawer + Overview / Data usage & Setup sub-tab.
+function setSysOpen(open, persist){
+  const dash=document.getElementById('dashview'), btn=document.getElementById('sysToggle');
+  if(!dash) return;
+  dash.classList.toggle('syscollapsed', !open);
+  if(btn) btn.setAttribute('aria-expanded', open?'true':'false');
+  if(persist){
+    try{ localStorage.nzbfastSysOpen=open?'1':'0'; }catch(_){}
+  }
+  if(open) requestAnimationFrame(()=>{ redrawCanvases(); applyDenseMasonry(); });
+  else applyDenseMasonry();
+}
+function toggleSysDrawer(){
+  const dash=document.getElementById('dashview');
+  if(!dash) return;
+  setSysOpen(dash.classList.contains('syscollapsed'), true);
+}
+function updateSysSummary(H, servers, srefs, agg){
+  lastSysArgs=[H, servers, srefs, agg];
+  const bar=document.getElementById('sysBar'), sum=document.getElementById('sysSummary');
+  if(!bar||!sum) return;
+  const rc=document.getElementById('rescard'), pc=document.getElementById('provcard');
+  const rHidden=rc&&rc.classList.contains('userhidden'), pHidden=pc&&pc.classList.contains('userhidden');
+  const hasHost=!!H && !rHidden;
+  const hasProv=!!((servers&&servers.length)||(srefs&&srefs.length)) && !pHidden;
+  if(!hasHost && !hasProv){ bar.style.display='none'; return; }
+  bar.style.display='';
+  const parts=[];
+  if(hasHost){
+    parts.push(`CPU ${(H.cpu_pct||0).toFixed(0)}%`);
+    parts.push(`RAM ${fmtBytes(H.rss_bytes||0)}`);
+  }
+  if(hasProv && servers && servers.length){
+    if(servers.length===1){
+      const sv=servers[0];
+      const host=sv.host.replace(/^(news|reader)\./,'');
+      const pct=sv.completion_pct!=null?` · ${sv.completion_pct>=99.95?'100':num(sv.completion_pct,1)}%`:'';
+      const detail=sv.idle?`0/${sv.budget||0}`:`${sv.connected}/${sv.budget||0}`;
+      parts.push(`${host} (${detail}${pct})`);
+    } else {
+      parts.push(tn('prov.backbones',servers.length,'{n} backbone','{n} backbones')+(agg>0?` · ${fmtRate(agg)}`:''));
+    }
+  }
+  if(srefs && srefs.length){
+    parts.push(`<span class="bad">${esc(t('prov.stat.rejected','sign-in rejected'))}</span>`);
+    setSysOpen(true, false);
+  }
+  setHtml(sum, parts.map((p,i)=>i===0?p:` · ${p}`).join(''));
+}
+function setDashTab(tab){
+  const dash=document.getElementById('dashview');
+  if(!dash) return;
+  const next=tab==='system'?'system':'overview';
+  dash.dataset.dashtab=next;
+  const o=document.getElementById('tabOverview'), s=document.getElementById('tabSystem');
+  if(o){ o.classList.toggle('on', next==='overview'); o.setAttribute('aria-selected', next==='overview'?'true':'false'); }
+  if(s){ s.classList.toggle('on', next==='system'); s.setAttribute('aria-selected', next==='system'?'true':'false'); }
+  if(next==='system'){
+    if(LAYOUT_MODE) setLayoutEdit(false);
+    if(typeof refreshUsage==='function') refreshUsage();
+    if(typeof loadBenchHist==='function') loadBenchHist();
+    requestAnimationFrame(()=>{ redrawCanvases(); applyDenseMasonry(); if(typeof redrawUsage==='function') redrawUsage(); });
+  } else {
+    requestAnimationFrame(()=>{ redrawCanvases(); applyDenseMasonry(); });
+  }
+}
+try{
+  if(localStorage.nzbfastSysOpen==='1') setSysOpen(true, false);
+}catch(_){}
+
 function saveLayoutPrefs(p){ localStorage.layoutPrefs=JSON.stringify(p); }
-function resetLayout(){ delete localStorage.layoutPrefs; toast(t('toast.layoutReset','Layout reset.')); setTimeout(()=>location.reload(), 300); }
+function resetLayout(){ delete localStorage.layoutPrefs; try{ localStorage.removeItem('nzbfastSysOpen'); }catch(_){} toast(t('toast.layoutReset','Layout reset.')); setTimeout(()=>location.reload(), 300); }
 
 // §12a density. Two ways in, one class out: a global "compact mode"
 // (Settings → Interface, this browser) and a per-card ▤ override that
@@ -22682,7 +23025,7 @@ function denseSpan(c){
 // of the code below runs - the default view cannot drift from what
 // shipped. Both live in layoutPrefs, so Reset layout clears them and the
 // appearance export carries them with the card order.
-const DENSE_FULL=['welcomeCard','heroTiles','queueCard','layoutTip','layoutBar','hiddenBar'];
+const DENSE_FULL=['welcomeCard','dashSubbar','heroTiles','queueCard','sysBar','layoutTip','layoutBar','hiddenBar'];
 function denseFull(el){ return DENSE_FULL.includes(el.id) || !el.classList.contains('card'); }
 // The saved pins, sanitised per read. A pin whose anchor is hidden stays
 // SAVED (the pack pass ignores it until the anchor returns), but a pin
@@ -22910,7 +23253,7 @@ function movableCards(){
   // which folds it in by id - so "not movable" is exactly what this
   // exclusion means, and no more.
   return [...document.querySelectorAll('#dashview>.card')]
-    .filter(c=>c.id && c.id!=='welcomeCard' && c.id!=='heroCard');
+    .filter(c=>c.id && c.id!=='welcomeCard' && c.id!=='heroCard' && c.id!=='pipecard');
 }
 // A card can be off the dashboard for reasons that are nothing to do
 // with the user's own layout: a body class the app sets, or an inline
@@ -22935,6 +23278,13 @@ function movableCards(){
 function systemHidden(c){
   if(!c) return true;
   const b=document.body.classList;
+  const tab=(document.getElementById('dashview')?.dataset.dashtab)||'overview';
+  const isSysCard=c.id==='usageCard'||c.id==='setupCard'||c.id==='benchCard';
+  if(tab==='overview' && isSysCard) return true;
+  if(tab==='system' && !isSysCard) return true;
+  if(tab==='overview' && !b.contains('layoutedit') && !b.contains('dense')
+     && document.getElementById('dashview')?.classList.contains('syscollapsed')
+     && (c.id==='rescard'||c.id==='provcard')) return true;
   // Indexer off: Browse is a view onto an index this install does not have.
   if(c.id==='browseCard' && b.contains('noidx')) return true;
   // No indexer of either kind - EXCEPT while the card carries the give-up
@@ -22986,6 +23336,7 @@ function hideCard(id, on){
   saveLayoutPrefs(p);
   const c=document.getElementById(id);
   if(c) c.classList.toggle('userhidden', on);
+  if(id==='queueCard') syncHeroActive();
   renderHiddenBar();
   renderCardMgr();
   dismissLayoutTip();
@@ -23014,6 +23365,7 @@ function barLink(text, title, fn){
 function renderHiddenBar(){
   const bar=document.getElementById('hiddenBar'), p=layoutPrefs();
   const hid=p.hidden.filter(id=>document.getElementById(id));
+  bar.classList.toggle('empty', !hid.length);
   // Nothing hidden. Three outcomes, and which one you get turns on
   // whether this device has card tools at all.
   if(!hid.length){
@@ -23197,6 +23549,8 @@ function armDrag(c){
 // watches the wrapper and does not care what changed its height.
 function addChartGrips(){
   for(const w of document.querySelectorAll('.chartwrap')){
+    const hostCard=w.closest('.card');
+    if(hostCard && hostCard.querySelector(':scope > .cardgrip')) continue;
     if(w.querySelector(':scope > .chgrip')) continue;
     const g=document.createElement('div');
     g.className='chgrip'; g.tabIndex=0;
@@ -23384,10 +23738,17 @@ function moveCard(c, dir){
     {card:cardLabel(c), n:j+1, total:seq.length}));
   return true;
 }
+function placeSysBar(){
+  const dash=document.getElementById('dashview'), sysBar=document.getElementById('sysBar'), bar=document.getElementById('hiddenBar');
+  if(!dash||!sysBar) return;
+  const anchor=[...dash.children].find(c=>c.id==='rescard'||c.id==='provcard')||bar;
+  if(anchor) dash.insertBefore(sysBar, anchor);
+}
 function persistOrder(){
   const p=layoutPrefs();
   p.order=movableCards().map(c=>c.id);
   saveLayoutPrefs(p);
+  placeSysBar();
   renderCardMgr();   // a drag and a manager press are the same change
   dismissLayoutTip();
   // §6e: with explicit placement on, moving a card in the DOM changes
@@ -23744,6 +24105,7 @@ function applyCardArrangement(){
   const seq=p.order.filter(id=>byId[id])
     .concat(cards.map(c=>c.id).filter(id=>!p.order.includes(id)));
   seq.forEach(id=>dash.insertBefore(byId[id], bar));
+  placeSysBar();
   for(const c of cards) c.classList.toggle('userhidden', p.hidden.includes(c.id));
   // The hero is outside movableCards (never re-ordered - it stays the
   // headline inside #heroTiles), but a saved hide is applied to it the
@@ -23793,6 +24155,14 @@ function initLayout(){
     const htools=document.createElement('span'); htools.className='cardtools';
     htools.append(cardDenseBtn(heroC), cardHideBtn(heroC));
     heroC.appendChild(htools);
+    heroC.addEventListener('contextmenu', e=>{
+      if(speedPos()!=='card') return;
+      if(e.target.closest('button,a,input,select')) return;
+      openPillMenu(e, t('hero.throughput','Throughput'), [
+        [null, t('hero.throughput','Throughput'), ''],
+        [null, 'Show in menu bar', "setSpeedPos('bar')"],
+      ]);
+    });
   }
   for(const c of cards){
     const h=c.querySelector('h3'); if(!h) continue;
@@ -23874,10 +24244,10 @@ function initLayout(){
     if(denseCustom) scheduleDensePack();
   });
   dash.addEventListener('drop', e=>{ if(dragCard) e.preventDefault(); });
-  // §6d: the strip is inert markup until the tools exist, so it is
-  // revealed here rather than shipped visible - same rule as #hiddenBar.
-  const lbar=document.getElementById('layoutBar');
-  if(lbar) lbar.style.display='';
+  // Reveal the Customise layout trigger in #dashSubbar once layout tools exist;
+  // #layoutBar itself stays hidden until body.layoutedit is active.
+  const lopen=document.getElementById('layoutOpen');
+  if(lopen) lopen.style.display='';
   // Restore chart heights, then persist user resizes (debounced) and
   // re-kick the draws - same fan-out as a window resize, so the rAF
   // glide's smoothing state never snaps.
@@ -23901,6 +24271,8 @@ function initLayout(){
 // other device reaches the same three operations.
 applyCardArrangement();
 initLayout();
+applySpeedPos();
+syncBurnToggle();
 // Not inside initLayout: on a touch pointer that returns early, and the
 // Settings row still has to be hidden rather than left offering a mode
 // with no controls behind it.
