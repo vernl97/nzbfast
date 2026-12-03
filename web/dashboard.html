@@ -267,7 +267,10 @@ header a.pill.on{background:var(--ctl-bg-on);border-color:var(--acc);color:var(-
   border:1px solid var(--ctl-line);border-radius:0 99px 99px 0;
   margin-inline-start:-1px;padding:4px 8px;font:inherit;font-size:12px;line-height:inherit;cursor:pointer}
 .qsplit-btn:focus-visible{outline:1px solid var(--acc);outline-offset:2px;position:relative;z-index:1}
-#sndBtn.iconbtn{display:inline-flex;align-items:center;justify-content:center;padding:5px 9px}
+/* Every header control is 28px tall. The layout door used the generic
+   button padding (32px) and only shows on Downloads, so the whole page
+   dropped 3px whenever you switched to it. */
+header .iconbtn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 9px}
 #sndBtn.muted{opacity:.58}
 /* Inline throughput + sparkline + speed limit pill in the top header bar. */
 .hdr-add{height:28px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center;white-space:nowrap;flex:none}
@@ -481,7 +484,7 @@ body.speed-in-bar #heroCard #active{margin-top:0}
 body.speed-in-bar #heroCard:not(.has-active){display:none!important}
 body:not(.layoutedit) #hiddenBar.empty{display:none!important}
 .qstats{float:inline-end;display:inline-flex;align-items:center;gap:12px;margin-top:-2px;
-  text-transform:none;letter-spacing:0;font-weight:450;font-size:12.5px}
+  text-transform:none;letter-spacing:0;font-weight:450;font-size:12px}
 .qstat{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .qstat .ic{opacity:.85}
 button.qstat-btn{background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);
@@ -519,7 +522,7 @@ body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
 /* Collapsible Resources & Providers bar (Option A). */
 .sysbar{display:flex;align-items:center;gap:10px;width:100%;text-align:start;
   background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
-  padding:10px 16px;color:var(--fg);font-size:13px;font-weight:600;cursor:pointer;
+  padding:10px 18px;color:var(--fg);font-size:14px;font-weight:650;cursor:pointer;
   transition:border-color .14s ease,background-color .14s ease}
 .sysbar:hover{border-color:color-mix(in srgb,var(--fg) 26%,var(--line));filter:none}
 button.sysbar:active:not(:disabled){transform:none;filter:none;background:var(--surface-2)}
@@ -527,7 +530,7 @@ button.sysbar:active:not(:disabled){transform:none;filter:none;background:var(--
 .sysbar .syschev{transition:transform .16s ease;color:var(--dim)}
 .sysbar[aria-expanded="true"] .syschev{transform:rotate(90deg)}
 .sysbar .systitle{white-space:nowrap}
-.sysbar .syssum{font-weight:400;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sysbar .syssum{font-weight:400;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 /* The summary stands in for the two cards while they are folded away;
    open, the cards say it all directly under the bar. */
 #dashview:not(.syscollapsed) .sysbar .syssum{display:none}
@@ -879,7 +882,7 @@ body:not(.noidx) .idxoff{display:none!important}
 :root[data-density="spacious"] .tile{padding:18px 20px}
 :root[data-density="spacious"] .card h3{margin-bottom:16px}
 body.compact #dashview .card,#dashview .card.compact{padding:9px 11px}
-body.compact #dashview .card h3,#dashview .card.compact h3{margin:0 0 6px;font-size:11.5px}
+body.compact #dashview .card h3,#dashview .card.compact h3{margin:0 0 6px}
 body.compact #dashview .hint,#dashview .card.compact .hint{display:none}
 /* U1: the sentences that explain a stalled bar survive Compact. The
    activity line under a queue row's bar and the hold banner (#qspace)
@@ -1092,7 +1095,7 @@ body.dense #dashview .chgrip{display:none}
 .bar.is-paused i{background:color-mix(in srgb,var(--warn) 58%,var(--surface-2))}
 .progrow{display:flex;align-items:center;gap:8px}
 .progrow .bar{flex:1;min-width:0}
-.progrow .pct{flex:none;font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:3.2em;text-align:end}
+.progrow .pct{flex:none;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:3.2em;text-align:end}
 /* Verify and unpack as bands along the bottom of the download's own
    bar (pipeInlineHtml): the stages run at the same time, so they share
    one track. Unpack sits on the bottom edge, verify just above it; both
@@ -1297,6 +1300,10 @@ select.ctl:focus{outline:1px solid var(--acc)}
   font-size:11px;font-weight:600;opacity:.5;flex:none;transition:opacity .15s}
 .hlp:hover{opacity:1;color:var(--acc);border-color:var(--acc)}
 .h3tools .hlp,.qstats .hlp{float:none;margin:0}
+/* One size for every control in a dashboard card heading: Clear queue,
+   Clear completed, Edit in Settings, the benchmark schedule and Run. */
+#dashview .h3tools button.ghost{margin:0;height:26px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center}
+#dashview .h3tools select.ctl{height:26px;padding:0 8px;font-size:12px}
 #dashview .card .hlp{opacity:0}
 #dashview .card:hover .hlp,#dashview .card:focus-within .hlp,body.layoutedit #dashview .card .hlp{opacity:.65}
 #dashview .card .hlp:hover{opacity:1}
@@ -1305,8 +1312,17 @@ select.ctl:focus{outline:1px solid var(--acc)}
 #queueCard.is-empty #qSearch,#histCard.is-empty #histFilter,#histCard.is-empty #histSearch{display:none}
 #queueCard.is-empty #queue td,#histCard.is-empty #hist td{border:0;padding:4px 2px}
 /* Empty History collapses to one quiet line: title, then the hint beside it. */
-#histCard.is-empty{display:flex;flex-direction:row;align-items:center;gap:14px;padding:10px 16px}
+/* baseline, not center: the scroller below carries a few px of empty
+   space under its table, so centring the two boxes left the sentence
+   riding higher than the title beside it. */
+#histCard.is-empty{display:flex;flex-direction:row;align-items:baseline;gap:14px;padding:10px 18px}
 #histCard.is-empty h3{margin:0;flex:none}
+/* ...and the cell must be baseline too: a middle-aligned cell gives the
+   table no text baseline to offer the row above. */
+#histCard.is-empty #hist td{vertical-align:baseline}
+/* The empty "show more" slot under the table kept its 6px top margin,
+   which sat the line 7px above the card's centre. */
+#histCard.is-empty #histMore:empty{display:none}
 #histCard.is-empty .cardscroll{flex:1;min-width:0;overflow:visible}
 #histCard.is-empty .cardgrip{display:none}
 /* Nothing in it to click, so nothing answers the pointer: the row-hover
@@ -1319,9 +1335,9 @@ select.ctl:focus{outline:1px solid var(--acc)}
 #histCard.is-empty{position:relative}
 #histCard.is-empty h3 .hlp{position:absolute;float:none;margin:0;inset-inline-end:16px;top:50%;transform:translateY(-50%)}
 .qstats #qClear:hover,.qstats #qClear:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,transparent)}
-.pstate{font-size:11px;margin-top:3px;color:var(--dim);font-variant-numeric:tabular-nums}
+.pstate{font-size:12px;margin-top:3px;color:var(--dim);font-variant-numeric:tabular-nums}
 #queue button.mini:disabled{opacity:.3;cursor:default}
-#queue th.numcol,#queue td.numcol{text-align:end;font-variant-numeric:tabular-nums}
+#queue th.numcol,#queue td.numcol,#usageTbl th:not(:first-child),#usageTbl td:not(:first-child){text-align:end;font-variant-numeric:tabular-nums}
 #queue tbody tr.qrow{transition:background .1s ease}
 #queue tbody tr.qrow:hover{background:color-mix(in srgb,var(--acc) 5%,var(--surface-2))}
 #queue button.mini.qact-primary{color:var(--fg);border-color:color-mix(in srgb,var(--fg) 22%,var(--line))}
@@ -1832,15 +1848,15 @@ body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
 /* Provider quality, under the usage table (renderQuality). A sub-heading
    in sentence case rather than a tracked caps eyebrow, the outcome line
    as the lead, and the age ladder as a strip of small bars. */
-.pqtitle{font-size:13px;font-weight:600;margin:14px 0 2px}
+.pqtitle{font-size:13px;font-weight:650;margin:14px 0 2px}
 .pqtitle .dim{font-weight:400}
-.pqhead{font-size:12.5px;font-variant-numeric:tabular-nums}
+.pqhead{font-size:13px;font-variant-numeric:tabular-nums}
 .pqages{display:flex;flex-wrap:wrap;gap:6px 16px;margin:4px 0 2px;font-size:11px;color:var(--dim)}
 .pqage{display:flex;flex-direction:column;min-width:50px}
 .pqage .v{color:var(--fg);font-variant-numeric:tabular-nums}
 .pqage i{display:block;height:3px;border-radius:2px;margin-top:2px;background:var(--warn)}
 .pqage.z{opacity:.55}.pqage.z .v{color:var(--dim)}
-.pqadv{margin-top:6px}
+.pqadv{margin-top:6px;font-size:13px}
 .pqadv.bad{color:var(--bad)}
 .pqadv a{color:var(--acc);margin-inline-start:4px}
 #provnotice button{margin-inline-start:8px}
@@ -2937,8 +2953,8 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card" id="setupCard" data-fixedh="1">
-  <h3 data-i18n="setup.title">Setup <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400" data-i18n="setup.sub">· at a glance</span><button class="ghost" style="float:inline-end;margin-top:-4px" onclick="return showSettings()" data-i18n="setup.edit">Edit in Settings</button></h3>
-  <div id="setupGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 22px;font-size:13.5px;margin-top:8px"></div>
+  <h3 data-i18n="setup.title">Setup <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400" data-i18n="setup.sub">· at a glance</span><span class="h3tools"><button class="ghost" onclick="return showSettings()" data-i18n="setup.edit">Edit in Settings</button></span></h3>
+  <div id="setupGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 22px;font-size:13px;margin-top:8px"></div>
 </div>
 
 <div class="card" id="benchCard">
@@ -11705,7 +11721,9 @@ function renderQueue(){
     const isPaused = pz || (paused && !dl && !tail && !isForced(s));
     const pct = Math.max(0, Math.min(100, Math.round(+s.percentage || 0)));
     const pipe=dl?pipeInlineHtml(s,pct):pipe0;
-    const pstate=(!dl&&!tail&&!dupHeld(s))?`<div class="pstate">${esc(isPaused?t('status.Paused','Paused'):t('status.Queued','Queued'))}</div>`:'';
+    // Paused is already the ETA cell's word; saying it again under the bar
+    // only made the row two lines tall.
+    const pstate=(!dl&&!tail&&!isPaused&&!dupHeld(s))?`<div class="pstate">${esc(t('status.Queued','Queued'))}</div>`:'';
     return `<tr class="qrow${open?' open':''}" data-id="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}">${selBox}<td>${esc(s.filename||s.name)}${tail?'':forceChip(s)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.cat)}${ruleBadge(s)}${pz?' '+pzLabel:''}${tail?` <span class="dim">· ${tailWord}</span>`:''}${defer}</td><td class="nowrap numcol">${fmtMB(s.mb)}</td>
       <td class="nowrap dim numcol"${tail?` title="${escA(t('queue.left.done','nothing left to download - every byte is in; this row is finishing'))}"`:''}>${tail?'-':fmtMB(s.mbleft)}</td><td class="nowrap mono numcol" title="${escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):isPaused?t('status.Paused','Paused'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'))}">${tail?`<span class="dim">${tailWord}</span>`:actWord?`<span class="dim">${actWord}</span>`:isPaused?`<span class="dim">${esc(t('status.Paused','Paused'))}</span>`:est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity)}</td>
       <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="progrow"><div class="bar${isPaused?' is-paused':''}${pipe.bands?' has-stg':''}"><i style="width:${pct}%"></i>${pipe.bands}</div><span class="pct">${pct}%</span></div>${pipe.meta}${pstate}${actSub(s)}</td>
@@ -15727,7 +15745,7 @@ function renderQuality(q){
     }).join('')}</div>`:'';
     const caps=p.cap_hours?` <span class="warn">· ${esc(tn('pq.caphours',p.cap_hours,
       'connection limit reached in {n} hour','connection limit reached in {n} hours'))}</span>`:'';
-    return `<div style="font-size:12px;margin-top:4px">${esc(p.host)} <span class="dim">· `+
+    return `<div style="font-size:13px;margin-top:4px">${esc(p.host)} <span class="dim">· `+
       `${esc(t('pq.missrate','{pct} of articles missing',{pct:pct(p.miss_pct)}))}`+
       `</span>${caps}${ages||`<div class="dim" style="font-size:11px;margin-top:1px">${esc(t('pq.noage','no post dates recorded'))}</div>`}</div>`;
   }).join('');
