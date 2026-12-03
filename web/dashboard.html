@@ -2102,6 +2102,16 @@ input.txt.sm{max-width:120px}
   border:1px solid var(--line);color:var(--dim);text-transform:none;letter-spacing:0;
   font-weight:500;vertical-align:1px}
 .badge.live{color:var(--ok);border-color:var(--ok)}
+.saveall{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:8px 14px;margin:0 0 10px;
+  background:var(--card,var(--bg));border:1px solid var(--warn);border-radius:10px;font-size:13px;font-weight:600;color:var(--warn)}
+.saveall .grow{flex:1}
+/* Long help: one line stays visible, the rest sits behind a "?". */
+.set .hint.hclamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+.set .hint.hclamp.open{display:block;-webkit-line-clamp:unset;overflow:visible}
+.hq{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;margin-inline-start:6px;
+  border:1px solid var(--line);border-radius:50%;background:none;color:var(--dim);font-size:10.5px;font-weight:600;line-height:1;cursor:pointer;vertical-align:1px}
+.hq:hover,.hq[aria-expanded=true]{color:var(--fg);border-color:var(--acc)}
+.row.unsaved>label::after{content:" •";color:var(--warn)}
 .badge.next{color:var(--acc);border-color:var(--acc)}
 .badge.restart{color:var(--warn);border-color:var(--warn)}
 /* Scope, not liveness: "this browser only" borrowed the green "live"
@@ -3043,6 +3053,11 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div><!-- /dashview -->
 
 <div id="settingsview" style="display:none">
+<div id="saveAllBar" class="saveall" role="region" aria-live="polite" style="display:none">
+  <span id="saveAllMsg"></span><span class="grow"></span>
+  <button class="ghost" onclick="discardAll()" data-i18n="save.discard">Discard</button>
+  <button onclick="saveAll(this)" data-i18n="save.all">Save</button>
+</div>
 
 <!-- §Stage2: settings shell. The 20 cards used to be a single flat scroll
      (measured 8,813 px at 1440x1000, 88 rows, 100 controls) with no
@@ -3193,7 +3208,6 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
          down. Same handlers, same i18n keys - saveServer/testServer read
          the form, never the button that called them. -->
     <div class="savebar top">
-      <button onclick="saveServer(this)" data-i18n="set.srv.save">Save server</button>
       <button class="ghost" onclick="testServer(this)" data-i18n="set.srv.testconn">Test connection</button>
       <button class="ghost" onclick="document.getElementById('srvform').style.display='none'" data-i18n="btn.cancel">Cancel</button>
     </div>
@@ -3265,7 +3279,6 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
       <input class="txt sm" type="password" id="sv_sockspass" data-i18n-placeholder="set.srv.socksauth.pass" placeholder="password" autocomplete="new-password">
       <span class="hint" id="sv_sockspasshint"></span></span></div>
     <div class="savebar">
-      <button onclick="saveServer(this)" data-i18n="set.srv.save">Save server</button>
       <button class="ghost" onclick="testServer(this)" data-i18n="set.srv.testconn">Test connection</button>
       <button class="ghost" onclick="document.getElementById('srvform').style.display='none'" data-i18n="btn.cancel">Cancel</button>
     </div>
@@ -3273,7 +3286,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="download" data-sk="speed">
-  <h3 data-i18n="set.speed.title">Speed &amp; scheduling <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.speed.title">Speed &amp; scheduling</h3>
   <div class="setsub" data-i18n="set.sub.speed.queue">Speed &amp; queue</div>
   <div class="row"><label data-i18n="set.speed.limit">Speed limit<span class="hint" data-i18n="set.speed.limit.hint">bytes/sec, e.g. 50M, 1G; 0 = unlimited</span></label>
     <input class="txt sm" id="s_speedlimit" onchange="setCfg('speedlimit',this.value)"></div>
@@ -3335,7 +3348,6 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div id="schedrows"></div>
   <div class="savebar">
     <button class="ghost" onclick="addSchedRow()" data-i18n="set.speed.addrule">+ Add rule</button>
-    <button onclick="saveSchedule(this)" data-i18n="set.speed.applysched">Apply schedule</button>
   </div>
 </div>
 
@@ -3359,9 +3371,9 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
       <option value="full" data-i18n="set.perf.verifymode.full">full: MD5 every block</option>
       <option value="fast" data-i18n="set.perf.verifymode.fast">fast: CRC32 blocks (default)</option>
       <option value="lean" data-i18n="set.perf.verifymode.lean">lean: CRC32 blocks, no article CRCs</option></select></div>
-  <div class="row" data-adv="1"><label data-i18n="set.perf.finalcheck">Fast final check<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.perf.finalcheck">Fast final check</label>
     <input type="checkbox" id="s_fast_final_check" onchange="setCfg('fast_final_check',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.perf.fastpar">Fast PAR mode<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.perf.fastpar.hint">faster heavy PAR2 repairs; falls back automatically if verification fails</span></label>
+  <div class="row"><label data-i18n="set.perf.fastpar">Fast PAR mode<span class="hint" data-i18n="set.perf.fastpar.hint">faster heavy PAR2 repairs; falls back automatically if verification fails</span></label>
     <input type="checkbox" id="s_fast_par" onchange="setCfg('fast_par',this.checked?1:0)"></div>
   <div class="row" data-adv="1"><label data-i18n="set.perf.mem">Memory budget<span class="badge restart" data-i18n="badge.restart">applies after restart</span><span class="hint" data-i18n="set.perf.mem.hint">e.g. 8G; 0 = automatic</span></label>
     <span><input class="txt sm" id="s_mem_limit" onchange="setCfg('mem_limit',this.value)">
@@ -3370,13 +3382,13 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 
 <div class="card set" data-sg="download" data-sk="disk">
   <h3 data-i18n="set.disk.title">Disk &amp; quota</h3>
-  <div class="row"><label data-i18n="set.disk.out">Download folder<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.disk.out">Download folder</label>
     <div class="pathrow"><input class="txt" id="s_out_dir" onchange="setCfg('out_dir',this.value)"><button class="mini" onclick="browseDir('out_dir','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button></div></div>
-  <div class="row"><label data-i18n="set.disk.move">Move completed to<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.disk.move">Move completed to</label>
     <div class="pathrow"><input class="txt" id="s_move_completed" data-i18n-placeholder="set.disk.move.ph" placeholder="e.g. /Volumes/Media - empty = off" onchange="setCfg('move_completed',this.value)"><button class="mini" onclick="browseDir('move_completed','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button></div></div>
   <div class="row"><label data-i18n="set.disk.wt">Download straight into the destination<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
     <input type="checkbox" id="s_write_through" onchange="setCfg('write_through',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.disk.pace">File moves<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.disk.pace">File moves</label>
     <div class="pathrow"><select id="s_move_pace_mode" onchange="movePaceChanged()">
       <option value="yield" data-i18n="set.disk.pace.yield">Yield to downloads</option>
       <option value="fixed" data-i18n="set.disk.pace.fixed">Limit to a speed (MB/s)</option>
@@ -3384,16 +3396,16 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
     </select><input class="txt" id="s_move_pace_mbs" type="number" min="1" max="100000" style="width:8ch;display:none" onchange="movePaceChanged()" aria-label="MB/s"></div></div>
   <div class="row" data-adv="1"><label data-i18n="set.disk.outperm">Permissions on finished downloads<span class="badge next" data-i18n="badge.next">applies from the next download</span><span class="hint" data-i18n="set.disk.outperm.hint">umask, e.g. 002 or 022; blank = default</span></label>
     <input class="txt sm" id="s_out_umask" data-i18n-placeholder="set.disk.outperm.ph" placeholder="off" onchange="setCfg('out_umask',this.value)"></div>
-  <div class="row"><label data-i18n="set.disk.minfree">Minimum free space<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.disk.minfree.hint">e.g. 25G; default 2G; 0 = off</span></label>
+  <div class="row"><label data-i18n="set.disk.minfree">Minimum free space<span class="hint" data-i18n="set.disk.minfree.hint">e.g. 25G; default 2G; 0 = off</span></label>
     <input class="txt sm" id="s_min_free" onchange="setCfg('min_free',this.value)"></div>
-  <div class="row"><label data-i18n="set.disk.slowpause">Pause when the disk cannot keep up<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.disk.slowpause">Pause when the disk cannot keep up</label>
     <input type="checkbox" id="s_slow_storage_pause" onchange="setCfg('slow_storage_pause',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.disk.quota">Download quota<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.disk.quota.hint">e.g. 500G; 0 = off (Force priority bypasses)</span></label>
+  <div class="row"><label data-i18n="set.disk.quota">Download quota<span class="hint" data-i18n="set.disk.quota.hint">e.g. 500G; 0 = off (Force priority bypasses)</span></label>
     <input class="txt sm" id="s_quota" onchange="setCfg('quota',this.value)"></div>
-  <div class="row"><label data-i18n="set.disk.qperiod">Quota period<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.disk.qperiod">Quota period</label>
     <select class="sel" id="s_quota_period" style="max-width:200px" onchange="setCfg('quota_period',this.value)">
       <option value="d" data-i18n="set.disk.qperiod.d">daily (local midnight)</option><option value="w" data-i18n="set.disk.qperiod.w">weekly (Monday, local time)</option><option value="m" data-i18n="set.disk.qperiod.m">monthly (1st, local time)</option></select></div>
-  <div class="row" data-adv="1"><label data-i18n="set.disk.nestdepth">Nested archive depth<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.disk.nestdepth">Nested archive depth</label>
     <input class="txt sm" type="number" min="1" max="64" id="s_nested_max_depth" onchange="setCfg('nested_max_depth',this.value)"></div>
 </div>
 
@@ -3422,7 +3434,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        and a switch that offers to keep a library healthy while its cost
        bounds are hidden behind the advanced toggle is describing a
        different product. -->
-  <div class="row"><label data-i18n="set.chk.auto">Check finished folders on a schedule<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.chk.auto">Check finished folders on a schedule</label>
     <input type="checkbox" id="s_heal_auto" onchange="setCfg('heal_auto',this.checked?1:0)"></div>
   <div class="row"><label data-i18n="set.chk.auto.every">Hours between checks<span class="hint" data-i18n="set.chk.auto.every.hint">hours, 1–8760; default 168</span></label>
     <input class="txt sm" type="number" min="1" max="8760" id="s_heal_auto_interval_h" onchange="setCfg('heal_auto_interval_h',this.value)"></div>
@@ -3439,7 +3451,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
      reads as a way to make the watchlist do less. A card joins the rail
      by being written (see SETGROUPS). -->
 <div class="card set" data-sg="download" data-sk="insurance">
-  <h3 data-i18n="set.ins.title">Save paused downloads while you can <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.ins.title">Save paused downloads while you can</h3>
   <div class="row"><label data-i18n="set.ins.cap">Disk to use for this<span class="hint" data-i18n="set.ins.cap.hint">GB; 0 = off</span></label>
     <input class="txt sm" type="number" min="0" max="1000000" id="s_insurance_cap_gb" onchange="setCfg('insurance_cap_gb',this.value)"></div>
   <div class="row"><label data-i18n="set.ins.wl">Add watchlist finds paused</label>
@@ -3447,73 +3459,73 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="download" data-sk="watch">
-  <h3 data-i18n="set.watchdir.title">Watch folder &amp; post-processing <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.watchdir.title">Watch folder &amp; post-processing</h3>
   <div class="setsub" data-i18n="set.sub.watch.folder">Watch folder</div>
   <div class="row"><label data-i18n="set.watchdir.dir">Watch folder</label>
     <div class="pathrow"><input class="txt" id="s_watch" onchange="setCfg('watch',this.value)"><button class="mini" onclick="browseDir('watch','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button></div></div>
-  <div class="row" data-adv="1"><label data-i18n="set.watchdir.interval">Re-check the folder every<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.watchdir.interval.hint">seconds, 1–3600; default 5</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.watchdir.interval">Re-check the folder every<span class="hint" data-i18n="set.watchdir.interval.hint">seconds, 1–3600; default 5</span></label>
     <input class="txt sm" type="number" min="1" max="3600" id="s_watch_interval_secs" onchange="setCfg('watch_interval_secs',this.value)"></div>
-  <div class="row"><label data-i18n="set.watchdir.keep">Keep .nzb files after pickup<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.keep">Keep .nzb files after pickup</label>
     <input type="checkbox" id="s_watch_keep" onchange="setCfg('watch_keep_nzb',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.watchdir.recursive">Also scan subfolders<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.recursive">Also scan subfolders</label>
     <input type="checkbox" id="s_watch_recursive" onchange="setCfg('watch_recursive',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.watchdir.rejected">Move unusable files aside<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.rejected">Move unusable files aside</label>
     <input type="checkbox" id="s_watch_move_rejected" onchange="setCfg('watch_move_rejected',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.watchdir.refeed">Queue NZB files a download produces<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.refeed">Queue NZB files a download produces</label>
     <input type="checkbox" id="s_refeed_nzb" onchange="setCfg('refeed_nzb',this.checked?1:0)"></div>
   <div class="setsub" data-i18n="set.sub.watch.scripts">Scripts</div>
   <div class="row"><label data-i18n="set.watchdir.script">Post-processing scripts<span class="hint" data-i18n="set.watchdir.script.hint">comma-separated; SABnzbd & NZBGet contracts; empty = off</span></label>
     <div class="pathrow"><input class="txt" id="s_script" onchange="setCfg('script',this.value)"><button class="mini" onclick="browseDir('script','file')" data-i18n-title="btn.browsefile.title" title="Browse for a script file" data-i18n="btn.browse">Browse…</button></div></div>
-  <div class="row" data-adv="1"><label data-i18n="set.watchdir.scripttimeout">Give the script at most<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.watchdir.scripttimeout.hint">seconds; default 3600; 0 = unlimited</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.watchdir.scripttimeout">Give the script at most<span class="hint" data-i18n="set.watchdir.scripttimeout.hint">seconds; default 3600; 0 = unlimited</span></label>
     <input class="txt sm" type="number" min="0" max="604800" id="s_script_timeout_secs" onchange="setCfg('script_timeout_secs',this.value)"></div>
-  <div class="row"><label data-i18n="set.watchdir.scriptconfine">Limit where scripts can write<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.scriptconfine">Limit where scripts can write</label>
     <input type="checkbox" id="s_script_confined" onchange="setCfg('script_confined',this.checked?1:0)"></div>
   <div class="row" data-adv="1"><label data-i18n="set.watchdir.sandbox">Subprocess confinement</label>
     <span class="mono" id="s_sandbox" style="opacity:.85"></span></div>
-  <div class="row" data-adv="1"><label data-i18n="set.watchdir.prequeue">Pre-queue script<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.watchdir.prequeue.hint">SABnzbd pre-queue contract; empty = off</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.watchdir.prequeue">Pre-queue script<span class="hint" data-i18n="set.watchdir.prequeue.hint">SABnzbd pre-queue contract; empty = off</span></label>
     <div class="pathrow"><input class="txt" id="s_pre_queue_script" onchange="setCfg('pre_queue_script',this.value)"><button class="mini" onclick="browseDir('pre_queue_script','file')" data-i18n-title="btn.browsefile.title" title="Browse for a script file" data-i18n="btn.browse">Browse…</button></div></div>
-  <div class="row" data-adv="1"><label data-i18n="set.watchdir.prequeuetimeout">Give the pre-queue script at most<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.watchdir.prequeuetimeout.hint">seconds; default 30; 0 = unlimited</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.watchdir.prequeuetimeout">Give the pre-queue script at most<span class="hint" data-i18n="set.watchdir.prequeuetimeout.hint">seconds; default 30; 0 = unlimited</span></label>
     <input class="txt sm" type="number" min="0" max="3600" id="s_pre_queue_timeout_secs" onchange="setCfg('pre_queue_timeout_secs',this.value)"></div>
-  <div class="row"><label data-i18n="set.watchdir.finish">When the queue finishes<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.finish">When the queue finishes</label>
     <select class="sel" id="s_queue_finished_action" style="max-width:280px" onchange="setCfg('queue_finished_action',this.value)">
       <option value="none" data-i18n="set.watchdir.finish.none">nothing</option>
       <option value="script" data-i18n="set.watchdir.finish.script">run a script</option>
       <option value="sleep" data-i18n="set.watchdir.finish.sleep">sleep this machine</option>
       <option value="shutdown" data-i18n="set.watchdir.finish.shutdown">shut this machine down</option>
     </select></div>
-  <div class="row"><label data-i18n="set.watchdir.finishscript">Queue-finished script<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.finishscript">Queue-finished script</label>
     <div class="pathrow"><input class="txt" id="s_queue_finished_script" onchange="setCfg('queue_finished_script',this.value)"><button class="mini" onclick="browseDir('queue_finished_script','file')" data-i18n-title="btn.browsefile.title" title="Browse for a script file" data-i18n="btn.browse">Browse…</button></div></div>
-  <div class="row" data-adv="1"><label data-i18n="set.watchdir.finishdelay">Warn before sleeping or shutting down for<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.watchdir.finishdelay.hint">seconds, 0–3600; default 60</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.watchdir.finishdelay">Warn before sleeping or shutting down for<span class="hint" data-i18n="set.watchdir.finishdelay.hint">seconds, 0–3600; default 60</span></label>
     <input class="txt sm" type="number" min="0" max="3600" id="s_queue_finished_delay_secs" onchange="setCfg('queue_finished_delay_secs',this.value)"></div>
   <div class="setsub" data-i18n="set.sub.watch.unpack">Unpack, repair &amp; cleanup</div>
-  <div class="row"><label data-i18n="set.watchdir.parclean">Delete recovery files<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.parclean">Delete recovery files</label>
     <input type="checkbox" id="s_par_cleanup" onchange="setCfg('par_cleanup',this.checked?1:0)"></div>
   <div class="row"><label data-i18n="set.watchdir.repairdefer">Wait before a long repair<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
     <input type="checkbox" id="s_repair_defer_long" onchange="setCfg('repair_defer_long',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.watchdir.faileddelete">Delete files of failed downloads<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.faileddelete">Delete files of failed downloads</label>
     <input type="checkbox" id="s_failed_delete_files" onchange="setCfg('failed_delete_files',this.checked?1:0)"></div>
   <div class="row"><label data-i18n="set.watchdir.cleanup">Cleanup after download<span class="hint" data-i18n="set.watchdir.cleanup.hint">e.g. sfv, srr, url, *sample*, Subs/*; empty = off</span></label>
     <input class="txt" id="s_cleanup_exts" placeholder="sfv, srr, url" onchange="setCfg('cleanup_exts',this.value)"></div>
-  <div class="row"><label data-i18n="set.watchdir.refuse">Refuse programs in media downloads<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.watchdir.refuse.hint">e.g. exe, bat; empty = off</span></label>
+  <div class="row"><label data-i18n="set.watchdir.refuse">Refuse programs in media downloads<span class="hint" data-i18n="set.watchdir.refuse.hint">e.g. exe, bat; empty = off</span></label>
     <input class="txt" id="s_refuse_exts" placeholder="exe, bat, cmd, scr, msi" onchange="setCfg('refuse_exts',this.value)"></div>
-  <div class="row"><label data-i18n="set.watchdir.pwprompt">When an archive needs a password<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.pwprompt">When an archive needs a password</label>
     <select class="sel" id="s_password_prompt" style="max-width:280px" onchange="setCfg('password_prompt',this.value)">
       <option value="now" data-i18n="set.watchdir.pwprompt.now">ask right away, mid-download</option>
       <option value="done" data-i18n="set.watchdir.pwprompt.done">ask when the download finishes</option>
       <option value="never" data-i18n="set.watchdir.pwprompt.never">never ask - leave it packed</option></select></div>
-  <div class="row"><label data-i18n="set.watchdir.pwfile">Archive passwords file<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.pwfile">Archive passwords file</label>
     <div class="pathrow"><input class="txt" id="s_password_file" onchange="setCfg('password_file',this.value)"><button class="mini" onclick="browseDir('password_file','file')" data-i18n-title="btn.browsefile.title" title="Browse for a script file" data-i18n="btn.browse">Browse…</button><span class="dim nowrap" id="s_pwfile_count" style="align-self:center"></span></div></div>
-  <div class="row"><label data-i18n="set.watchdir.trash">Deleted files go to the Trash<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.trash">Deleted files go to the Trash</label>
     <input type="checkbox" id="s_delete_to_trash" onchange="setCfg('delete_to_trash',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.watchdir.cleanupmode">Leftover files after a download<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.cleanupmode">Leftover files after a download</label>
     <select class="sel" id="s_cleanup_delete_mode" style="max-width:340px" onchange="setCfg('cleanup_delete_mode',this.value)">
       <option value="follow" data-i18n="set.watchdir.cleanupmode.follow">same as deleted files above</option>
       <option value="trash" data-i18n="set.watchdir.cleanupmode.trash">always go to the Trash or Recycle Bin</option>
       <option value="delete" data-i18n="set.watchdir.cleanupmode.delete">always deleted permanently</option></select></div>
-  <div class="row" data-adv="1"><label data-i18n="set.watchdir.extunrar">Unpack with external unrar<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.watchdir.extunrar">Unpack with external unrar</label>
     <input type="checkbox" id="s_prefer_external_unrar" onchange="setCfg('prefer_external_unrar',this.checked?1:0)"></div>
   <div class="row" data-adv="1" id="extUnrarRow" style="display:none;grid-template-columns:1fr"><div id="extUnrarNote" class="warn" style="font-size:12px"></div></div>
-  <div class="row"><label data-i18n="set.watchdir.eatvols">When the unpack will not fit<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.watchdir.eatvols">When the unpack will not fit</label>
     <select class="sel" id="s_unpack_eat_volumes" style="max-width:340px" onchange="setCfg('unpack_eat_volumes',this.value)">
       <option value="off" data-i18n="set.watchdir.eatvols.off">keep every part until the unpack finishes</option>
       <option value="low_disk" data-i18n="set.watchdir.eatvols.lowdisk">when the disk is too full, ask me per download</option>
@@ -3524,9 +3536,9 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
       <option value="off" data-i18n="set.watchdir.faillink.off">do nothing</option>
       <option value="report" data-i18n="set.watchdir.faillink.report">report it to the indexer</option>
       <option value="regrab" data-i18n="set.watchdir.faillink.regrab">report it and queue another copy</option></select></div>
-  <div class="row" data-adv="1"><label data-i18n="set.watchdir.autoretry">Try a failed download again after<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.watchdir.autoretry.hint">minutes; default 20; 0 = off</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.watchdir.autoretry">Try a failed download again after<span class="hint" data-i18n="set.watchdir.autoretry.hint">minutes; default 20; 0 = off</span></label>
     <input class="txt sm" type="number" min="0" max="10080" id="s_auto_retry_mins" onchange="setCfg('auto_retry_mins',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.watchdir.outage">Give up on a server that is not answering after<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.watchdir.outage.hint">minutes; default 15; 0 = wait indefinitely</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.watchdir.outage">Give up on a server that is not answering after<span class="hint" data-i18n="set.watchdir.outage.hint">minutes; default 15; 0 = wait indefinitely</span></label>
     <input class="txt sm" type="number" min="0" max="10080" id="s_server_outage_mins" onchange="setCfg('server_outage_mins',this.value)"></div>
 </div>
 
@@ -3572,7 +3584,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="alerts" data-sk="notifications">
-  <h3 data-i18n="set.notify.title">Notifications <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.notify.title">Notifications</h3>
   <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.notify.targets">Tell something a download finished<span class="hint" data-i18n="set.notify.targets.hint">Kodi/Plex/Jellyfin rescan or custom webhook (Discord, ntfy, Gotify, Home Assistant)</span></label></div>
   <div id="notifyrows"></div>
   <div class="savebar">
@@ -3582,7 +3594,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="alerts" data-sk="giveup">
-  <h3 data-i18n="set.giveup.title">Give up on dead content <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.giveup.title">Give up on dead content</h3>
   <div class="row"><label data-i18n="set.giveup.threshold">Give up after this many failed releases<span class="hint" data-i18n="set.giveup.threshold.hint">0 = off</span></label>
     <input class="txt sm" type="number" min="0" max="64" step="1" id="s_arr_giveup_threshold" onchange="setCfg('arr_giveup_threshold',this.value)"></div>
   <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.giveup.instances">Sonarr and Radarr it may act on</label></div>
@@ -3594,7 +3606,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="organise" data-sk="rename">
-  <h3 data-i18n="set.rename.title">Auto-rename &amp; cleanup <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.rename.title">Auto-rename &amp; cleanup</h3>
   <div class="row"><label data-i18n="set.rename.on">Rename finished downloads</label>
     <input type="checkbox" id="s_auto_rename" onchange="setCfg('auto_rename',this.checked?1:0);renameToggles()"></div>
   <div class="row rename-sub" style="padding-left:16px"><label data-i18n="set.rename.res">Include resolution</label>
@@ -3618,7 +3630,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div class="row rename-sub" style="padding-left:16px"><label data-i18n="set.rename.eptitles">Episode titles in TV names</label>
     <input type="checkbox" id="s_rename_episode_titles" onchange="setCfg('rename_episode_titles',this.checked?1:0);renameExample()"></div>
   <div class="row" style="grid-template-columns:1fr"><span class="hint" id="renameExample" style="font-style:italic"></span></div>
-  <div class="row" data-adv="1"><label data-i18n="set.rename.identity">Ask public databases what a finished download is<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.rename.identity">Ask public databases what a finished download is</label>
     <input type="checkbox" id="s_identity_lookup" onchange="setCfg('identity_lookup',this.checked?1:0)"></div>
   <div class="row"><label data-i18n="set.skipsample">Skip sample files<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
     <input type="checkbox" id="s_skip_samples" onchange="setCfg('skip_samples',this.checked?1:0)"></div>
@@ -3631,7 +3643,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="organise" data-sk="smart">
-  <h3 data-i18n="set.smart.title">Smart folders <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.smart.title">Smart folders</h3>
   <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.smart.rules">Rules<span class="hint" data-i18n="set.smart.rules.hint">regex, *wildcards*, or keywords; sizes like 200M, 4G</span></label></div>
   <div id="smartrows"></div>
   <div class="savebar">
@@ -3651,7 +3663,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
      has no drag handle), while a user category list is ORDERED and the
      order is match precedence. One table cannot be both. -->
 <div class="card set" data-sg="organise" data-sk="categories">
-  <h3 data-i18n="set.disk.cats">Categories <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.disk.cats">Categories</h3>
   <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.catcard.list">The list your apps use</label></div>
   <div id="catfilerows"></div>
   <div class="savebar mid">
@@ -3667,26 +3679,26 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="organise" data-sk="rss">
-  <h3 data-i18n="set.rss.title">RSS auto-grab <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.rss.title">RSS auto-grab</h3>
   <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.rss.feeds">Feeds<span class="hint" data-i18n="set.rss.feeds.hint">Require: size>200M · Reject: age>30d · Accept(category=tv): *1080p*</span><span class="hint" data-i18n="set.rss.feeds.key.hint">saved API key is masked as ***; paste the full URL with key to change it</span></label></div>
   <div id="feedrows"></div>
   <div class="savebar">
     <button class="ghost" onclick="addFeedRow()" data-i18n="set.rss.addfeed">+ Add feed</button>
     <button onclick="saveFeeds(this)" data-i18n="set.rss.apply">Apply feeds</button>
   </div>
-  <div class="row"><label data-i18n="set.rss.dupe">When a duplicate is added<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.rss.dupe">When a duplicate is added</label>
     <select class="sel" id="s_dupe_action" style="max-width:280px" onchange="setCfg('dupe_action',this.value)">
       <option value="pause" data-i18n="set.rss.dupe.pause">hold it paused as a backup</option>
       <option value="discard" data-i18n="set.rss.dupe.discard">refuse it</option>
       <option value="fail" data-i18n="set.rss.dupe.fail">fail it into History</option></select></div>
-  <div class="row"><label data-i18n="set.rss.dupescope">What counts as a duplicate<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.rss.dupescope">What counts as a duplicate</label>
     <select class="sel" id="s_dupe_scope" style="max-width:280px" onchange="setCfg('dupe_scope',this.value)">
       <option value="smart" data-i18n="set.rss.dupescope.smart">same show or film</option>
       <option value="exact" data-i18n="set.rss.dupescope.exact">same release only</option></select></div>
 </div>
 
 <div class="card set" data-sg="organise" data-sk="pullsearch">
-  <h3 data-i18n="set.nnab.title">Search indexers <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.nnab.title">Search indexers</h3>
   <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.nnab.list">Indexer accounts</label></div>
   <!-- TODO 297 (issue #57). Its own line rather than an edit to the hint
        above: rewording that one would leave 27 translations describing
@@ -3707,7 +3719,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 <div class="card set" data-sg="organise" data-sk="indexing">
   <h3 data-i18n="set.idx.title">Indexing</h3>
   <div class="setsub" data-i18n="set.sub.idx.scan">General &amp; scanning</div>
-  <div class="row"><label data-i18n="set.idx.enabled">Built-in indexer<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.enabled">Built-in indexer</label>
     <input type="checkbox" id="s_index_enabled" onchange="setIndexEnabled(this)"></div>
   <div class="idxnote">
     <div data-i18n-html="set.idx.can"><b>What it finds:</b> posts that were uploaded under a real
@@ -3742,40 +3754,40 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div class="idxon">
   <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.idx.want">What to index</label></div>
   <div id="interestRows"></div>
-  <div class="row"><label data-i18n="set.idx.groups">Groups to scan<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.groups.hint">comma-separated, e.g. alt.binaries.teevee</span></label>
+  <div class="row"><label data-i18n="set.idx.groups">Groups to scan<span class="hint" data-i18n="set.idx.groups.hint">comma-separated, e.g. alt.binaries.teevee</span></label>
     <div class="pathrow"><input class="txt" id="s_index_groups" onchange="setCfg('index_groups',this.value)"><button class="mini" onclick="openGroupBrowser()" data-i18n-title="grp.open.title" title="Browse and search every group your server carries" data-i18n="grp.open">Find…</button></div></div>
   <div class="row"><label data-i18n="set.idx.iscdesc">Fetch group descriptions<span class="badge next" data-i18n="badge.nextfetch">next fetch</span></label>
     <span><input type="checkbox" id="s_group_desc_isc" onchange="setCfg('group_desc_isc',this.checked?'1':'0')"></span></div>
-  <div class="row"><label data-i18n="set.idx.interval">Scan interval (seconds)<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.interval">Scan interval (seconds)</label>
     <input class="txt sm" type="number" min="30" id="s_index_interval_secs" onchange="setCfg('index_interval_secs',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.idx.tip">Check for new posts every<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.tip.hint">seconds; default 20; 0 = off; min 5</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.idx.tip">Check for new posts every<span class="hint" data-i18n="set.idx.tip.hint">seconds; default 20; 0 = off; min 5</span></label>
     <input class="txt sm" type="number" min="0" max="3600" id="s_index_tip_secs" onchange="setCfg('index_tip_secs',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.idx.par">Groups scanned at once<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.par.hint">1–8; default 3</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.idx.par">Groups scanned at once<span class="hint" data-i18n="set.idx.par.hint">1–8; default 3</span></label>
     <input class="txt sm" type="number" min="1" max="8" id="s_index_scan_par" onchange="setCfg('index_scan_par',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.idx.backfill">Backfill articles<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.idx.backfill">Backfill articles</label>
     <input class="txt sm" type="number" min="0" id="s_index_backfill" onchange="setCfg('index_backfill',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.idx.deepen">Deepen per scan<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.deepen.hint">articles/group/scan; 0 = off</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.idx.deepen">Deepen per scan<span class="hint" data-i18n="set.idx.deepen.hint">articles/group/scan; 0 = off</span></label>
     <input class="txt sm" type="number" min="0" id="s_index_deepen" onchange="setCfg('index_deepen',this.value)"></div>
-  <div class="row"><label data-i18n="set.idx.coverage">Index from every provider<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.coverage">Index from every provider</label>
     <input type="checkbox" id="s_index_coverage" onchange="setCfg('index_coverage',this.checked?1:0)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.idx.gapfill">Re-hunt incomplete releases<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.idx.gapfill">Re-hunt incomplete releases</label>
     <input class="txt sm" type="number" min="0" max="100" id="s_index_gapfill" onchange="setCfg('index_gapfill',this.value)"></div>
   <div class="setsub" data-i18n="set.sub.idx.names">Name recovery</div>
-  <div class="row"><label data-i18n="set.idx.probe7z">Read names from inside 7z posts<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.probe7z">Read names from inside 7z posts</label>
     <input type="checkbox" id="s_index_probe7z" onchange="setCfg('index_probe7z',this.checked?1:0)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.idx.probe7z.budget">Peek budget (articles per hour)<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.probe7z.budget.hint">default 150; 0 = off</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.idx.probe7z.budget">Peek budget (articles per hour)<span class="hint" data-i18n="set.idx.probe7z.budget.hint">default 150; 0 = off</span></label>
     <input class="txt sm" type="number" min="0" max="2000" id="s_index_probe7z_budget" onchange="setCfg('index_probe7z_budget',this.value)"></div>
   <div class="row"><label data-i18n="set.idx.probe7z.state">Peek results</label>
     <span id="probe7zState" class="dim" style="font-size:12.5px;line-height:1.5"></span></div>
-  <div class="row"><label data-i18n="set.idx.pesto">Read names from tiny PAR2 posts<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.pesto">Read names from tiny PAR2 posts</label>
     <input type="checkbox" id="s_index_pesto" onchange="setCfg('index_pesto',this.checked?1:0)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.idx.pesto.budget">Fetch budget (articles per hour)<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.pesto.budget.hint">default 120; 0 = off</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.idx.pesto.budget">Fetch budget (articles per hour)<span class="hint" data-i18n="set.idx.pesto.budget.hint">default 120; 0 = off</span></label>
     <input class="txt sm" type="number" min="0" max="2000" id="s_index_pesto_budget" onchange="setCfg('index_pesto_budget',this.value)"></div>
   <div class="row"><label data-i18n="set.idx.pesto.state">PAR2 name results</label>
     <span id="pestoState" class="dim" style="font-size:12.5px;line-height:1.5"></span></div>
-  <div class="row"><label data-i18n="set.idx.nzbimport">Read posted NZB files<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.nzbimport">Read posted NZB files</label>
     <input type="checkbox" id="s_index_nzbimport" onchange="setCfg('index_nzbimport',this.checked?1:0)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.idx.nzbimport.budget">Read budget (articles per hour)<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.nzbimport.budget.hint">default 300; 0 = off</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.idx.nzbimport.budget">Read budget (articles per hour)<span class="hint" data-i18n="set.idx.nzbimport.budget.hint">default 300; 0 = off</span></label>
     <input class="txt sm" type="number" min="0" max="2000" id="s_index_nzbimport_budget" onchange="setCfg('index_nzbimport_budget',this.value)"></div>
   <!-- The shatter fold's census (TODO 161). Read-only on purpose: the
        fold always runs with the indexer, one short budgeted slice per
@@ -3789,11 +3801,11 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div class="row"><label data-i18n="set.idx.scannow">Scan now</label>
     <span><input class="txt sm" type="number" min="0" id="s_scan_depth" data-i18n-placeholder="set.idx.depth.ph" placeholder="depth (optional)">
     <button class="ghost" onclick="scanNow(this, +document.getElementById('s_scan_depth').value||0)" data-i18n="set.idx.scannow.btn">Scan now</button></span></div>
-  <div class="row"><label data-i18n="set.idx.maxage">Max post age (days)<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.maxage.hint">0 = unlimited</span></label>
+  <div class="row"><label data-i18n="set.idx.maxage">Max post age (days)<span class="hint" data-i18n="set.idx.maxage.hint">0 = unlimited</span></label>
     <input class="txt sm" type="number" min="0" id="s_index_max_age" onchange="setCfg('index_max_age_secs',(+this.value||0)*86400)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.idx.retention">Trim to the age window<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.idx.retention">Trim to the age window</label>
     <input type="checkbox" id="s_index_retention" onchange="setCfg('index_retention',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.idx.pausedl">Pause while downloading<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.pausedl">Pause while downloading</label>
     <input type="checkbox" id="s_index_pause_dl" onchange="setCfg('index_pause_on_download',this.checked?1:0)"></div>
   <!-- The metadata lanes' own stop. Two different spends: everything
        above this row talks to the news provider, this one is the
@@ -3803,32 +3815,32 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        indexing switch, which takes the whole feature away. Mirrored on
        the header's "metadata" chip, which is where someone who has just
        noticed the lookups running will click. -->
-  <div class="row"><label data-i18n="set.idx.enrichpause">Pause metadata lookups<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.enrichpause">Pause metadata lookups</label>
     <input type="checkbox" id="s_enrich_paused" onchange="setCfg('enrich_paused',this.checked?1:0)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.idx.gates">Ingest gates<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.gates.hint">JSON filter, e.g. {"kinds":["tv"],"res":["1080p"],"min_size":"200M"}</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.idx.gates">Ingest gates<span class="hint" data-i18n="set.idx.gates.hint">JSON filter, e.g. {"kinds":["tv"],"res":["1080p"],"min_size":"200M"}</span></label>
     <textarea class="txt" id="s_index_gates" rows="3" style="resize:vertical" onchange="setCfg('index_gates',this.value)"></textarea></div>
   <!-- The pre feed. Its own opt-in inside an opt-in: everything else on
        this card talks to the news provider the user already chose, and
        this one opens a connection to a network nothing else here uses.
        That is a decision to be offered, not a default to be found. -->
   <div class="setsub" data-i18n="set.sub.idx.meta">Metadata &amp; search</div>
-  <div class="row"><label data-i18n="set.idx.predb">Pre feed<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.predb.hint">off by default; passively listens to public IRC pre-announcement channels</span></label>
+  <div class="row"><label data-i18n="set.idx.predb">Pre feed<span class="hint" data-i18n="set.idx.predb.hint">off by default; passively listens to public IRC pre-announcement channels</span></label>
     <input type="checkbox" id="s_predb_enabled" onchange="setCfg('predb_enabled',this.checked?1:0);setTimeout(refreshPredb,400)"></div>
-  <div class="row predb-sub" style="padding-left:16px"><label data-i18n="set.idx.predbsrv">Relay server<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.predbsrv.hint">host or host:port</span></label>
+  <div class="row predb-sub" style="padding-left:16px"><label data-i18n="set.idx.predbsrv">Relay server<span class="hint" data-i18n="set.idx.predbsrv.hint">host or host:port</span></label>
     <input class="txt" id="s_predb_server" autocomplete="off" onchange="setCfg('predb_server',this.value)"></div>
-  <div class="row predb-sub" style="padding-left:16px"><label data-i18n="set.idx.predbch">Relay channels<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.predbch.hint">comma-separated</span></label>
+  <div class="row predb-sub" style="padding-left:16px"><label data-i18n="set.idx.predbch">Relay channels<span class="hint" data-i18n="set.idx.predbch.hint">comma-separated</span></label>
     <input class="txt" id="s_predb_channels" autocomplete="off" onchange="setCfg('predb_channels',this.value)"></div>
-  <div class="row predb-sub" data-adv="1" style="padding-left:16px"><label data-i18n="set.idx.predbnick">Name to join under<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.predbnick.hint">max 12 chars; blank = nzbfast</span></label>
+  <div class="row predb-sub" data-adv="1" style="padding-left:16px"><label data-i18n="set.idx.predbnick">Name to join under<span class="hint" data-i18n="set.idx.predbnick.hint">max 12 chars; blank = nzbfast</span></label>
     <input class="txt" id="s_predb_nick" autocomplete="off" onchange="setCfg('predb_nick',this.value)"></div>
-  <div class="row predb-sub" data-adv="1" style="padding-left:16px"><label data-i18n="set.idx.predbrows">Announcements to keep<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.predbrows.hint">10,000–5,000,000; default 250,000</span></label>
+  <div class="row predb-sub" data-adv="1" style="padding-left:16px"><label data-i18n="set.idx.predbrows">Announcements to keep<span class="hint" data-i18n="set.idx.predbrows.hint">10,000–5,000,000; default 250,000</span></label>
     <input class="txt sm" type="number" min="10000" max="5000000" step="10000" id="s_predb_max_rows" onchange="setCfg('predb_max_rows',this.value)"></div>
   <div class="row predb-sub" style="padding-left:16px"><label data-i18n="set.idx.predbstat">What it has heard</label>
     <span id="predbState" class="dim" style="font-size:12.5px;line-height:1.5"></span></div>
-  <div class="row"><label data-i18n="set.idx.corr">Name by correlation<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.corr.hint">matches pre-announcement sizes and timestamps to suggest names on Browse</span></label>
+  <div class="row"><label data-i18n="set.idx.corr">Name by correlation<span class="hint" data-i18n="set.idx.corr.hint">matches pre-announcement sizes and timestamps to suggest names on Browse</span></label>
     <input type="checkbox" id="s_predb_corr_enabled" onchange="setCfg('predb_corr_enabled',this.checked?1:0);setTimeout(()=>{refreshPredb();refreshPredbCorr()},400)"></div>
-  <div class="row corr-sub" style="padding-left:16px"><label data-i18n="set.idx.corrauto">Apply strong matches automatically<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row corr-sub" style="padding-left:16px"><label data-i18n="set.idx.corrauto">Apply strong matches automatically</label>
     <input type="checkbox" id="s_predb_corr_auto" onchange="setCfg('predb_corr_auto',this.checked?1:0)"></div>
-  <div class="row corr-sub" data-adv="1" style="padding-left:16px"><label data-i18n="set.idx.predbseed">How far back to import<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.predbseed.hint">days, 1–366; default 180</span></label>
+  <div class="row corr-sub" data-adv="1" style="padding-left:16px"><label data-i18n="set.idx.predbseed">How far back to import<span class="hint" data-i18n="set.idx.predbseed.hint">days, 1–366; default 180</span></label>
     <input class="txt sm" type="number" min="1" max="366" id="s_predb_seed_days" onchange="setCfg('predb_seed_days',this.value)"></div>
   <div class="row corr-sub" style="padding-left:16px"><label data-i18n="set.idx.seed">Announcement history</label>
     <span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -3841,9 +3853,9 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        URL+key fallback here, unlike the scoreboard - this lane fetches
        NZBs, which indexers meter as grabs, so it only runs against an
        account whose quotas the account editor already tracks. -->
-  <div class="row corr-sub" style="padding-left:16px"><label data-i18n="set.idx.ccf">Check suggestions with your indexer<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row corr-sub" style="padding-left:16px"><label data-i18n="set.idx.ccf">Check suggestions with your indexer</label>
     <input type="checkbox" id="s_corr_confirm_enabled" onchange="setCfg('corr_confirm_enabled',this.checked?1:0);setTimeout(refreshCorrConfirm,400)"></div>
-  <div class="row corr-sub" style="padding-left:16px"><label data-i18n="set.idx.ccfsrc">Ask this account<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row corr-sub" style="padding-left:16px"><label data-i18n="set.idx.ccfsrc">Ask this account</label>
     <select class="sel" id="s_corr_confirm_source" style="max-width:300px" onchange="setCfg('corr_confirm_source',this.value);setTimeout(refreshCorrConfirm,400)"></select></div>
   <div class="row corr-sub" style="padding-left:16px"><label data-i18n="set.idx.ccfstat">How it is going</label>
     <span id="corrConfirmState" class="dim" style="font-size:12.5px;line-height:1.5"></span></div>
@@ -3854,27 +3866,27 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        one of the user's own accounts, riding their own quota - either
        an indexer account they already configured (picked by name and
        resolved at run time) or a URL and key entered just for this. -->
-  <div class="row"><label data-i18n="set.idx.sb">Parity scoreboard<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.sb.hint">off by default; compares local index coverage daily against an indexer account</span></label>
+  <div class="row"><label data-i18n="set.idx.sb">Parity scoreboard<span class="hint" data-i18n="set.idx.sb.hint">off by default; compares local index coverage daily against an indexer account</span></label>
     <input type="checkbox" id="s_scoreboard_enabled" onchange="setCfg('scoreboard_enabled',this.checked?1:0);setTimeout(refreshScoreboard,400)"></div>
-  <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sbsrc">Measure against<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sbsrc">Measure against</label>
     <select class="sel" id="s_scoreboard_source" style="max-width:300px" onchange="setCfg('scoreboard_source',this.value);sbToggles();setTimeout(refreshScoreboard,400)"></select></div>
-  <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sburl">Reference indexer<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.idx.sburl.hint">base URL only, e.g. https://api.example.org</span></label>
+  <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sburl">Reference indexer<span class="hint" data-i18n="set.idx.sburl.hint">base URL only, e.g. https://api.example.org</span></label>
     <input class="txt" id="s_scoreboard_url" autocomplete="off" placeholder="https://api.example.org" onchange="setCfg('scoreboard_url',this.value);setTimeout(refreshScoreboard,400)"></div>
-  <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sbkey">Its API key<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sbkey">Its API key</label>
     <input class="txt" id="s_scoreboard_key" type="password" value="" autocomplete="new-password" onchange="setCfg('scoreboard_key',this.value);setTimeout(refreshScoreboard,400)"></div>
   <!-- The requests-per-day dial. Indexers meter every call, so the user
        is allowed to spend less than the full sample; the box beside it
        says what the current pick costs, live, as it changes. Untick
        only: the ceiling is the four categories the daemon knows, so
        this control can never RAISE the day's cost. -->
-  <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sbcats">What to measure<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sbcats">What to measure</label>
     <span style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px">
       <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="s_sb_c_movies" onchange="saveScoreboardCats(this)"><span data-i18n="sb.cat.movies">Films</span></label>
       <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="s_sb_c_tv" onchange="saveScoreboardCats(this)"><span data-i18n="sb.cat.tv">TV shows</span></label>
       <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="s_sb_c_audio" onchange="saveScoreboardCats(this)"><span data-i18n="sb.cat.audio">Music</span></label>
       <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="s_sb_c_books" onchange="saveScoreboardCats(this)"><span data-i18n="sb.cat.books">Books</span></label>
       <span id="sbCatCost" class="dim"></span></span></div>
-  <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sbcal">Spot-check the estimate<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sbcal">Spot-check the estimate</label>
     <input type="checkbox" id="s_scoreboard_calibrate" onchange="setCfg('scoreboard_calibrate',this.checked?1:0);sbCatCost()"></div>
   <div class="row sb-sub" style="padding-left:16px"><label data-i18n="set.idx.sbstat">How it is going</label>
     <span id="sbState" class="dim" style="font-size:12.5px;line-height:1.5"></span></div>
@@ -3882,7 +3894,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
     <table id="sbTbl"><thead><tr><th data-i18n="sb.col.cat">Category</th><th data-i18n="sb.col.named">Named the same</th><th data-i18n="sb.col.have">Have, roughly</th><th data-i18n="sb.col.lag">Behind by</th></tr></thead><tbody></tbody></table>
     <div class="dim" id="sbCalNote" style="font-size:12px;margin-top:4px"></div>
   </div>
-  <div class="row"><label data-i18n="set.idx.omdb">OMDb key<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.omdb">OMDb key</label>
     <input class="txt" id="s_omdb_key" autocomplete="off" onchange="setCfg('omdb_key',this.value)"></div>
   <div class="row"><label data-i18n="set.idx.omdbget">Get a free OMDb key</label>
     <span><input class="txt" id="s_omdb_email" type="email" placeholder="you@example.com" style="width:210px" autocomplete="email">
@@ -3893,15 +3905,15 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        (the raw Spots list only), so anyone who went looking found a
        control that did not do this and concluded the filter was
        broken. The hint below is the one that distinguishes them. -->
-  <div class="row"><label data-i18n="set.idx.adult">Hide adult titles<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.adult">Hide adult titles</label>
     <input type="checkbox" id="s_wall_hide_adult" onchange="setCfg('wall_hide_adult',this.checked?1:0)"></div>
   <!-- §193 d: the TMDB key, which lived in the config file and an env
        var only. Same write-only shape as the OMDb key above it. -->
-  <div class="row"><label data-i18n="set.idx.tmdb">TMDB key<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.tmdb">TMDB key</label>
     <input class="txt" id="s_tmdb_key" type="password" value="" autocomplete="new-password" onchange="setCfg('tmdb_key',this.value)"></div>
   <div class="row"><label data-i18n="set.idx.wallmeta">Wall metadata</label>
     <span><button class="ghost" onclick="refreshAllMeta(this)" data-i18n="set.idx.refreshmeta">Refresh all metadata</button></span></div>
-  <div class="row"><label data-i18n="set.idx.prefq">Preferred version<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.prefq">Preferred version</label>
     <span class="prefq">
       <select class="sel" id="s_pq_res" onchange="savePrefQuality()"
         data-i18n-title="set.idx.prefq.res" title="Resolution" aria-label="Resolution">
@@ -3937,7 +3949,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        had no switch anywhere. The readout is `mode=search_misses`,
        which has been fully built and callerless since 11 Aug: the list
        a backfill works from. Nothing here starts a scan. -->
-  <div class="row"><label data-i18n="set.idx.slog">Remember what was searched for<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.idx.slog">Remember what was searched for</label>
     <input type="checkbox" id="s_index_search_log" onchange="setCfg('index_search_log',this.checked?1:0);setTimeout(refreshSearchLog,400)"></div>
   <div class="row"><label data-i18n="set.idx.slogstat">Searches that found nothing</label>
     <span id="slogState" class="dim" style="font-size:12.5px;line-height:1.5"></span></div>
@@ -3961,7 +3973,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
      a posting; a spot is somebody publishing what they posted. -->
 <div class="card set" data-sg="organise" data-sk="spots">
   <h3 data-i18n="set.spot.title">Spotnet spots</h3>
-  <div class="row"><label data-i18n="set.spot.enabled">Scan spots<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.spot.enabled.hint">off by default; scans signed Spotnet announcements (works with indexer off)</span></label>
+  <div class="row"><label data-i18n="set.spot.enabled">Scan spots<span class="hint" data-i18n="set.spot.enabled.hint">off by default; scans signed Spotnet announcements (works with indexer off)</span></label>
     <input type="checkbox" id="s_spot_enabled" onchange="setCfg('spot_enabled',this.checked?1:0)"></div>
   <div class="idxnote">
     <div data-i18n-html="set.spot.what"><b>What it finds:</b> around 170 to 200 new spots a day.
@@ -3979,13 +3991,13 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
     unless you ask for them. Downloading one fetches the NZB it points at and queues it like any
     other download.</div>
   </div>
-  <div class="row"><label data-i18n="set.spot.groups">Spot groups<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.spot.groups.hint">comma-separated; default free.pt</span></label>
+  <div class="row"><label data-i18n="set.spot.groups">Spot groups<span class="hint" data-i18n="set.spot.groups.hint">comma-separated; default free.pt</span></label>
     <input class="txt" id="s_spot_groups" onchange="setCfg('spot_groups',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.spot.backfill">Backfill articles<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.spot.backfill">Backfill articles</label>
     <input class="txt sm" type="number" min="1000" max="1000000" id="s_spot_backfill" onchange="setCfg('spot_backfill',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.spot.deepen">History per pass<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.spot.deepen.hint">articles/pass; 0 = off</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.spot.deepen">History per pass<span class="hint" data-i18n="set.spot.deepen.hint">articles/pass; 0 = off</span></label>
     <input class="txt sm" type="number" min="0" max="1000000" id="s_spot_deepen" onchange="setCfg('spot_deepen',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.spot.resolve">Spots to open per pass<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.spot.resolve.hint">spots/pass; 0 = off</span></label>
+  <div class="row" data-adv="1"><label data-i18n="set.spot.resolve">Spots to open per pass<span class="hint" data-i18n="set.spot.resolve.hint">spots/pass; 0 = off</span></label>
     <input class="txt sm" type="number" min="0" max="1000" id="s_spot_resolve" onchange="setCfg('spot_resolve',this.value)"></div>
 </div>
 
@@ -3998,9 +4010,9 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div class="dim" style="font-size:11.5px;line-height:1.5;margin:0 0 12px" data-i18n="set.db.lag">Deleting releases frees space inside the database file, but the file itself only gets smaller once it is compacted, and a compact waits for a moment when nothing is downloading or scanning. So the size above can sit still for a while after a cleanup. The size limit is measured against what is actually stored, not against the space waiting to be reclaimed.</div>
   <div class="row"><label data-i18n="set.idx.db">Index database<span class="badge restart" data-i18n="badge.restart">applies after restart</span></label>
     <div class="pathrow"><input class="txt" id="s_index_db" onchange="setCfg('index_db',this.value)"><button class="mini" onclick="browseDir('index_db','file')" data-i18n-title="set.idx.db.browse.title" title="Browse for the index database file" data-i18n="btn.browse">Browse…</button></div></div>
-  <div class="row"><label data-i18n="set.db.cap">Size limit<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.db.cap.hint">e.g. 20G; 0 = unlimited</span></label>
+  <div class="row"><label data-i18n="set.db.cap">Size limit<span class="hint" data-i18n="set.db.cap.hint">e.g. 20G; 0 = unlimited</span></label>
     <input class="txt sm" id="s_index_max_bytes" data-i18n-placeholder="set.db.cap.ph" placeholder="e.g. 20G" onchange="setCfg('index_max_bytes',this.value)"></div>
-  <div class="row"><label data-i18n="set.db.evict">Delete releases to stay under it<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.db.evict">Delete releases to stay under it</label>
     <input type="checkbox" id="s_index_evict" onchange="setCfg('index_evict',this.checked?1:0);evictToggles()"></div>
   <div class="row evict-sub" style="padding-left:16px"><label data-i18n="set.db.order">What goes first</label>
     <select class="sel" id="s_index_evict_order" style="max-width:320px" onchange="setCfg('index_evict_order',this.value)">
@@ -4038,7 +4050,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div class="card set" data-sg="organise" data-sk="library">
-  <h3 data-i18n="set.lib.title">Library <span class="badge live" data-i18n="badge.live">live</span></h3>
+  <h3 data-i18n="set.lib.title">Library</h3>
   <div class="row"><label data-i18n="set.lib.cats">Library categories<span class="hint" data-i18n="set.lib.cats.hint">comma-separated; creates .strm entries downloaded on first play</span></label>
     <input class="txt" id="s_library_cats" onchange="setCfg('library_cats',this.value)"></div>
   <div class="row" data-adv="1"><label data-i18n="set.lib.recheck">Re-check interval (seconds)<span class="hint" data-i18n="set.lib.recheck.hint">min 60</span></label>
@@ -4094,29 +4106,29 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
     <select class="sel" id="ui_lang" style="max-width:200px" onchange="setLang(this.value)">
       <option value="auto" data-i18n="lang.auto">System default</option>
     </select></div>
-  <div class="row"><label data-i18n="set.ui.langd">Default language (this daemon)<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.ui.langd">Default language (this daemon)</label>
     <select class="sel" id="s_ui_locale" style="max-width:200px" onchange="setCfg('ui_locale',this.value)">
       <option value="" data-i18n="lang.autod">Auto (device language)</option>
     </select></div>
-  <div class="row"><label data-i18n="set.ui.units">Speed units<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.ui.units">Speed units</label>
     <select class="sel" id="s_unit_bits" style="max-width:200px" onchange="setUnitMode(this.value)">
       <option value="bytes" data-i18n="set.ui.units.bytes">Bytes - MB/s</option>
       <option value="bits" data-i18n="set.ui.units.bits">Bits - Mb/s</option>
     </select></div>
   <div class="setsub" data-i18n="set.sub.ui.hist">History &amp; badges</div>
-  <div class="row"><label data-i18n="set.ui.histrows">History rows<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.ui.histrows">History rows</label>
     <input type="number" class="txt" id="s_history_rows" min="1" max="200" style="max-width:110px" onchange="setCfg('history_rows',this.value)"></div>
-  <div class="row"><label data-i18n="set.ui.histcolor">Colour History names<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.ui.histcolor">Colour History names</label>
     <input type="checkbox" id="s_history_color_names" onchange="setCfg('history_color_names',this.checked?1:0);applyHistColor(this.checked)"></div>
-  <div class="row"><label data-i18n="set.ui.mediachipcolor">Colour the codec chip<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.ui.mediachipcolor">Colour the codec chip</label>
     <input type="checkbox" id="s_media_chip_color" onchange="setCfg('media_chip_color',this.checked?1:0);applyChipColor()"></div>
-  <div class="row"><label data-i18n="set.ui.shapechipcolor">Colour the archive chip<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.ui.shapechipcolor">Colour the archive chip</label>
     <input type="checkbox" id="s_shape_chip_color" onchange="setCfg('shape_chip_color',this.checked?1:0);applyChipColor()"></div>
   <div class="setsub" data-i18n="set.sub.ui.behav">Behavior &amp; notifications</div>
   <!-- §73 phase 2. Three states rather than a switch, because the middle
        one is what most people want: read the file and tell me what it
        is, without a video appearing in my downloader. -->
-  <div class="row"><label data-i18n="set.ui.preview">Check a file while it downloads<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.ui.preview">Check a file while it downloads</label>
     <select class="sel" id="s_preview" style="max-width:280px" onchange="setCfg('preview',this.value)">
       <option value="off" data-i18n="set.ui.preview.off">Off</option>
       <option value="metadata-only" data-i18n="set.ui.preview.meta">Details only</option>
@@ -4229,13 +4241,13 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 
 <div class="card set" data-sg="system" data-sk="security">
   <h3 data-i18n="set.sec.title">Security<span class="badge open" id="secOpenBadge" style="display:none" data-i18n="set.sec.open" data-i18n-title="set.sec.open.title" title="No API key is set, so every device on your network - and any web page you visit, via CSRF - can control this daemon. Type a key below to require auth.">open to your network</span></h3>
-  <div class="row"><label data-i18n="set.sec.apikey">API key<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.sec.apikey">API key</label>
     <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
       <input class="txt" id="s_apikey" autocomplete="off" onchange="saveKey('apikey',this)">
       <button class="ghost mini" id="s_apikey_show" onclick="showApiKey(this)" data-i18n="set.sec.apikey.show">Show</button>
       <button class="ghost mini" onclick="newApiKey()" data-i18n="set.sec.apikey.new">Create new</button>
     </span></div>
-  <div class="row"><label data-i18n="set.sec.nzbkey">NZB key<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.sec.nzbkey.hint">add-only key: submit NZBs and test connection only</span></label>
+  <div class="row"><label data-i18n="set.sec.nzbkey">NZB key<span class="hint" data-i18n="set.sec.nzbkey.hint">add-only key: submit NZBs and test connection only</span></label>
     <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
       <input class="txt" id="s_nzbkey" autocomplete="off" onchange="saveKey('nzbkey',this)">
       <button class="ghost mini" id="s_nzbkey_show" onclick="showNzbKey(this)" data-i18n="set.sec.apikey.show">Show</button>
@@ -4245,15 +4257,15 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        rows and a button, deliberately below the two keys - the keys are
        what Sonarr and the phone apps use and are not replaced by
        anything here. -->
-  <div class="row"><label data-i18n="set.sec.login">Dashboard login<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.sec.login">Dashboard login</label>
     <input class="txt" id="s_web_username" autocomplete="off" spellcheck="false" data-i18n-placeholder="set.sec.login.ph" placeholder="no login" onchange="setCfg('web_username',this.value)"></div>
-  <div class="row"><label data-i18n="set.sec.webpass">Dashboard password<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.sec.webpass.hint">min 8 chars; blank = keep; single space + save = remove</span></label>
+  <div class="row"><label data-i18n="set.sec.webpass">Dashboard password<span class="hint" data-i18n="set.sec.webpass.hint">min 8 chars; blank = keep; single space + save = remove</span></label>
     <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
       <input class="txt" id="s_web_password" type="password" autocomplete="new-password" onchange="saveWebPassword(this)">
       <span class="hint" id="s_web_password_state"></span>
       <button class="ghost mini" onclick="signOutEverywhere(this)" data-i18n="set.sec.logoutall">Sign out every browser</button>
     </span></div>
-  <div class="row"><label data-i18n="set.sec.cors">Browser extensions<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.sec.cors.hint">* = all; comma-separated URLs; empty = block extensions</span></label>
+  <div class="row"><label data-i18n="set.sec.cors">Browser extensions<span class="hint" data-i18n="set.sec.cors.hint">* = all; comma-separated URLs; empty = block extensions</span></label>
     <input class="txt" id="s_cors_origin" spellcheck="false" placeholder="*" onchange="setCfg('cors_origin',this.value)"></div>
   <div class="row"><label data-i18n="set.sec.backup">Settings backup</label>
     <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -4285,15 +4297,15 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
      and a page that only showed two zeroes would not say so. -->
 <div class="card set" data-sg="system" data-sk="history">
   <h3 data-i18n="set.hist.title">History cleanup</h3>
-  <div class="row"><label data-i18n="set.hist.auto">Remove old History entries<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.hist.auto">Remove old History entries</label>
     <input type="checkbox" id="s_hist_clean" onchange="histCleanToggle(this.checked)"></div>
-  <div class="row" id="histAgeRow"><label data-i18n="set.hist.age">Remove entries older than<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.hist.age.hint">hours; 0 = off; keeps files</span></label>
+  <div class="row" id="histAgeRow"><label data-i18n="set.hist.age">Remove entries older than<span class="hint" data-i18n="set.hist.age.hint">hours; 0 = off; keeps files</span></label>
     <div class="pathrow"><input type="number" class="txt sm" id="s_hist_age" min="0" max="100000" style="width:8ch" onchange="setHistAge()" data-i18n-title="set.hist.age.title" title="how long a finished download stays in History"><select class="sel" id="s_hist_age_unit" style="max-width:130px" onchange="setHistAge()" data-i18n-title="set.hist.age.unit.title" title="the unit the number beside this is counted in">
       <option value="60" data-i18n="set.hist.unit.mins">minutes</option>
       <option value="3600" data-i18n="set.hist.unit.hours">hours</option>
       <option value="86400" selected data-i18n="set.hist.unit.days">days</option>
     </select></div></div>
-  <div class="row" id="histCountRow"><label data-i18n="set.hist.count">Keep at most this many entries<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.hist.count.hint">0 = off; keeps files</span></label>
+  <div class="row" id="histCountRow"><label data-i18n="set.hist.count">Keep at most this many entries<span class="hint" data-i18n="set.hist.count.hint">0 = off; keeps files</span></label>
     <input type="number" class="txt sm" id="s_hist_count" min="0" max="1000000" style="width:8ch" onchange="setCfg('history_keep_count',String(Math.max(0,Math.floor(Number(this.value)||0))))"></div>
 </div>
 
@@ -4314,7 +4326,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        level down was NZBFAST_LOG, which nobody running the app or the
        tray can reach. Live - no restart - unless that variable is set,
        and then the save warns that it is what decides. -->
-  <div class="row"><label data-i18n="set.log.detail">How much to log<span class="badge live" data-i18n="badge.live">live</span></label>
+  <div class="row"><label data-i18n="set.log.detail">How much to log</label>
     <select class="sel" id="s_log_detail" style="max-width:200px" onchange="setCfg('log_detail',this.value)">
       <option value="quiet" data-i18n="set.log.detail.quiet">quiet - problems only</option><option value="normal" data-i18n="set.log.detail.normal">normal</option><option value="verbose" data-i18n="set.log.detail.verbose">verbose - for debugging</option></select></div>
   <details id="logBox" ontoggle="if(this.open)refreshLog()">
@@ -18871,7 +18883,103 @@ function setHistAge(){
   setCfg('history_keep_secs',String(v*(Number(u.value)||60)));
 }
 
+// ONE save path for Settings. A change to a daemon setting is STAGED
+// (see the capture-phase listener below) and written together by the
+// save bar; the server editor and the weekly schedule feed the same
+// bar. Browser-local preferences (theme, language, sounds) stay instant
+// - they never touch the daemon. Secrets stay immediate too.
+const PEND=new Map();          // setting name -> value, awaiting the save bar
+let STAGING=false, BATCH=false, SRV_DIRTY=false;
+const IMMEDIATE_CFG=new Set(['apikey','nzbkey']);
+function stageCfg(name,value){
+  PEND.set(name,String(value));
+  const el=document.getElementById('s_'+name), row=el&&el.closest('.row');
+  if(row) row.classList.add('unsaved');
+  renderSaveBar();
+}
+function schedValue(){
+  const rows=[...document.querySelectorAll('#schedrows .schedrow')].map(r=>{
+    const g=k=>r.querySelector(`[data-k=${k}]`).value.trim();
+    const e={days:g('days')||'all', time:g('time'), action:g('action')};
+    if(e.action==='speedlimit') e.value=g('value')||'0';
+    else if(schedActValue(e.action)) e.value=g('value');
+    return e;
+  }).filter(e=>e.time);
+  return rows.length?JSON.stringify(rows):'';
+}
+function stageSchedule(){ stageCfg('schedule',schedValue()); }
+function srvFormOpen(){ const f=document.getElementById('srvform'); return !!f && f.style.display!=='none'; }
+function renderSaveBar(){
+  const bar=document.getElementById('saveAllBar'); if(!bar) return;
+  const n=PEND.size+((SRV_DIRTY&&srvFormOpen())?1:0);
+  bar.style.display=n?'':'none';
+  const m=document.getElementById('saveAllMsg');
+  if(m) m.textContent=tn('save.pending',n,'{n} unsaved change','{n} unsaved changes');
+}
+function reapplyPending(){
+  for(const [k,v] of PEND){
+    if(k==='schedule') continue;
+    const el=document.getElementById('s_'+k); if(!el) continue;
+    if(el.type==='checkbox') el.checked=(v==='1'||v==='true'); else el.value=v;
+    const row=el.closest('.row'); if(row) row.classList.add('unsaved');
+  }
+}
+async function saveAll(btn){
+  await busy(btn,t('busy.saving','Saving…'),async()=>{
+    BATCH=true; let bad=0, n=0;
+    try{
+      for(const [k,v] of [...PEND]){ PEND.delete(k); n++; if(!(await setCfg(k,v))) bad++; }
+      if(SRV_DIRTY&&srvFormOpen()){ n++; await saveServer(document.createElement('button')); SRV_DIRTY=false; }
+    } finally { BATCH=false; }
+    document.querySelectorAll('.row.unsaved').forEach(r=>r.classList.remove('unsaved'));
+    renderSaveBar();
+    await loadSettings();
+    if(!bad) toast(tn('save.done',n,'Saved {n} change.','Saved {n} changes.'));
+  });
+}
+function discardAll(){
+  PEND.clear(); SRV_DIRTY=false;
+  document.querySelectorAll('.row.unsaved').forEach(r=>r.classList.remove('unsaved'));
+  const f=document.getElementById('srvform'); if(f) f.style.display='none';
+  renderSaveBar(); loadSettings();
+}
+document.addEventListener('change',ev=>{
+  const el=ev.target;
+  if(!el||!el.closest||!el.closest('#settingsview')) return;
+  if(el.closest('#srvform')){ SRV_DIRTY=true; renderSaveBar(); return; }
+  if(el.closest('#schedrows')){ stageSchedule(); return; }
+  const h=el.getAttribute&&el.getAttribute('onchange');
+  if(!h||!/^\s*setCfg\(/.test(h)) return;
+  ev.stopImmediatePropagation();
+  STAGING=true; try{ el.onchange(ev); } finally { STAGING=false; }
+},true);
+document.addEventListener('input',ev=>{
+  const el=ev.target;
+  if(!el||!el.closest) return;
+  if(el.closest('#srvform')){ SRV_DIRTY=true; renderSaveBar(); }
+  else if(el.closest('#schedrows')){ stageSchedule(); }
+},true);
+// Help text over ~100 characters: first line only, "?" opens the rest.
+// Only static, translated help (data-i18n) is touched; live status lines
+// and warnings are never folded away.
+function enhanceHints(){
+  document.querySelectorAll('#settingsview .set .hint[data-i18n]:not(.hclamp)').forEach(h=>{
+    if((h.textContent||'').length<=100) return;
+    h.classList.add('hclamp');
+    const b=document.createElement('button');
+    b.type='button'; b.className='hq'; b.textContent='?';
+    b.title=b.ariaLabel=t('help.more','Show the full help text');
+    b.setAttribute('aria-expanded','false');
+    b.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation();
+      const o=h.classList.toggle('open'); b.setAttribute('aria-expanded',o?'true':'false'); };
+    h.insertAdjacentElement('afterend',b);
+  });
+}
+{ let ht=0; const sv=document.getElementById('settingsview');
+  if(sv) new MutationObserver(()=>{ clearTimeout(ht); ht=setTimeout(enhanceHints,60); }).observe(sv,{childList:true,subtree:true,characterData:true}); }
+window.addEventListener('beforeunload',e=>{ if(PEND.size||(SRV_DIRTY&&srvFormOpen())){ e.preventDefault(); e.returnValue=''; } });
 async function setCfg(name, value){
+  if(STAGING && !IMMEDIATE_CFG.has(name)){ stageCfg(name,value); return true; }
   // Bootstrapping the first API key while only the NZB key is set: the config
   // write is authorized by the NZB key (or loopback) via the daemon's
   // bootstrap_apikey path. Present this session's NZB key so a remote or
@@ -18893,7 +19001,7 @@ async function setCfg(name, value){
   const j = (value.length > 1500 || SECRET_CFG.has(name))
     ? await apiPost('config', {name, value}, auth)
     : await api('config',`&name=${encodeURIComponent(name)}&value=${encodeURIComponent(value)}`, auth);
-  if(!j.status){ toast(`${name}: ${tErr(j.error)||t('err.rejected','rejected')}`, true); loadSettings(); return false; }
+  if(!j.status){ toast(`${name}: ${tErr(j.error)||t('err.rejected','rejected')}`, true); if(!BATCH) loadSettings(); return false; }
   // Strict === false: a daemon too old to report durability says nothing,
   // and must keep the old behaviour rather than warn on every save.
   if(j.saved === false){
@@ -18920,9 +19028,9 @@ async function setCfg(name, value){
     if(j.warning) toast(inline || (RULEWARN.has(name)
         ? t('toast.savedWarn','Saved, but a rule needs a look - {w}',{w:j.warning})
         : j.warning), true);
-    else toast(j.live===false?t('toast.savedRestart','Saved: applies after restart.'):t('toast.saved','Saved.'));
+    else if(!BATCH) toast(j.live===false?t('toast.savedRestart','Saved: applies after restart.'):t('toast.saved','Saved.'));
   }
-  if(name!=='apikey'&&name!=='nzbkey') loadSettings();
+  if(name!=='apikey'&&name!=='nzbkey'&&!BATCH) loadSettings();
   return true;
 }
 async function checkUpdateNow(btn){ await busy(btn,t('busy.checking','Checking…'), async()=>{
@@ -19692,7 +19800,7 @@ async function loadSettings(){
     : t('set.sec.webpass.off','not set'));
   renderSignoutPill(c);
   noteServerConfig(c); renderServers(); renderSetup(c); renderPresetState();
-  if(!document.querySelector('#schedrows :focus')) renderSched(parseSchedText(c.schedule));
+  if(!document.querySelector('#schedrows :focus')&&!PEND.has('schedule')) renderSched(parseSchedText(c.schedule));
   if(!document.querySelector('#feedrows :focus')) renderFeeds(c.feeds||[]);
   if(!document.querySelector('#idxrows :focus')) renderIdx(c.indexers||[]);
   if(!document.querySelector('#smartrows :focus')) renderSmart(c.smart_folders||[]);
@@ -19710,6 +19818,7 @@ async function loadSettings(){
     `${t('set.paths.servers','servers')} → ${c.config_path} · ${t('set.paths.saved','saved settings')} → ${c.settings_path}`+
     (c.password_file?` · ${t('set.paths.pwfile','archive passwords')} → ${c.password_file}`:'');
   renderPending(c.pending);
+  reapplyPending();
 }
 // Browser-local language choice: persists like the other UI prefs, then
 // reloads so every render path picks the new catalogue up cleanly.
@@ -19822,19 +19931,12 @@ function schedRowHtml(e){
     <select class="sel" data-k="action" onchange="schedActChanged(this)">
       ${opt('pause',t('sched.pause','pause'))}${opt('resume',t('sched.resume','resume'))}${opt('speedlimit',t('sched.limit','speed limit'))}${opt('server_enable',t('sched.srvon','enable a server'))}${opt('server_disable',t('sched.srvoff','disable a server'))}${opt('quota_reset',t('sched.quotareset','reset the quota'))}</select>
     <input class="txt" data-k="value" value="${e.value!=null?escA(String(e.value)):''}" placeholder="${escA(schedValuePh(act))}" style="visibility:${schedActValue(act)?'visible':'hidden'}" title="${escA(t('sched.value.title','value'))}">
-    <button class="ghost" onclick="this.closest('.schedrow').remove()" title="${escA(t('sched.remove.title','Delete this scheduled action'))}" aria-label="${escA(t('sched.remove.title','Delete this scheduled action'))}">×</button></div>`;
+    <button class="ghost" onclick="this.closest('.schedrow').remove();stageSchedule()" title="${escA(t('sched.remove.title','Delete this scheduled action'))}" aria-label="${escA(t('sched.remove.title','Delete this scheduled action'))}">×</button></div>`;
 }
 function renderSched(list){ document.getElementById('schedrows').innerHTML=list.map(schedRowHtml).join(''); }
 function addSchedRow(){ document.getElementById('schedrows').insertAdjacentHTML('beforeend', schedRowHtml({})); }
 async function saveSchedule(btn){ await busy(btn,t('busy.applying','Applying…'), async()=>{
-  const rows=[...document.querySelectorAll('#schedrows .schedrow')].map(r=>{
-    const g=k=>r.querySelector(`[data-k=${k}]`).value.trim();
-    const e={days:g('days')||'all', time:g('time'), action:g('action')};
-    if(e.action==='speedlimit') e.value=g('value')||'0';
-    else if(schedActValue(e.action)) e.value=g('value');
-    return e;
-  }).filter(e=>e.time);
-  await setCfg('schedule', rows.length?JSON.stringify(rows):'');
+  PEND.delete('schedule'); await setCfg('schedule', schedValue());
 }); }
 // A unix-seconds stamp as a short local time: the clock alone for
 // today, day + month otherwise. Same shape as histWhen, for the health
