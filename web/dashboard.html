@@ -159,6 +159,17 @@ input,textarea{user-select:text;-webkit-user-select:text}
 .wrap{max-width:1680px;margin:0 auto;padding:22px 20px 40px}
 body.dense .wrap{max-width:2200px}
 header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;row-gap:8px}
+/* The nav stays put: on a long Settings page it used to scroll away, and a
+   click aimed at "Downloads" landed on whatever had scrolled under the
+   pointer. The wrap's top padding becomes the header's own, so nothing
+   shifts. Phones switch this off below - a header that wraps to several
+   rows would eat a quarter of the screen. --hdrh is measured by script so
+   the settings rail can park beneath it. */
+@media(min-width:641px){
+  header{position:sticky;top:var(--tbh,0px);z-index:60;background:var(--bg);
+    margin-top:-22px;padding:22px 0 8px;margin-bottom:8px}
+  .setrail{top:calc(var(--hdrh,0px) + var(--tbh,0px) + 14px)}
+}
 /* The four nav pills travel together, so a narrow header moves the whole
    group to the next row instead of orphaning the last one. Matches the
    wall's .bar .nav exactly - the two headers are meant to be the same
@@ -2022,6 +2033,21 @@ body.setsearching .setmore{display:none}
 .set .pathrow{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 .set .row>.pathrow{width:100%}
 .set .pathrow>input.txt{flex:1 1 auto;min-width:0}
+/* button.mini sets an explicit min-width, which switches off the flex
+   min-content floor: in a narrow gutter "Durchsuchen…" shrank until the
+   label was clipped. Buttons keep their natural width; the input yields. */
+.set .pathrow>button{flex:none;white-space:nowrap;margin-inline-start:0}
+/* Every settings <select> wears the same frame as the text fields (the
+   bare native control was the odd one out), with a drawn caret because
+   appearance:none removes the platform's. */
+.set select:not(.ctl),select.sel{-webkit-appearance:none;appearance:none;width:auto;max-width:100%;
+  padding:7px 28px 7px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);
+  background-color:var(--surface-2);color:var(--fg);font-size:13px;cursor:pointer;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat:no-repeat;background-position:right 10px center}
+[dir=rtl] .set select:not(.ctl),[dir=rtl] select.sel{padding:7px 10px 7px 28px;background-position:left 10px center}
+.set select:not(.ctl):focus{outline:1px solid var(--acc)}
+.set select:not(.ctl):disabled{opacity:.55;cursor:not-allowed}
 /* A section's own actions. Most settings save themselves the moment you
    change them; the handful that do not (the server form, and every list
    editor) used to keep their only Save at the very bottom of a section
@@ -2331,8 +2357,14 @@ input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--war
 /* Phone layout (≤640px). */
 @media(max-width:640px){
   .wrap{padding:14px 12px 60px}
-  header{flex-wrap:wrap;gap:8px}
+  header{flex-wrap:wrap;gap:6px 8px}
   header .grow,.hdr-sep{display:none}
+  /* Row 1 = logo + nav (the nav scrolls sideways instead of wrapping to a
+     second and third row); row 2 = the controls. */
+  header h1{flex:none}
+  header .nav{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  header .nav::-webkit-scrollbar{display:none}
+  header .nav .pill{flex:none;white-space:nowrap}
   /* The wrapper now carries the flex so the selects still stretch; the
      Pause button rides the same row instead of orphaning on its own. */
   .selwrap{flex:1 1 auto;min-width:0}
@@ -2372,12 +2404,22 @@ input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--war
      the name flows beside it rather than under it. */
   #queue td.selcol,#hist td.selcol{display:inline-block;float:inline-start;padding:2px 8px 0 0}
   #queue td:nth-child(2),#hist td:nth-child(2),#idx td:first-child{display:block;padding:0 0 3px;font-size:13.5px}
-  #queue td:nth-child(3)::before{content:"size ";color:var(--dim)}
-  #queue td:nth-child(4)::before{content:"left "}
-  #queue td:nth-child(5)::before{content:"eta ";color:var(--dim)}
+  #queue td:nth-child(3)::before{content:var(--lbl-size,"size ");color:var(--dim)}
+  #queue td:nth-child(4)::before{content:var(--lbl-left,"left ")}
+  #queue td:nth-child(5)::before{content:var(--lbl-eta,"eta ");color:var(--dim)}
   #queue td:nth-child(6){display:block;padding:7px 0 3px}
   #queue td:nth-child(7),#hist td:last-child,#idx td:last-child{display:block;text-align:right;padding:6px 0 0}
-  #idx td:nth-child(3)::before{content:"files ";color:var(--dim)}
+  #idx td:nth-child(3)::before{content:var(--lbl-files,"files ");color:var(--dim)}
+  /* Row actions and the drawer must fit the phone: ✕ was clipped at the
+     card edge and the drawer scrolled sideways, hiding Details/Delete. */
+  #queue td:nth-child(7),#hist td:last-child{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:100%;box-sizing:border-box}
+  #queue tr,#hist tr{max-width:100%}
+  tr.drawer,tr.drawer td{display:block;max-width:100%;box-sizing:border-box;overflow-x:hidden}
+  tr.drawer td{padding:10px 12px}
+  tr.drawer .drow,tr.drawer .dhealth-row,tr.drawer .dmeta{flex-wrap:wrap}
+  tr.drawer .dname{min-width:0;overflow-wrap:anywhere}
+  tr.drawer .dgrid{max-width:100%}
+  tr.drawer button{max-width:100%}
   #queue td[colspan],#hist td[colspan],#idx td[colspan]{display:block;padding:2px 0}
   .srv .gb,.srv .mono{text-align:right}
   /* Settings: fields fill the phone width; server rows stack their buttons. */
@@ -3330,9 +3372,9 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 <div class="card set" data-sg="download" data-sk="disk">
   <h3 data-i18n="set.disk.title">Disk &amp; quota</h3>
   <div class="row"><label data-i18n="set.disk.out">Download folder<span class="badge live" data-i18n="badge.live">live</span></label>
-    <div class="pathrow"><input class="txt" id="s_out_dir" onchange="setCfg('out_dir',this.value)"><button class="mini" onclick="browseDir('out_dir','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button><button class="mini" onclick="openDir('out_dir')" data-i18n-title="btn.openfolder.title" title="Open this folder" aria-label="Open this folder">📂</button></div></div>
+    <div class="pathrow"><input class="txt" id="s_out_dir" onchange="setCfg('out_dir',this.value)"><button class="mini" onclick="browseDir('out_dir','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button></div></div>
   <div class="row"><label data-i18n="set.disk.move">Move completed to<span class="badge live" data-i18n="badge.live">live</span></label>
-    <div class="pathrow"><input class="txt" id="s_move_completed" data-i18n-placeholder="set.disk.move.ph" placeholder="e.g. /Volumes/Media - empty = off" onchange="setCfg('move_completed',this.value)"><button class="mini" onclick="browseDir('move_completed','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button><button class="mini" onclick="openDir('move_completed')" data-i18n-title="btn.openfolder.title" title="Open this folder" aria-label="Open this folder">📂</button></div></div>
+    <div class="pathrow"><input class="txt" id="s_move_completed" data-i18n-placeholder="set.disk.move.ph" placeholder="e.g. /Volumes/Media - empty = off" onchange="setCfg('move_completed',this.value)"><button class="mini" onclick="browseDir('move_completed','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button></div></div>
   <div class="row"><label data-i18n="set.disk.wt">Download straight into the destination<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
     <input type="checkbox" id="s_write_through" onchange="setCfg('write_through',this.checked?1:0)"></div>
   <div class="row"><label data-i18n="set.disk.pace">File moves<span class="badge live" data-i18n="badge.live">live</span></label>
@@ -3409,7 +3451,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <h3 data-i18n="set.watchdir.title">Watch folder &amp; post-processing <span class="badge live" data-i18n="badge.live">live</span></h3>
   <div class="setsub" data-i18n="set.sub.watch.folder">Watch folder</div>
   <div class="row"><label data-i18n="set.watchdir.dir">Watch folder</label>
-    <div class="pathrow"><input class="txt" id="s_watch" onchange="setCfg('watch',this.value)"><button class="mini" onclick="browseDir('watch','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button><button class="mini" onclick="openDir('watch')" data-i18n-title="btn.openfolder.title" title="Open this folder" aria-label="Open this folder">📂</button></div></div>
+    <div class="pathrow"><input class="txt" id="s_watch" onchange="setCfg('watch',this.value)"><button class="mini" onclick="browseDir('watch','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button></div></div>
   <div class="row" data-adv="1"><label data-i18n="set.watchdir.interval">Re-check the folder every<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.watchdir.interval.hint">seconds, 1–3600; default 5</span></label>
     <input class="txt sm" type="number" min="1" max="3600" id="s_watch_interval_secs" onchange="setCfg('watch_interval_secs',this.value)"></div>
   <div class="row"><label data-i18n="set.watchdir.keep">Keep .nzb files after pickup<span class="badge live" data-i18n="badge.live">live</span></label>
@@ -3422,7 +3464,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
     <input type="checkbox" id="s_refeed_nzb" onchange="setCfg('refeed_nzb',this.checked?1:0)"></div>
   <div class="setsub" data-i18n="set.sub.watch.scripts">Scripts</div>
   <div class="row"><label data-i18n="set.watchdir.script">Post-processing scripts<span class="hint" data-i18n="set.watchdir.script.hint">comma-separated; SABnzbd & NZBGet contracts; empty = off</span></label>
-    <div class="pathrow"><input class="txt" id="s_script" onchange="setCfg('script',this.value)"><button class="mini" onclick="browseDir('script','file')" data-i18n-title="btn.browsefile.title" title="Browse for a script file" data-i18n="btn.browse">Browse…</button><button class="mini" onclick="openDir('script')" data-i18n-title="set.watchdir.openscript.title" title="Open the folder containing this script" aria-label="Open the folder containing this script">📂</button></div></div>
+    <div class="pathrow"><input class="txt" id="s_script" onchange="setCfg('script',this.value)"><button class="mini" onclick="browseDir('script','file')" data-i18n-title="btn.browsefile.title" title="Browse for a script file" data-i18n="btn.browse">Browse…</button></div></div>
   <div class="row" data-adv="1"><label data-i18n="set.watchdir.scripttimeout">Give the script at most<span class="badge live" data-i18n="badge.live">live</span><span class="hint" data-i18n="set.watchdir.scripttimeout.hint">seconds; default 3600; 0 = unlimited</span></label>
     <input class="txt sm" type="number" min="0" max="604800" id="s_script_timeout_secs" onchange="setCfg('script_timeout_secs',this.value)"></div>
   <div class="row"><label data-i18n="set.watchdir.scriptconfine">Limit where scripts can write<span class="badge live" data-i18n="badge.live">live</span></label>
@@ -3461,7 +3503,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
       <option value="done" data-i18n="set.watchdir.pwprompt.done">ask when the download finishes</option>
       <option value="never" data-i18n="set.watchdir.pwprompt.never">never ask - leave it packed</option></select></div>
   <div class="row"><label data-i18n="set.watchdir.pwfile">Archive passwords file<span class="badge live" data-i18n="badge.live">live</span></label>
-    <div class="pathrow"><input class="txt" id="s_password_file" onchange="setCfg('password_file',this.value)"><button class="mini" onclick="browseDir('password_file','file')" data-i18n-title="btn.browsefile.title" title="Browse for a script file" data-i18n="btn.browse">Browse…</button><button class="mini" onclick="openDir('password_file')" data-i18n-title="btn.openfolder.title" title="Open this folder" aria-label="Open this folder">📂</button><span class="dim nowrap" id="s_pwfile_count" style="align-self:center"></span></div></div>
+    <div class="pathrow"><input class="txt" id="s_password_file" onchange="setCfg('password_file',this.value)"><button class="mini" onclick="browseDir('password_file','file')" data-i18n-title="btn.browsefile.title" title="Browse for a script file" data-i18n="btn.browse">Browse…</button><span class="dim nowrap" id="s_pwfile_count" style="align-self:center"></span></div></div>
   <div class="row"><label data-i18n="set.watchdir.trash">Deleted files go to the Trash<span class="badge live" data-i18n="badge.live">live</span></label>
     <input type="checkbox" id="s_delete_to_trash" onchange="setCfg('delete_to_trash',this.checked?1:0)"></div>
   <div class="row"><label data-i18n="set.watchdir.cleanupmode">Leftover files after a download<span class="badge live" data-i18n="badge.live">live</span></label>
@@ -4372,19 +4414,19 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   </div>
 </div></div>
 <div id="nzbov" onclick="if(event.target===this)nzbModalClose()"><div id="nzbmodal" role="dialog" aria-modal="true" aria-labelledby="nzbtitle">
-  <div class="fshead"><b id="nzbtitle">Add NZB</b><span class="grow"></span>
+  <div class="fshead"><b id="nzbtitle" data-i18n="nzb.modal.title">Add NZB</b><span class="grow"></span>
     <button type="button" class="ghost mini" onclick="nzbModalClose()" data-i18n-title="btn.close.title"
       title="Close this panel" aria-label="Close this panel">✕</button></div>
   <div class="adbody">
     <button type="button" class="nzbpickbtn" id="nzbPickBtn" onclick="nzbModalPick()">
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg>
-      <span>Choose .nzb file…</span>
+      <span data-i18n="nzb.modal.pick">Choose .nzb file…</span>
     </button>
-    <div class="nzbsep"><span>or</span></div>
+    <div class="nzbsep"><span data-i18n="nzb.modal.or">or</span></div>
     <div class="adfield">
-      <label for="addLink">URL or nzblnk: link</label>
+      <label for="addLink" data-i18n="nzb.modal.link">URL or nzblnk: link</label>
       <input class="txt" id="addLink" type="text" autocomplete="off" spellcheck="false"
-        placeholder="https://… or nzblnk:?h=…" aria-label="URL or nzblnk: link"
+        placeholder="https://… or nzblnk:?h=…"
         onkeydown="if(event.key==='Enter'){event.preventDefault();nzbModalSubmit()}">
     </div>
   </div>
@@ -4897,7 +4939,17 @@ function num(v,d){
 // elements (the card h3s) translate only their FIRST text node, so
 // cardLabel() - which reads that node for the Hidden bar - always sees
 // the translated title, and inner spans/buttons keep their own keys.
+// Phone row labels live in CSS ::before (no element to carry data-i18n);
+// hand them over as custom properties, so they follow the locale.
+function setRowLabelVars(){
+  const st=document.documentElement.style;
+  // Literal t() calls, not a loop over keys: extract.js scrapes call sites.
+  const L={size:t('queue.lbl.size','size'),left:t('queue.lbl.left','left'),
+    eta:t('queue.lbl.eta','eta'),files:t('idx.lbl.files','files')};
+  for(const k in L) st.setProperty('--lbl-'+k, JSON.stringify(L[k]+' '));
+}
 function applyI18n(){
+  setRowLabelVars();
   document.querySelectorAll('[data-i18n]').forEach(el=>{
     const tr=I18N[el.dataset.i18n]; if(tr==null) return;
     const n=el.firstChild;
@@ -8252,7 +8304,8 @@ function healthDetail(h, id){
   const w=healthWorse(h);
   const auto=h.bucket!=='green'||!!w;
   const open=id?(auto?!JF_FOLD.health.has(id):JF_FOLD.health.has(id)):auto;
-  const summary=`${h.present}/${h.sampled} sampled · ${h.age_days}d old`+(h.answered>1?` · ${h.answered} servers`:'');
+  const summary=t('drawer.health.sum','{present}/{sampled} sampled · {days}d old',{present:h.present,sampled:h.sampled,days:h.age_days})
+    +(h.answered>1?` · ${t('drawer.health.servers','{n} servers',{n:h.answered})}`:'');
   const tog=id?`<button class="ghost mini" style="margin:0;display:inline-flex;align-items:center;gap:4px" onclick="event.stopPropagation();jfFold('health',${jsArg(id)})">${svgIc('chevron-right','dchev'+(open?' open':''))} ${esc(t('hist.detail','Details'))}</button>`:'';
   return `<div class="dhealth">`+
     `<div class="dhealth-row">`+
@@ -18254,6 +18307,17 @@ function noteServerConfig(c){
     srvMax[s.host]=+s.connections||0;
   }
 }
+// Back/Forward support: moving between views (queue / usage / settings
+// groups) is a history ENTRY once the page has finished its first route;
+// everything before that, and the hash writes applyRoute() makes while it
+// is obeying the address bar, only rewrite the current entry.
+let navReady=false, navRouting=false;
+function navWrite(hash, replace){
+  if(location.hash===hash) return;
+  const url=location.pathname+location.search+hash;
+  if(navReady && !navRouting && !replace) history.pushState(null,'',url);
+  else history.replaceState(null,'',url);
+}
 // Switch between the two views this page owns. Takes an explicit
 // destination rather than toggling, so the same call always lands in the
 // same place - the nav pills are destinations now, not a switch.
@@ -18272,7 +18336,7 @@ function setView(which){
   const sub = want && location.hash.startsWith('#settings/');
   const sysTab = document.getElementById('dashview').dataset.dashtab==='system';
   const hash = want?(sub?location.hash:'#settings'):(sysTab?'#usage':'');
-  if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash);
+  navWrite(hash);
   // Arriving from a nav pill (no sub-path) lands on the first group.
   if(want){ initSetShell(); if(!setGroup) setGoGroup('start', true); }
   if(changed){
@@ -18483,7 +18547,7 @@ function setGoGroup(k, keepQuery){
   [...document.querySelectorAll('#setRail button')]
     .forEach(b=>b.classList.toggle('on', b.dataset.g===k));
   const hash='#settings'+(k==='start'?'':'/g/'+k);
-  if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash);
+  navWrite(hash);
   return false;
 }
 
@@ -18497,7 +18561,7 @@ function setGoCard(sk){
   // setGoGroup just wrote the GROUP's hash; put the card's back, so the
   // URL you landed on is the URL you can send to someone.
   const hash='#settings/'+sk;
-  if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash);
+  navWrite(hash, true);
   c.scrollIntoView({block:'start',behavior:setSmooth()});
   c.classList.remove('clickflash'); void c.offsetWidth; c.classList.add('clickflash');
   return true;
@@ -18617,6 +18681,15 @@ function sizeStr(b){
   for(const [m,s] of /** @type {[number,string][]} */(
       [[1e12,'T'],[1e9,'G'],[1e6,'M'],[1e3,'K']]))
     if(b%m===0) return (b/m)+s;
+  // Not a whole decimal multiple (1073741824 = 1 GiB): show it as "1.073741824G"
+  // rather than raw bytes, but only when the daemon's parser (v*mult, truncated)
+  // reads it back to the same number - the field must round-trip.
+  for(const [m,s] of /** @type {[number,string][]} */([[1e12,'T'],[1e9,'G'],[1e6,'M']]))
+    if(b>=m){
+      const txt=String(b/m);
+      if(!/e/i.test(txt) && Math.floor(parseFloat(txt)*m)===b) return txt+s;
+      break;
+    }
   return String(b);
 }
 // `authKey` is an explicit one-shot credential (the apikey bootstrap,
@@ -22620,30 +22693,49 @@ async function checkWelcome(){
 // Runs before checkWelcome so the welcome banner does not fight it.
 // §Stage2: also #settings/g/<group> for a section and #settings/<card> for
 // one card, so a help link can land on the row it is talking about.
-if(location.hash.startsWith('#settings')){
-  // Read the sub-path BEFORE setView: with no group chosen yet it selects
-  // the first one, which rewrites the hash - so reading it afterwards
-  // always came back empty and every card link landed on Getting started.
-  const sub=location.hash.slice('#settings'.length).replace(/^\//,'');
-  setView('settings');
-  if(sub.startsWith('g/')) setGoGroup(sub.slice(2), true);
-  else if(sub) { if(!setGoCard(sub)) setGoGroup('start', true); }
-  else setGoGroup('start', true);
-} else {
-  // #usage (the manual's Usage & System link) never landed: setView
-  // rewrites the hash to match the page on screen, so it was wiped before
-  // anything read it. Mark the page first so the right cards paint and
-  // setView keeps the address; the rest of setDashTab (usage fetch,
-  // hidden bar) waits for the end of this script, whose later
-  // declarations (LAYOUT_EDIT) it reads.
-  const wantSys=location.hash==='#usage';
-  if(wantSys){
-    document.getElementById('dashview').dataset.dashtab='system';
-    document.body.classList.add('tab-system');
-  }
-  setView('dash');
-  if(wantSys) setTimeout(()=>setDashTab('system'));
+function applyRoute(){
+  const initial=!navReady;
+  navRouting=true;
+  try{
+    const h=location.hash;
+    if(h.startsWith('#settings')){
+      // Read the sub-path BEFORE setView: with no group chosen yet it selects
+      // the first one, which rewrites the hash - so reading it afterwards
+      // always came back empty and every card link landed on Getting started.
+      const sub=h.slice('#settings'.length).replace(/^\//,'');
+      setView('settings');
+      if(sub.startsWith('g/')) setGoGroup(sub.slice(2), true);
+      else if(sub) { if(!setGoCard(sub)) setGoGroup('start', true); }
+      else setGoGroup('start', true);
+    } else {
+      // #usage (the manual's Usage & System link): mark the page first so the
+      // right cards paint and setView keeps the address; setDashTab's data
+      // work waits for the end of this script on first load (its later
+      // declarations, LAYOUT_EDIT, are read there).
+      const wantSys=h==='#usage';
+      const dash=document.getElementById('dashview');
+      dash.dataset.dashtab=wantSys?'system':'overview';
+      document.body.classList.toggle('tab-system', wantSys);
+      setView('dash');
+      if(initial){ if(wantSys) setTimeout(()=>setDashTab('system')); }
+      else setDashTab(wantSys?'system':'overview');
+    }
+  } finally { navRouting=false; }
 }
+applyRoute();
+navReady=true;
+// Publish the header's height so sticky things under it (the settings rail)
+// know where it ends.
+(function(){
+  const h=document.querySelector('header'); if(!h) return;
+  const set=()=>document.documentElement.style.setProperty('--hdrh', (getComputedStyle(h).position==='sticky'?h.offsetHeight:0)+'px');
+  set();
+  if(window.ResizeObserver) new ResizeObserver(set).observe(h); else addEventListener('resize',set);
+})();
+// Back/Forward and hand-typed or linked #usage / #settings/... addresses
+// change only the hash; nothing used to listen, so they worked on a full
+// page load alone.
+window.addEventListener('hashchange', applyRoute);
 checkWelcome();
 // Silky charts: data arrives once per PERIOD, but a requestAnimationFrame
 // loop redraws with a fractional scroll offset so the graphs glide at the
@@ -22944,9 +23036,10 @@ function applySpeedPos(){
   if(sel) sel.value=inBar?'bar':'card';
   const btn=document.getElementById('layoutSpeedBtn');
   if(btn){
-    const lbl=t('hero.throughput','Throughput')+': '+(inBar?'Menu bar':'Separate card');
+    const lbl=t('hero.throughput','Throughput')+': '+(inBar?t('layout.speed.bar','Menu bar'):t('layout.speed.card','Separate card'));
     btn.textContent=lbl;
-    btn.title='Switch throughput display between the top menu bar and a separate dashboard card';
+    btn.title=t('layout.speed.title','Switch throughput display between the top menu bar and a separate dashboard card');
+    btn.setAttribute('aria-label',btn.title);
   }
   requestAnimationFrame(()=>{ redrawCanvases(); applyDenseMasonry(); });
 }
@@ -23015,7 +23108,7 @@ function setDashTab(tab){
   // #usage is the system page's address; the queue page has none.
   if(!inSettings){
     const hash=next==='system'?'#usage':'';
-    if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash);
+    navWrite(hash);
   }
   if(typeof renderHiddenBar==='function') renderHiddenBar();
   if(next==='system'){

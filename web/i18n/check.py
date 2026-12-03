@@ -296,7 +296,7 @@ def selftest():
     print('check.py selftest: OK')
 
 
-KNOWN_FLAGS = {'--selftest'}
+KNOWN_FLAGS = ('--selftest', '--write-baseline')
 
 
 def unrecognised_argv(argv):
@@ -314,7 +314,7 @@ _bad_arg = unrecognised_argv(sys.argv[1:])
 if _bad_arg is not None:
     print(
         f"check.py: unrecognised argument {_bad_arg!r} - known flags are "
-        "--selftest, or no args for the gate. A stale checkout may be "
+        "--selftest, --write-baseline, or no args for the gate. A stale checkout may be "
         "missing a flag this script now supports - merge origin/main.",
         file=sys.stderr,
     )
@@ -465,6 +465,66 @@ for fp in sorted(glob.glob('web/i18n/*.json')):
         if hit and not any(a in v.lower() for a in ALLOW_VALUE):
             fail += 1
             print(f'  BANNED-COPY {fname} {k}: {hit.group(0)!r} in {v[:60]!r}')
+
+# English prose in MARKUP with no data-i18n. extract.js only sees what is
+# tagged, so an untagged "Add NZB" is invisible to every other gate here
+# and ships English in all 27 locales. This scans the static HTML (script
+# and style bodies and comments blanked) for (a) element text with a real
+# word in it and (b) title/aria-label/placeholder attributes, on any
+# element that lacks the matching data-i18n / data-i18n-title /
+# data-i18n-placeholder / data-i18n-aria marker.
+#
+# It is a ratchet, not a purge: brand names, <kbd> keys and shell snippets
+# are legitimately English, so what exists today is recorded in
+# web/i18n/untranslated.baseline (one "page|kind|text" per line) and only
+# NEW entries fail. Fixing one means tagging it; an entry that is really
+# English (a product name) goes in the baseline via
+#   python3 web/i18n/check.py --write-baseline
+# Stale baseline lines (text since translated or removed) are reported but
+# do not fail.
+def untranslated_markup(page, src):
+    src = re.sub(r'<(script|style)\b[^>]*>.*?</\1>', '', src, flags=re.S)
+    src = re.sub(r'<!--.*?-->', '', src, flags=re.S)
+    out = set()
+    for m in re.finditer(r'<([a-zA-Z][\w-]*)((?:\s[^<>]*?)?)>([^<>]*)', src):
+        tag, attrs, txt = m.groups()
+        if tag in ('title', 'link', 'meta'):
+            continue
+        for attr, mark in (('title', 'data-i18n-title'),
+                           ('aria-label', 'data-i18n-aria'),
+                           ('placeholder', 'data-i18n-placeholder')):
+            am = re.search(r'(?<![\w-])' + attr + r'="([^"]*)"', attrs)
+            if (am and re.search(r'[A-Za-z]{3,}', am.group(1))
+                    and mark not in attrs and 'data-i18n-title' not in attrs):
+                out.add(f'{page}|{attr}|{" ".join(am.group(1).split())[:80]}')
+        t = re.sub(r'&\w+;|&#\d+;|\{\{.*?\}\}', ' ', txt).strip()
+        if 'data-i18n' in attrs or not re.search(r'[A-Za-z]{3,}', t):
+            continue
+        out.add(f'{page}|text|{" ".join(t.split())[:80]}')
+    return out
+
+UNTR = set()
+for page, src in zip(('dashboard.html', 'wall.html', 'login.html'), PAGES):
+    UNTR |= untranslated_markup(page, src)
+BASELINE_PATH = 'web/i18n/untranslated.baseline'
+if '--write-baseline' in sys.argv:
+    open(BASELINE_PATH, 'w', encoding='utf-8').write(
+        ''.join(l + '\n' for l in sorted(UNTR)))
+    print(f'wrote {len(UNTR)} entries to {BASELINE_PATH}')
+else:
+    try:
+        BASE = set(open(BASELINE_PATH, encoding='utf-8').read().splitlines())
+    except OSError:
+        BASE = set()
+    for l in sorted(UNTR - BASE):
+        fail += 1
+        pg, kind, txt = l.split('|', 2)
+        print(f'  UNTRANSLATED {pg} {kind}: {txt!r} has no data-i18n marker '
+              '(tag it, or if it is really English run --write-baseline)')
+    stale = BASE - UNTR
+    if stale:
+        print(f'  note: {len(stale)} stale line(s) in untranslated.baseline '
+              '(re-run --write-baseline to prune)')
 
 err = order_error(list(ref), sorted(ref), 'en.reference.json', 'code-point')
 if err:

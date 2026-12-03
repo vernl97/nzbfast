@@ -1,0 +1,95 @@
+dashboard.html|aria-label|Paste the API key
+dashboard.html|aria-label|Search names and descriptions - try auto, movies, flac, 1080…
+dashboard.html|aria-label|Search settings
+dashboard.html|aria-label|search queue…
+dashboard.html|placeholder|exe, bat, cmd, scr, msi
+dashboard.html|placeholder|https://api.example.org
+dashboard.html|placeholder|https://… or nzblnk:?h=…
+dashboard.html|placeholder|news.provider.com
+dashboard.html|placeholder|sfv, srr, url
+dashboard.html|placeholder|you@example.com
+dashboard.html|text|/var/run/docker.sock
+dashboard.html|text|14.8 million
+dashboard.html|text|:latest
+dashboard.html|text|AAC
+dashboard.html|text|Apply Update
+dashboard.html|text|Auto Update Applications
+dashboard.html|text|Bazaar
+dashboard.html|text|Check for Updates
+dashboard.html|text|Customise layout
+dashboard.html|text|DTS
+dashboard.html|text|DTS-HD
+dashboard.html|text|DTS-X
+dashboard.html|text|Delete
+dashboard.html|text|DivX
+dashboard.html|text|Dolby Atmos
+dashboard.html|text|Dolby Vision
+dashboard.html|text|Enter
+dashboard.html|text|Esc
+dashboard.html|text|FLAC
+dashboard.html|text|Flatseal
+dashboard.html|text|GNOME Software
+dashboard.html|text|HDR
+dashboard.html|text|HDR10
+dashboard.html|text|HDR10+
+dashboard.html|text|HLG
+dashboard.html|text|IP addresses
+dashboard.html|text|Include adult
+dashboard.html|text|KDE Discover
+dashboard.html|text|Log
+dashboard.html|text|Menu bar
+dashboard.html|text|More than one internet connection?
+dashboard.html|text|NZBGet
+dashboard.html|text|Opus
+dashboard.html|text|SABnzbd
+dashboard.html|text|Search indexers
+dashboard.html|text|Separate card
+dashboard.html|text|Shift
+dashboard.html|text|Some.Film.2026.1080p.WEB-DL.x264-GROUP.part01.rar
+dashboard.html|text|Space
+dashboard.html|text|Spots
+dashboard.html|text|Tailscale
+dashboard.html|text|Test all
+dashboard.html|text|TrueHD
+dashboard.html|text|Unraid
+dashboard.html|text|What it cannot find:
+dashboard.html|text|What it finds:
+dashboard.html|text|What it is not:
+dashboard.html|text|Why a commercial indexer is still recommended:
+dashboard.html|text|Why it matters.
+dashboard.html|text|With the switch off
+dashboard.html|text|Worth turning on if
+dashboard.html|text|XviD
+dashboard.html|text|alt.binaries.boneless
+dashboard.html|text|beta
+dashboard.html|text|devices
+dashboard.html|text|docker compose pull docker compose up -d
+dashboard.html|text|docker logs nzbfast
+dashboard.html|text|flatpak override --user --filesystem=/path/to/folder io.github.nzbfast.nzbfast
+dashboard.html|text|flatpak update io.github.nzbfast.nzbfast
+dashboard.html|text|from your provider's welcome email
+dashboard.html|text|latest
+dashboard.html|text|locations
+dashboard.html|text|p5cbKvaDJ1Y0PW6DvKCIfztzZ
+dashboard.html|text|remux
+dashboard.html|text|show live speed and sparkline in the top menu bar, or in a separate card on the 
+dashboard.html|text|simultaneous logins
+dashboard.html|text|spot
+dashboard.html|text|told
+dashboard.html|text|wall
+dashboard.html|text|watchtower: image: nickfedor/watchtower container_name: nzbfast-watchtower resta
+dashboard.html|text|x264 / AVC
+dashboard.html|text|x265 / HEVC
+dashboard.html|text|{refreshPredb();refreshPredbCorr()},400)"
+dashboard.html|title|Manual
+dashboard.html|title|What is still to download across the whole queue - click to show or hide the bur
+wall.html|aria-label|Paste the API key
+wall.html|text|AniList
+wall.html|text|Metadata artwork courtesy of
+wall.html|text|OMDb API
+wall.html|text|Rating information courtesy of IMDb (
+wall.html|text|TMDB
+wall.html|text|TVmaze
+wall.html|text|Wikidata
+wall.html|text|Wikipedia
+wall.html|text|imdb.com
