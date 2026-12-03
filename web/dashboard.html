@@ -311,10 +311,7 @@ body.speed-in-bar #heroCard .hero{gap:12px}
   background-size:100% 1px;background-repeat:no-repeat;background-position:0 calc(100% - 3px);flex-basis:96px;width:96px}
 .hdr-speed.idle .hdr-spark>canvas{opacity:0}
 /* Status pill doubles as the pause/resume button: show the action glyph. */
-.qsplit #statusPill{cursor:pointer}
-.qsplit #statusPill.off::before{content:"\25B6\FE0E";font-size:9px;margin-inline-end:6px;display:inline-block;width:auto;height:auto;background:none;border-radius:0;animation:none;color:inherit;vertical-align:baseline}
-.qsplit #statusPill.stale::before{content:"\23F8\FE0E";font-size:11px;margin-inline-end:5px;display:inline-block;width:auto;height:auto;background:none;border-radius:0;animation:none;color:inherit;vertical-align:baseline}
-.qsplit #statusPill:hover{filter:brightness(1.15)}
+.qsplit #statusPill{cursor:default}
 /* Title Case for top-level nav pills (labels are lowercase in i18n). */
 #navDash,#navSystem,#navWall,#setPill,header a[href="/manual"]{text-transform:capitalize}
 .spd-pill{display:inline-flex;align-items:stretch;height:100%;border:0;
@@ -2605,13 +2602,15 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <!-- Unified queue control: primary pill pauses/resumes on click, caret
        opens pause-now, timed pauses, and online/offline toggle. -->
   <span class="qsplit" id="qSplit">
-    <button type="button" class="pill live" id="statusPill"
-      onclick="togglePause()" data-i18n="status.connecting"
-      data-i18n-title="hdr.pause.title" title="Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like.">connecting</button>
+    <span class="pill live" id="statusPill" role="status" data-i18n="status.connecting">connecting</span>
     <button type="button" class="qsplit-btn" id="qMenuBtn" aria-haspopup="menu"
       onclick="queueMenu(event)" data-i18n-title="chip.q.label" title="Queue controls"
       aria-label="Queue controls"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg></button>
   </span>
+  <!-- The action, apart from the status chip: the chip says what IS, this
+       says what a click DOES. -->
+  <button type="button" class="ghost" id="pauseBtn" onclick="togglePause()"
+    data-i18n-title="hdr.pause.title" title="Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like.">Pause</button>
   <!-- Customise layout: the dashboard's own door, so it shows only there
        (not in Settings, not on Usage & System). Icon-only; the label stays
        in the DOM because renderLayoutTip reads the door's name off it. -->
@@ -6060,7 +6059,10 @@ async function busy(btn, label, fn){
 // or toggles body.paused on its own any more.
 function paintPauseBtn(){
   const b=document.getElementById('pauseBtn');
-  if(b) b.textContent = paused?t('hdr.resume','Resume'):t('hdr.pause','Pause');
+  if(b){
+    b.textContent = paused?t('hdr.resume','Resume'):t('hdr.pause','Pause');
+    b.title = paused?t('hdr.resume.tip','Click to resume'):t('hdr.pause.title','Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like.');
+  }
   document.body.classList.toggle('paused', paused);
 }
 async function togglePause(){
@@ -7576,8 +7578,8 @@ function queueMenu(e){
       ['hdr.pausefor.60','1 hour',"pauseFor(60)"],
       ['hdr.pausefor.180','3 hours',"pauseFor(180)"]);
   }
-  rows.push(null, [offline?'hdr.offline':'hdr.online',
-    offline?'Offline · reconnect':'Online · disconnect', "toggleOffline()"]);
+  rows.push(null, [offline?'hdr.menu.reconnect':'hdr.menu.disconnect',
+    offline?'Reconnect to providers':'Disconnect from providers', "toggleOffline()"]);
   return openPillMenu(e, t('chip.q.label','Queue controls'), rows);
 }
 function busyMenu(e,tok){
@@ -7787,7 +7789,7 @@ async function tick(){
     const pforce = paused && Array.isArray(q.pause_exempt) && q.pause_exempt.length>0;
     pill.title = pstore ? storageEvidence(q.storage_pause)
       : pforce ? forcePillTitle(q)
-      : paused ? t('hdr.resume.tip','Click to resume') : t('hdr.pause.tip','Click to pause');
+      : '';
     pill.textContent = paused? t('status.paused','paused')+(
         pstore? ` · ${t('queue.storage.reason','output storage is not keeping up')}`
         : pwhen? ` · ${t('status.paused.sched','by your schedule until {t}',{t:pwhen})}`
@@ -10688,9 +10690,9 @@ function pipeline(s,mbps,queued,done,failed){
         ? ` · <span class="dim" title="${escA(t('prov.tuned.title','auto-tune measured this provider is fastest at {n} connections, so downloads use {n} rather than the {m} you set: asking a provider for more than it will grant is often several times slower. Turn it off in Settings, under Auto-tune connections.',{n:kn.connections,m:asked}))}">${t('prov.tuned','auto-tuned from {m}',{m:asked})}</span>${tuneAgeChip(kn)}`
         : '';
       return `<div class="srv" data-rk="${escA(k)}" data-host="${escA(sv.host)}">
-        <span class="host" title="${escA(sv.host)}"><span class="sw" aria-hidden="true" style="background:${col}"></span>${esc(sv.host.replace(/^(news|reader)\./,''))}</span>
+        <span class="host" title="${escA(sv.host)}"><span class="sw" aria-hidden="true" style="background:${col}"></span>${esc(provName(sv.host))}</span>
         <span>${sv.idle
-          ? `<span class="util">${t('prov.willuse','up to {n} connections next download',{n:sv.budget})}${tuned}</span>`
+          ? `<span class="util" title="${escA(t('prov.willuse.title','The most connections the next download will open on this provider.'))}">${esc(connText(null,sv.budget,cfgN))}</span>${tuned}`
           : `<span class="rate">${fmtRate(r)}</span> <span class="util"><span title="${escA(capped
             ? t('prov.using.capped.title','{m} connections in use right now. {n} is the most this provider will actually give at once - your account here is set to {c}. The number in use varies during a download.',{m:sv.connected,n:mx,c:cfgN})
             : t('prov.using.title','{m} connections in use right now. {n} is the most your provider account allows, set per server in Settings. The number in use varies during a download.',{m:sv.connected,n:mx}))}">${t('prov.using','using {m} of {n}',{m:sv.connected,n:mx})}</span>${capChip}${comp}${tuned}${stat}${drops}${held}</span>`}</span>
@@ -12386,7 +12388,7 @@ function jfRow(id,f,live,bare){
   return `<div class="drow${f.recovery?' jfrec':''}">
     <span class="dname" title="${escA(f.filename||'')}">${esc(f.filename||'')}</span>
     <div class="bar"><i style="width:${(b?100*got/b:0).toFixed(1)}%"></i></div>
-    <span class="dim mono nowrap">${fmtSize(got)} / ${fmtSize(b)}</span>
+    <span class="dim mono nowrap">${got>0&&left>0?fmtSize(got)+' / '+fmtSize(b):fmtSize(b)}</span>
     <span class="jfst dim">${esc(jfState(st))}</span>`+
     (can?`<button class="ghost mini jfpr" title="${escA(t('drawer.files.promote','Download this file next'))}" aria-label="${escA(t('drawer.files.promote','Download this file next'))}"
       onclick="event.stopPropagation();promoteFile(${jsArg(id)},${jsArg(f.nzf_id||f.id||'')},this)">${svgIc('arrow-up')}</button>`:'')+
@@ -12421,7 +12423,15 @@ function jfBody(id,live,tail){
     const st=f.state||f.status||'';
     return st==='complete'||st==='published'||(b>0&&left===0);
   }).length;
-  const sum=pay.length?` · ${pay.length}`+(done>0?` (${done} ${esc(jfState('complete'))})`:''):'';
+  // Summary first, so a pack of twenty "waiting" rows reads as one fact.
+  const totB=pay.reduce((a,f)=>a+(+f.bytes_total||+f.bytes||0),0);
+  const waiting=bare?0:pay.filter(f=>{
+    const b=+f.bytes_total||+f.bytes||0, left=Math.max(0,Math.min(b,+f.bytes_left||0));
+    return (f.state||f.status||'')==='queued' && left>=b;
+  }).length;
+  const sum=pay.length?` · ${pay.length}`+(bare?'':
+    (done>0?` · ${done} ${esc(jfState('complete'))}`:'')+
+    (waiting>0?` · ${waiting} ${esc(jfState('queued'))}`:''))+` · ${fmtSize(totB)}`:'';
   const clip=!JF_FOLD.all.has(id)&&pay.length>JF_CAP;
   const openRec=rec.length&&JF_FOLD.rec.has(id);
   const expanded=(!clip&&pay.length>JF_CAP)||openRec;
@@ -15810,7 +15820,7 @@ function renderQuality(q){
     }).join('')}</div>`:'';
     const caps=p.cap_hours?` <span class="warn">· ${esc(tn('pq.caphours',p.cap_hours,
       'connection limit reached in {n} hour','connection limit reached in {n} hours'))}</span>`:'';
-    return `<div style="font-size:13px;margin-top:4px">${esc(p.host)} <span class="dim">· `+
+    return `<div style="font-size:13px;margin-top:4px">${esc(provName(p.host))} <span class="dim">· `+
       `${esc(t('pq.missrate','{pct} of articles missing',{pct:pct(p.miss_pct)}))}`+
       `</span>${caps}${ages||`<div class="dim" style="font-size:11px;margin-top:1px">${esc(t('pq.noage','no post dates recorded'))}</div>`}</div>`;
   }).join('');
@@ -15833,7 +15843,7 @@ function renderQuality(q){
       esc(t('prov.refused.open','Open this server’s settings'))}</a>`:'';
     return `<div class="hint pqadv${live?' bad':''}">${esc(x)}${when}${open}</div>`;
   };
-  const lines=adv.map(a=>{
+  const lineFor=a=>{
     const wrap=x=>`<div class="hint pqadv">${esc(x)}</div>`;
     switch(a.code){
       case 'miss_high': return wrap(t('pq.adv.misshigh','{host} did not have {pct} of the articles it was asked for. A provider on a different network is what fills a gap like that.',{host:a.host,pct:pct(a.pct)}));
@@ -15844,7 +15854,8 @@ function renderQuality(q){
       case 'second_earned': return wrap(tn('pq.adv.secondearned',a.n,'On {n} download one of your providers was missing articles and another, on a different network, had them. That is the second account paying for itself.','On {n} downloads one of your providers was missing articles and another, on a different network, had them. That is the second account paying for itself.'));
       default: return '';
     }
-  }).join('');
+  };
+  const lines=adv.map(lineFor).join('');
   const done=(jobs.completed||0)+(jobs.rescued||0)+(jobs.repaired||0);
   const head=t('pq.jobs','{done} of {total} downloads finished, {repaired} needed repair, {failed} failed',
     {done, total:jobs.total||0, repaired:jobs.repaired||0, failed:jobs.failed||0});
@@ -15852,6 +15863,19 @@ function renderQuality(q){
   // colour once failures pass a tenth of the window: "205 failed" in
   // 11px grey under a usage chart was where a broken account hid.
   const failShare=(jobs.total||0)?(jobs.failed||0)/jobs.total:0;
+  // When the account itself was refused, that is the finding: lead with
+  // it, give the fix as a button, and demote the generic counts. The
+  // "one backbone" advice is dropped then - it blames the network for
+  // failures the login caused.
+  const ref=adv.find(a=>a.code==='refused');
+  if(ref){
+    const lead=tn('pq.head.refused',ref.n,'Sign-in refused on {n} download','Sign-in refused on {n} downloads',{host:ref.host});
+    const refLines=adv.filter(a=>a.code!=='one_backbone'&&a.code!=='refused').map(lineFor).join('');
+    setHtml(el, `<div class="pqhead bad">${esc(lead)} `+
+      `<button class="ghost" onclick="landOnServer(${jsArg(ref.host)})">${esc(t('prov.refused.open','Open this server’s settings'))}</button></div>`+
+      `<div class="hint">${esc(head)}</div>`+body+refLines);
+    return;
+  }
   setHtml(el, `<div class="pqhead${failShare>=0.1?' bad':''}">${esc(head)}</div>`+body+lines);
 }
 async function refreshUsage(){
@@ -15878,7 +15902,7 @@ async function refreshUsage(){
     const rows=Object.entries(per).sort((a,b)=>b[1].m-a[1].m);
     if(rows.length){
       setHtml(document.querySelector('#usageTbl tbody'), rows.map(([h,p],i)=>
-        `<tr><td><span class="sw" aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:3px;margin-inline-end:7px;background:${PC[i%PC.length]}"></span>${esc(h)}</td><td class="mono">${p.t?fmtGB(p.t):'-'}</td>
+        `<tr><td><span class="sw" aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:3px;margin-inline-end:7px;background:${PC[i%PC.length]}"></span>${esc(provName(h))}</td><td class="mono">${p.t?fmtGB(p.t):'-'}</td>
           <td class="mono">${fmtGB(p.w)}</td><td class="mono">${fmtGB(p.m)}</td></tr>`).join('')+
         // A total over one provider is that provider's row again.
         (rows.length<2?'':`<tr style="font-weight:600"><td>${t('usage.total','total')}</td><td class="mono">${fmtGB(rows.reduce((a,[,p])=>a+p.t,0))}</td>
@@ -15902,10 +15926,12 @@ function redrawUsage(){
 function drawUsageBars(days, hosts){
   lastUsageArgs={days, hosts};
   const cv=document.getElementById('usageChart');
-  cv.parentElement.style.display='';
-  const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
   const keys=[...Array(14)].map((_,i)=>new Date(Date.now()-(13-i)*86400e3).toISOString().slice(0,10));
   const totals=keys.map(k=>hosts.reduce((a,hn)=>a+((days[k]||{})[hn]||0),0));
+  // Fourteen empty bars say nothing the table does not: no chart then.
+  if(!totals.some(v=>v>0)){ cv.parentElement.style.display='none'; return; }
+  cv.parentElement.style.display='';
+  const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
   const max=Math.max(...totals,1), bw=w/14;
   // Room permitting, every day gets its date and every bar its amount.
   // Dates on alternate days only made a bar on an unlabelled day look
@@ -16453,6 +16479,7 @@ fillLadderServers();
 // One-shot diagnostics (M15 sysbench + server-diversity detector).
 async function runBench(btn){ await busy(btn,t('busy.running','Running…'), async()=>{
   const o=document.getElementById('benchOut'), tbl=document.getElementById('benchTbl');
+  o.dataset.ran='1'; o.style.display='';
   o.textContent=t('bench.running','Running… measuring network (~8 s), then CPU and disk.');
   const j=await api('sysbench');
   if(j.error){ o.innerHTML=`<span class="bad">${esc(tErr(j.error))}</span>`; return; }
@@ -16508,6 +16535,10 @@ async function loadBenchHist(){
     if(sel && document.activeElement!==sel) sel.value=String(j.interval||0);
     const h=(j.history||[]).slice(-10).reverse();
     const el=document.getElementById('benchHist');
+    // With past runs the card shows them and drops the how-it-works blurb;
+    // before the first run the blurb is all there is to say.
+    const blurb=document.getElementById('benchOut');
+    if(blurb && !blurb.dataset.ran) blurb.style.display=h.length?'none':'';
     if(!h.length){ el.innerHTML=''; return; }
     const whenFmt=new Intl.DateTimeFormat(LOCALE,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
     el.innerHTML=`<div class="dim" style="margin:10px 0 2px">${t('bench.history','History')}${j.interval>0?` · ${t('bench.scheduled','scheduled {n} (runs while idle)',{n:schedLbl})}`:''}</div>
@@ -20708,13 +20739,15 @@ function renderServers(){
     // Connections setting still caps a pinned server, so that branch stays.
     let tuneNote='';
     if(tv&&!s.pin_connections&&tv<asked0){
-      tuneNote=` · <span class="dim" title="${escA(t('set.srv.tuned.title','auto-connections measured this provider is fastest at {n} sockets: more were slower. Turn off auto-connections (Connection tuning) to use your set value.',{n:tv}))}">${t('set.srv.tuned','auto-tuned to {n}',{n:tv})}</span>${tuneAgeChip(kn0)}`;
+      tuneNote=` · <span class="dim" title="${escA(t('set.srv.tuned.title','auto-connections measured this provider is fastest at {n} sockets: more were slower. Turn off auto-connections (Connection tuning) to use your set value.',{n:tv}))}">${t('set.srv.tuned.short','auto-tuned')}</span>${tuneAgeChip(kn0)}`;
     }else if(srvAutoConn&&kn0&&kn0.connections>0&&!kn0.suspect&&!s.pin_connections
              &&kn0.connections<asked0&&tuneExpired(kn0)&&tuneAgeDays(kn0)!==null){
       tuneNote=` · <span class="dim">${t('set.srv.tuned.old','last measured {n} connections {d}d ago, too old to apply',{n:kn0.connections,d:Math.floor(tuneAgeDays(kn0))})}</span>`;
     }else if(asked0&&asked0<s.connections){
-      tuneNote=` · <span class="dim" title="${escA(t('set.srv.capset.title','downloads use at most {n} connections per server, from the Connections setting in Settings; this account allows {m}. Raise Connections to use more of its allowance.',{n:asked0,m:s.connections}))}">${t('set.srv.capset','capped at {n} by the Connections setting',{n:asked0})}</span>`;
+      tuneNote=` · <span class="dim" title="${escA(t('set.srv.capset.title','downloads use at most {n} connections per server, from the Connections setting in Settings; this account allows {m}. Raise Connections to use more of its allowance.',{n:asked0,m:s.connections}))}">${t('set.srv.capset.short','set by Connections')}</span>`;
     }
+    const effLimit=(tv&&!s.pin_connections&&tv<asked0)?tv:((asked0&&asked0<s.connections)?asked0:0);
+    const connsLabel=effLimit?connText(null,effLimit,s.connections):tn('set.srv.connsN',s.connections,'{n} connection','{n} connections');
     const capNote=capChip(kn0&&kn0.capped, s.connections, Math.floor(Date.now()/864e5));
     // TODO 358 item 14: the kill switch's verdict, read by the daemon
     // from this machine's interface table when the list was fetched (the
@@ -20725,7 +20758,7 @@ function renderServers(){
     return `
     <div class="srvrow" id="srvrow${i}"${en?'':' style="opacity:.45"'}>
       <span>${esc(s.host)}:${s.port}${s.tls?` <span class="dim" title="${escA(t('set.srv.tls.title','Encrypted connection to this server'))}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg></span>`:''}${en?'':` <span class="warn">· ${t('set.srv.disabled','disabled')}</span>`}${kill}${s.level>0?` <span class="dim">· ${t('set.srv.fill','fill level {n}',{n:s.level})}</span>`:''}${s.block_account?` <span class="dim" title="${escA(t('set.srv.paid.chip.title','every byte from this server is billed, so nzbfast never sends it traffic of its own: no automatic connection tests, no benchmark traffic, no header scans'))}">· ${t('set.srv.paid.chip','billed per byte')}</span>`:''}${s.group?` <span class="dim">· ${esc(s.group)}</span>`:''}${block}${comp}
-        <span class="hint">${tn('set.srv.connsN',s.connections,'{n} connection','{n} connections')}${tuneNote}${capNote}${s.username?' · '+esc(s.username):''}${s.retention_days>0?' · '+t('set.srv.retention','{n}d retention',{n:s.retention_days}):''}</span><span class="hint" id="srvtest${i}"></span></span>
+        <span class="hint">${esc(connsLabel)}${tuneNote}${capNote}${s.username?' · '+esc(s.username):''}${s.retention_days>0?' · '+t('set.srv.retention','{n}d retention',{n:s.retention_days}):''}</span><span class="hint" id="srvtest${i}"></span></span>
       <label class="srvon" title="${escA(en?t('set.srv.disable.title','Take this server out of the pool without removing it'):t('set.srv.enable.title','Put this server back in the pool'))}"><input type="checkbox"${en?' checked':''} aria-label="${escA(t('set.srv.enable','Enable'))}" onchange="toggleServer(${i},this.checked?1:0,this)"></label>
       <button class="ghost" title="${escA(t('set.srv.test.title','Connect and authenticate to check this server is reachable'))}" onclick="testServerRow(${i},this)">${t('set.srv.test','Test')}</button>
       <button class="ghost" onclick="editServer(${i})">${t('set.srv.edit','Edit')}</button>
@@ -23061,6 +23094,16 @@ function hdrSpeedMenu(e){
 function isSysCardId(id){
   return id==='rescard'||id==='provcard'||id==='usageCard'||id==='qualCard'||id==='setupCard'||id==='benchCard';
 }
+// One provider has one name and one connection figure everywhere.
+// provName drops a port and the news./reader. prefix, so
+// "news.newshosting.com:563" and "newshosting.com" read the same.
+// connText is "45 of 60 (account allows 100)"; the reasons (auto-tune,
+// the Connections setting, a refusal cap) live in the tooltip beside it.
+function provName(h){ return String(h||'').replace(/:\d+$/,'').replace(/^(news|reader|nntp|usenet|secure)\./,''); }
+function connText(use, limit, account){
+  const base=(use==null)?t('conn.upto','up to {n}',{n:limit}):t('conn.of','{m} of {n}',{m:use,n:limit});
+  return (account&&account>limit)?base+' '+t('conn.acct','(account allows {a})',{a:account}):base;
+}
 function effectiveServerMax(sv){
   const cfgN=srvMax[sv.host]||sv.budget||0;
   const cap=sv.capped;
@@ -23084,10 +23127,10 @@ function updateSysSummary(H, servers, srefs, agg){
   if(hasProv && servers && servers.length){
     if(servers.length===1){
       const sv=servers[0];
-      const host=sv.host.replace(/^(news|reader)\./,'');
+      const host=provName(sv.host);
       const pct=sv.completion_pct!=null?` · ${esc(t('prov.completion','{pct} complete',{pct:(sv.completion_pct>=99.95?'100':num(sv.completion_pct,1))+'%'}))}`:'';
       const mx=effectiveServerMax(sv);
-      const detail=sv.idle?`0/${mx}`:`${sv.connected}/${mx}`;
+      const detail=connText(sv.idle?0:sv.connected, mx, srvMax[sv.host]||0);
       parts.push(`${host} (${detail}${pct})`);
     } else {
       parts.push(tn('prov.backbones',servers.length,'{n} backbone','{n} backbones')+(agg>0?` · ${fmtRate(agg)}`:''));
