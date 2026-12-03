@@ -40,7 +40,11 @@ const decode = s => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<')
 const unesc = s => s.replace(/\\(['"\\n])/g, (m, c) => c === 'n' ? '\n' : c);
 
 for (const f of files) {
-  const s = fs.readFileSync(f, 'utf8');
+  // The dashboard's source is split (web/dashboard.html + web/dashboard/**);
+  // scrape the page as it ships.
+  const s = f === 'web/dashboard.html'
+    ? require('../dashboard/assemble.js').assemble()
+    : fs.readFileSync(f, 'utf8');
   // element text. Two guards keep JS out of the scrape: keys are dotted
   // identifiers ([\w.\-]+, so `data-i18n="${k}"` template literals are
   // skipped), and the (?<!\[) lookbehind rejects attribute-SELECTOR uses

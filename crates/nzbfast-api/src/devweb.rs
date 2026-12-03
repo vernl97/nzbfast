@@ -170,6 +170,38 @@ pub(super) fn text_or(rel: &str, embedded: &'static str) -> Cow<'static, str> {
     }
 }
 
+/// The disk copy of the dashboard, assembled from `dashboard.html` and
+/// the `dashboard/**` parts it names, or the embedded (already
+/// assembled) page.
+///
+/// All or nothing: the embedded copy is one joined page, so there is no
+/// per-part fallback to mix a disk shell with. Any part missing, or a
+/// marker the assembler refuses, serves the whole embedded page with one
+/// log line. Every part name goes through `read`, so `confine` holds
+/// here exactly as it does for the other assets - on top of the
+/// assembler's own `dashboard/[a-z0-9_-]...` rule.
+pub(super) fn dashboard_or(embedded: &'static str) -> Cow<'static, str> {
+    let Some(shell) = read("dashboard.html") else {
+        return Cow::Borrowed(embedded);
+    };
+    let shell = String::from_utf8_lossy(&shell);
+    let page = super::dashinclude::assemble(&shell, |rel| {
+        read(rel)
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .ok_or_else(|| format!("{rel} unreadable"))
+    });
+    match page {
+        Ok(page) => Cow::Owned(page),
+        Err(e) => {
+            warn_once(
+                "dashboard.html#parts",
+                format_args!("{DEV_WEB_ENV}: dashboard parts: {e} - using the compiled-in page"),
+            );
+            Cow::Borrowed(embedded)
+        }
+    }
+}
+
 /// The disk copy of a binary asset, or the embedded one.
 pub(super) fn bytes_or(rel: &str, embedded: &'static [u8]) -> Cow<'static, [u8]> {
     match read(rel) {
@@ -202,6 +234,8 @@ mod tests {
         let dir = Path::new("/tmp/web");
         for ok in [
             "dashboard.html",
+            "dashboard/js/core.js",
+            "dashboard/css/base.css",
             "wall.html",
             "ui-tokens.html",
             "ui-sound.html",
@@ -249,6 +283,10 @@ mod tests {
         );
         assert!(matches!(
             text_or("dashboard.html", "EMBEDDED"),
+            Cow::Borrowed("EMBEDDED")
+        ));
+        assert!(matches!(
+            dashboard_or("EMBEDDED"),
             Cow::Borrowed("EMBEDDED")
         ));
         assert!(matches!(

@@ -18,7 +18,7 @@
 // CI, where node is not assumed.
 const fs = require('fs');
 
-const page = fs.readFileSync(__dirname + '/dashboard.html', 'utf8');
+const page = require('./dashboard/assemble.js').assemble();
 
 function lift(name) {
   // Function bodies are brace-balanced; scan from the declaration.

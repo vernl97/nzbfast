@@ -123,7 +123,7 @@ fn targets_in(src: &str) -> BTreeSet<String> {
 
 /// The `LOG_INDEX_TAGS` set as the dashboard actually spells it.
 fn dashboard_index_tags() -> BTreeSet<String> {
-    let page = read_normalised(&crate_root().join("../../web/dashboard.html"));
+    let page = crate::dashboard_page().replace("\r\n", "\n");
     // Anchored on the declaration, so a rename BREAKS this test rather
     // than quietly passing over a set that no longer exists.
     let at = page

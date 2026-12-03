@@ -243,6 +243,12 @@ pub use webasset::*;
 #[cfg(feature = "dashboard")]
 pub mod devweb;
 
+// The assembler for the split dashboard source (web/dashboard.html plus
+// web/dashboard/**). build.rs `#[path]`s the same file for the embedded
+// copy; devweb uses it for the disk override. Not feature-gated: it is
+// std-only, and tests in every build read the assembled page through it.
+pub mod dashinclude;
+
 // SERVE'S OWN TEST MODULES, moved here with the units they test (lane 3
 // of Option C). They were `serve/tests_*.rs`, attached to `serve` as
 // sibling children so `super` meant `serve`; the api layer IS what they

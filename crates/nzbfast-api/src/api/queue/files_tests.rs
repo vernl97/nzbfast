@@ -397,10 +397,10 @@ fn every_state_word_has_a_dashboard_label() {
         tokens.len()
     );
     // The dashboard's table, read the same way.
-    let dash = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/dashboard.html"),
+    let dash = crate::dashinclude::assemble_dir(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),
     )
-    .expect("web/dashboard.html");
+    .expect("web/dashboard.html and its parts");
     let jf = dash
         .find("const JF_STATE={")
         .expect("JF_STATE moved or was renamed");

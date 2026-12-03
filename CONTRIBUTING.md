@@ -19,8 +19,13 @@ there - response may take a few days; pinging after a week is fine.
 
 - **Typos, wording, UI polish** - dashboard text lives in
   `web/dashboard.html` (and `web/wall.html`), the user manual in
-  `docs/MANUAL.html`. Both are compiled into the binary with
-  `include_str!`, so a rebuild is what makes an edit visible.
+  `docs/MANUAL.html`. The dashboard's source is split: `dashboard.html`
+  is the shell and markup, and its stylesheet and script live in
+  `web/dashboard/css/` and `web/dashboard/js/`, named by
+  `<!--#include ...-->` lines that the build joins back into one page.
+  Both are compiled into the binary, so a rebuild is what makes an edit
+  visible (or see `NZBFAST_DEV_WEB_DIR` in `docs/ENVIRONMENT.md`).
+  `node web/dashboard/assemble.js` prints the joined page.
 - **Docs** - anything that confused you is a bug in the docs.
 - **Translations** - the dashboard, poster wall and user manual all have
   a locale layer now: 27 UI catalogues in `web/i18n/<lang>.json` beside

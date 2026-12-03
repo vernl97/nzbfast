@@ -1,0 +1,888 @@
+// "What is happening right now" sub-line under the active row's progress
+// bar (Gary, 2 Aug: a 30-40 s flatline had no explanation anywhere).
+// `activity` is a daemon token; the phrase is composed here so it is
+// translatable. `activity_detail` is a server name (or "host +N"),
+// language-neutral.
+function actLine(s){
+  if(s.status!=='Downloading'&&!isTail(s)) return '';
+  const d=esc(s.activity_detail||'');
+  switch(s.activity){
+    case 'preflight':return t('queue.act.preflight','checking availability');
+    case 'connecting':return t('queue.act.connecting','connecting to {s}',{s:d});
+    case 'reconnecting':return t('queue.act.reconnecting','reconnecting to {s}',{s:d});
+    case 'waiting':return t('queue.act.waiting','no data for {n}s',{n:s.activity_secs||0});
+    // A flatline WITH a named cause. The plain 'waiting' above says how
+    // long; these say who and why, which is the difference between a row
+    // the user can act on and a row that just sits there (soak, 12 Aug:
+    // 25 minutes at zero bytes behind a capped account, and the only
+    // place that named the provider was a report the wedged job never
+    // reached).
+    case 'server_unreachable':return t('queue.act.srvdown','{s} has not answered for {n}s - waiting for it to come back',{s:d,n:s.activity_secs||0});
+    case 'server_capacity':return t('queue.act.srvcap','{s} is at its connection limit ({n}s) - waiting for a slot',{s:d,n:s.activity_secs||0});
+    case 'server_refused':return t('queue.act.srvrefused','{s} rejected the sign-in ({n}s) - check its username and password',{s:d,n:s.activity_secs||0});
+    case 'fetching':return d?t('queue.act.fetching','downloading from {s}',{s:d}):t('queue.act.downloading','downloading');
+    case 'verifying':return t('queue.act.verifying','verifying');
+    // The four phases of an engine repair, since 12 Sep 2026, and the
+    // same failure `extracting` below it answers: a set with real
+    // damage folds for minutes (half an hour at the sizes the daemon
+    // used to refuse outright) and this said one static word for all
+    // of it, which reads as a hang. `pct` is the WHOLE repair banded
+    // across the four phases by the daemon, so it rises once through
+    // them rather than resetting four times; the phase word says which
+    // part of the work is running, because their costs are unrelated
+    // and a bar with no label cannot say why it slowed down. Absent -
+    // no `s.repair` - for the stretches of a repairing section that are
+    // not an engine repair at all, chiefly the recovery-volume
+    // side-fetches, where the bare word is still the true answer.
+    case 'repairing':{
+      const r=s.repair;
+      if(r){
+        const n=Math.round(r.pct||0);
+        switch(r.phase){
+          case 'verify':return t('queue.act.rep.verify','repairing: checking the files, {n}%',{n});
+          case 'fold':return t('queue.act.rep.fold','repairing: reading the good blocks, {n}%',{n});
+          case 'solve':return t('queue.act.rep.solve','repairing: rebuilding the missing blocks, {n}%',{n});
+          case 'write':return t('queue.act.rep.write','repairing: writing the repaired files, {n}%',{n});
+        }
+      }
+      return t('queue.act.repairing','repairing');
+    }
+    // TODO 205: the DISK unpack ladder, with numbers when it has them.
+    // It runs for minutes on a big obfuscated set (issue #47: 130
+    // volumes on a NAS), and until now it printed this one word for
+    // every one of them - which reads as a hang, exactly as the bare
+    // "Moving · moving files" did before U1. `unpack` is present only
+    // while that ladder is running; the in-stream path has its own
+    // lane on the pipeline card and never sends it. Front-loaded like
+    // the rest: the bytes are the part that moves.
+    case 'extracting':{
+      const u=s.unpack;
+      const vols=u&&u.volumes>1?u.volumes:0;
+      // TODO 101: the volume-eating mode is a choice with a consequence
+      // the user has to be able to see WHILE it runs - once the parts
+      // are gone a failure means fetching the download again, and until
+      // this clause the only places that said so were the drawer that
+      // asked and a report afterwards. Deliberately the disk-full
+      // drawer's OWN button label, not a sentence of its own: the row
+      // and the drawer then name the choice with one vocabulary, and it
+      // is a string all 27 catalogues already carry, so the row says it
+      // in the user's language on the day it ships.
+      const eat=u&&u.eating?' \u00b7 '+t('hist.space.eat','extract in place'):'';
+      if(u&&u.total>0){
+        const p={a:gb(u.done),b:gb(u.total),u:unit('GB'),n:vols};
+        return (vols?t('queue.act.unpackvols','unpacking {a} of {b} {u} across {n} volumes',p)
+                    :t('queue.act.unpackbytes','unpacking {a} of {b} {u}',p))+eat;
+      }
+      // The count lands before the first volume set is parsed, so this
+      // is the shape a just-started ladder shows.
+      if(vols) return t('queue.act.unpackcount','unpacking {n} volumes',{n:vols})+eat;
+      return t('queue.act.extracting','unpacking')+eat;
+    }
+    // U1: the write-out tail in plain words. A row at 100% saying
+    // nothing but "Moving · moving files" read as a hang; the sentence
+    // says the download itself is over. Front-loaded so the actline's
+    // ellipsis keeps the part that matters.
+    case 'finalizing':return t('queue.act.tailwrite','writing the last files to your folder - the download itself is done');
+    // The daemon's own tail, stage by stage (serve/daemon.rs
+    // note_tail_stage). These used to be indistinguishable from
+    // unpacking, because the pipeline's last token was "extracting" and
+    // nothing overwrote it before the row left the queue - so a tail
+    // that took minutes read as an unpack that never ended. Each
+    // sentence is front-loaded: the line ellipsizes to the column.
+    case 'unlocking':return t('queue.act.unlocking','trying saved passwords to unpack this');
+    case 'identifying':return t('queue.act.identifying','looking up what this release is');
+    case 'renaming':return t('queue.act.renaming','tidying up and naming the files');
+    case 'scripting':return t('queue.act.scripting','running your post-processing script');
+    // TODO 200: the tail parked behind the index write mutex. Gary's
+    // two 20 Aug rows said "unpacking" for 14 and 27 minutes of
+    // exactly this, and a bare status word that runs for minutes reads
+    // as a hang. Front-loaded like the others: the first clause is the
+    // one the ellipsis keeps.
+    case 'indexwait':return t('queue.act.indexwait','waiting for index maintenance to let go - the download and unpack are done');
+  }
+  return '';
+}
+// Download, verify and unpack run AT THE SAME TIME on the active job, so
+// the row draws one bar - the download - with the other two as thin bands
+// along its bottom edge. A band that keeps pace with the fill is the
+// healthy case; a gap between the fill's edge and a band's is lag.
+//
+// The three figures have different denominators: download is bytes over
+// the job's total, verify is par2 blocks over the set, unpack is bytes
+// written over the extracted size. A screenshot read "35%" downloaded
+// beside "verifying 36%", which is not a contradiction but looked like
+// one. So a band is capped at the fill (it can never run ahead of it),
+// the exact counts stay in the cell's tooltip, and a stage is only
+// called "behind" past PIPE_LAG points - inside that the denominators
+// alone explain the difference.
+const PIPE_LAG=10;
+function pipeStages(dlPct, st){
+  const out={bands:[],behind:[],bad:0,active:[]};
+  if(!st||!st.active) return out;
+  const v=st.verify;
+  if(v && v.blocks_total>0 && v.blocks_done>0){
+    const p=Math.min(100, v.blocks_done*100/v.blocks_total);
+    out.bands.push({k:'verify',pct:Math.min(p,dlPct)});
+    out.active.push('verify');
+    if(dlPct-p>PIPE_LAG) out.behind.push({k:'verify',n:Math.round(dlPct-p)});
+    out.bad=v.blocks_bad||0;
+  }
+  const ew=(st.files||[]).reduce((a,f)=>a+(f.written||0),0);
+  const es=(st.files||[]).reduce((a,f)=>a+(f.size||0),0);
+  if(es>0 && ew>0){
+    const p=Math.min(100, ew*100/es);
+    out.bands.push({k:'extract',pct:Math.min(p,dlPct)});
+    out.active.push('extract');
+    if(dlPct-p>PIPE_LAG) out.behind.push({k:'extract',n:Math.round(dlPct-p)});
+  }
+  return out;
+}
+function pipeInlineHtml(s, dlPct){
+  const st=lastStats;
+  if(!st||!st.active) return {bands:'',meta:'',tip:''};
+  const parts=[`${t('lane.download','downloading')} ${gb(st.downloaded)} / ${gb(st.total)} ${unit('GB')}`];
+  const v=st.verify;
+  if(v && v.blocks_total>0)
+    parts.push(`${t('lane.verify','verifying')} ${v.blocks_done}/${v.blocks_total} ${t('lane.blk','blk')}${v.blocks_bad?` · ${t('lane.bad','{n} bad',{n:v.blocks_bad})}`:''}`);
+  const ew=(st.files||[]).reduce((a,f)=>a+(f.written||0),0);
+  const es=(st.files||[]).reduce((a,f)=>a+(f.size||0),0);
+  if(es>0) parts.push(`${t('lane.extract','unpacking')} ${gb(ew)} / ${gb(es)} ${unit('GB')}`);
+  const g=pipeStages(dlPct, st);
+  const bands=g.bands.map(b=>`<b class="stg ${b.k}" style="width:${b.pct}%"></b>`).join('');
+  let words=[];
+  if(g.behind.length){
+    for(const b of g.behind) words.push(esc(b.k==='verify'
+      ?t('lane.behind.verify','verify {n}% behind',{n:b.n})
+      :t('lane.behind.extract','unpack {n}% behind',{n:b.n})));
+  }else if(g.active.length===2) words.push(esc(t('lane.keepup.both','verify and unpack keeping up')));
+  else if(g.active[0]==='verify') words.push(esc(t('lane.keepup.verify','verify keeping up')));
+  else if(g.active[0]==='extract') words.push(esc(t('lane.keepup.extract','unpack keeping up')));
+  if(g.bad) words.push(`<span class="bad">${esc(t('lane.bad','{n} bad',{n:g.bad}))}</span>`);
+  const meta=words.length?`<div class="dim pipemeta${g.behind.length?' lag':''}">${words.join(' · ')}</div>`:'';
+  return {bands, meta, tip:parts.join(' · ')};
+}
+function actSub(s){
+  const txt=actLine(s);
+  // §129 4b: when the attribution engine has a shortfall verdict for
+  // THIS job, say so in one clause right where the eye already is.
+  // "line" and "unknown" stay silent here - a row running at line
+  // speed needs no caveat, and a verdict still forming is not news.
+  const w=lastQ&&lastQ.whyslow;
+  const whyTxt=(s.status==='Downloading'&&w&&w.nzo_id===s.nzo_id
+    &&['provider','cpu','client','disk','limit','missing','fleet','knee','solecap'].includes(w.layer))
+    ?whyPhrase(w):'';
+  // ...and it is a CONTROL, not a remark. The panel that backs this
+  // sentence up - what the line can do, what the providers delivered,
+  // the per-provider rates, the disk write test - is in this row's
+  // drawer, and nothing on the row said so. Clicking the verdict opens
+  // it and scrolls to it. The silence rules above are unchanged: no
+  // chip on a row running at line speed, and none on a verdict still
+  // forming, so this cannot turn into a "still gathering evidence"
+  // badge on every row in the queue.
+  // The separator belongs to the phase text, not to the verdict: an
+  // activity with no sentence of its own (a plain fetch) would
+  // otherwise open the line with a bare "·".
+  const why=whyTxt?`${txt?'<span class="dim"> · </span>':''}<button type="button" class="whychip" title="${
+    escA(t('diag.open','Why is this slow? Open the evidence behind this verdict.'))
+  }" onclick="event.stopPropagation();openWhySlow(${jsArg(s.nzo_id)})"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>${whyTxt}</button>`:'';
+  // The tooltip carries the WHOLE line, whyslow clause included - the
+  // visible line ellipsizes to the column, and a tooltip that repeats
+  // only the two-word phase answers nothing the truncation asked.
+  const tip=[txt,whyTxt].filter(Boolean).join(' · ');
+  return (txt||why)?`<div class="dim actline" title="${escA(tip)}">${txt}${why}</div>`:'';
+}
+// §129 4b: the verdict phrase for a whyslow payload. Tokens and
+// numbers come from the daemon (serve/whyslow.rs); every sentence is
+// composed here so it is translatable. The detail is only ever a
+// server name, language-neutral by construction.
+function whyPhrase(w){
+  const d=w.detail?esc(String(w.detail).replace(/^(news|reader)\./,'')):'';
+  switch(w.layer){
+    case 'limit':return t('diag.layer.limit','held at your speed limit');
+    case 'line':return t('diag.layer.line','running at line speed');
+    case 'disk':return t('diag.layer.disk','storage is not keeping up');
+    case 'cpu':return t('diag.layer.cpu','this machine is at its CPU limit');
+    case 'client':return t('diag.layer.client','held up inside nzbfast (decode, verify or disk writes)');
+    case 'provider':return d?t('diag.layer.provider.host','{s} is the limit',{s:d})
+      :t('diag.layer.provider','your providers are the limit');
+    // TODO 312 item 3: OUR OWN cap, and the one verdict on this list
+    // whose remedy is a control on this page. Deliberately numberless,
+    // like every other arm here: the timeline replays past verdicts
+    // carrying only a layer and a token, so a sentence built out of
+    // this second's figures would be false the moment it was replayed.
+    // The numbers ride in the panel's receipts line, where they belong
+    // by the module's own rule.
+    case 'fleet':return t('diag.layer.fleet','held by the connection budget nzbfast set for itself, not by your providers');
+    // TODO 312 item 7: our own MEASUREMENT, which is neither the
+    // provider refusing nor the budget above taking. Detail is the host,
+    // exactly as the provider arm's is, and the sentence names it -
+    // "one of your providers" sends nobody anywhere, and on a
+    // multi-provider install it is the difference between a verdict a
+    // reader can act on and one they cannot. Numberless like every
+    // other arm here: the timeline replays past verdicts carrying only
+    // a layer and a token, so this second's figures would be false the
+    // moment they were replayed. They ride in the receipts line.
+    case 'knee':return d?t('diag.layer.knee.host','{s} is held at a connection limit nzbfast measured itself, not one your provider set',{s:d})
+      :t('diag.layer.knee','held at a connection limit nzbfast measured itself, not one your provider set');
+    // TODO 318: ONE server has this post and its PROVIDER caps it. Not
+    // the provider arm above, whose sentence invites switching away
+    // from the named host - here that host is the only one with the
+    // content, so switching away finishes nothing. Not the fleet or
+    // knee arms either: those are our own number and are fixed on this
+    // page, and no setting here lifts a provider's ceiling. Numberless
+    // like every other arm, for this list's standing reason - the
+    // timeline replays past verdicts carrying only a layer and a token,
+    // so this second's figures would be false the moment they were
+    // replayed. They ride in the receipts line.
+    case 'solecap':return d?t('diag.layer.solecap.host','{s} is the only one of your providers that still has this post, and it will not give any more connections right now',{s:d})
+      :t('diag.layer.solecap','only one of your providers still has this post, and it will not give any more connections right now');
+    // Not a layer of the stack at all: the run is asking for articles
+    // that are not there, and a miss costs a round trip and returns no
+    // bytes. Without this the same evidence read as a shaped provider,
+    // and the verdict named a host that was doing nothing wrong.
+    // ...and WHICH of the two situations that produce this identical
+    // picture, when the evidence licenses saying. A release grabbed the
+    // hour it pre'd 430s everywhere while the backbones fill in, and a
+    // taken-down one 430s everywhere forever; the reader's move is
+    // opposite in the two cases, and one sentence covering both told
+    // Gary neither. The daemon decides (serve/whyslow.rs missing_case)
+    // and only ever sends a token, so the claim and its bar live in one
+    // place and this stays a sentence.
+    case 'missing':{
+      const age=+w.post_unix>0?Math.max(0,Date.now()/1000-w.post_unix):0;
+      // The timeline replays past verdicts and carries no date with
+      // them, so each arm has a dateless form of the same claim.
+      if(d==='young') return age
+        ?t('diag.layer.missing.young.age','much of this post has not reached your providers yet - it was posted only {a} ago, so waiting may still finish it',{a:postAge(age)})
+        :t('diag.layer.missing.young','much of this post has not reached your providers yet - it was posted very recently, so waiting may still finish it');
+      if(d==='gone') return t('diag.layer.missing.gone','much of this post is missing on more than one provider and is too old to still be arriving - waiting will not help');
+      return t('diag.layer.missing','much of this post is missing, so the requests come back empty');
+    }
+  }
+  return t('diag.layer.unknown','still gathering evidence');
+}
+// A post's age for the sentences above. Coarse on purpose: the claim it
+// supports is "hours, not days" or the reverse, and a figure that
+// churned every second would read as precision this does not have.
+function postAge(secs){
+  // The counts are hoisted, not inlined: extract.js scrapes tn() with a
+  // COMMA-FREE count expression, so `Math.max(1,...)` inline would have
+  // dropped diag.age.min.one/.many out of every catalogue silently.
+  const mins=Math.max(1,Math.floor(secs/60));
+  if(secs<3600) return tn('diag.age.min',mins,'{n} minute','{n} minutes');
+  const hours=Math.round(secs/3600);
+  if(secs<48*3600) return tn('diag.age.hour',hours,'{n} hour','{n} hours');
+  const days=Math.round(secs/86400);
+  return tn('diag.age.day',days,'{n} day','{n} days');
+}
+// The label for wherever a line ceiling's provenance needs to travel
+// into a sentence - `fleet_bound`'s own doc states the limit plainly:
+// the fleet arithmetic is only ever as good as this anchor, and it may
+// be a figure the user TYPED rather than one anything measured. Shared
+// by the panel's bar and its receipts line, and by the server editor's
+// carry probe (`carryText` below), so the three cannot drift apart on
+// what "measured" versus "your line speed setting" means.
+function anchorSrcLbl(src){
+  return {measured:t('diag.src.measured','measured'),
+    line:t('diag.src.line','your line speed setting'),
+    // §210 (d): the mark is this machine's own link, not the line.
+    link:t('diag.src.link',"this machine's network link")}[src]||'';
+}
+// The panel itself: the verdict WITH its receipts. The three-layer gap
+// (line ceiling / what the providers delivered / right now), the
+// per-provider table where shaping is visible by inspection, and the
+// verdict timeline for this job. A bar is only drawn when its number
+// exists - absence renders as absence, never as a guess.
+function whyslowBlock(s){
+  const w=lastQ&&lastQ.whyslow;
+  if(!w||w.nzo_id!==s.nzo_id) return '';
+  // `hardware_src` can additionally be "bench" (a probe that beat the
+  // anchor), which `anchorSrcLbl` does not carry - `anchor_src` never
+  // is one, see whyslow.rs's `anchor()`.
+  const srcLbl=w.hardware_src==='bench'?t('diag.src.bench','probed'):anchorSrcLbl(w.hardware_src);
+  const bars=[
+    [t('diag.bar.now','right now'), +w.achieved_bps||0, ''],
+    [t('diag.bar.envelope','providers delivered'), +w.envelope_bps||0, ''],
+    [t('diag.bar.hardware','line ceiling'), +w.hardware_bps||0, srcLbl],
+  ].filter(b=>b[1]>0);
+  const mx=bars.reduce((a,b)=>Math.max(a,b[1]),1);
+  const barHtml=bars.length>=2?bars.map(([lbl,v,src])=>
+    `<div class="drow"><span class="dname dim" style="flex:0 0 150px">${lbl}</span>
+      <div class="bar"><i style="width:${(100*v/mx).toFixed(1)}%"></i></div>
+      <span class="dim mono nowrap">${fmtRate(v/1e6)}${src?` <span style="opacity:.7">(${src})</span>`:''}</span></div>`).join(''):'';
+  // Per-provider evidence: the per-connection rate is the column that
+  // makes shaping visible (one host at 2 MB/s per connection beside
+  // another at 40 needs no further argument).
+  const srv=(w.servers||[]).filter(x=>(x.budget||0)>0||(x.conns||0)>0);
+  const srvHtml=srv.length?`<div class="dsrv u-mt-6px">`+srv.map(x=>{
+    const marks=[];
+    if(x.refused) marks.push(t('diag.srv.refused','refused'));
+    if((x.missing_pct||0)>=0.5) marks.push(t('diag.srv.missing','{p}% missing',{p:(+x.missing_pct).toFixed(1)}));
+    if((x.reconnects||0)>0) marks.push(t('diag.srv.reconnects','{n} reconnects',{n:x.reconnects}));
+    return `<span>${esc(String(x.host).replace(/^(news|reader)\./,''))} <b>${x.conns}/${x.budget}</b> · ${
+      t('diag.srv.perconn','{r} per connection',{r:fmtRate((+x.per_conn_bps||0)/1e6)})}${
+      marks.length?` · <span class="bad">${marks.join(' · ')}</span>`:''}</span>`;
+  }).join('')+`</div>`:'';
+  const tl=(w.timeline||[]).slice(0,5);
+  const tlHtml=tl.length>1?`<div class="dim u-fs-sm_mt-5px">${
+    tl.map(e=>`${new Date(e.at_ms).toLocaleTimeString()} ${whyPhrase(e)}`).join(' · ')}</div>`:'';
+  // The id is the scroll target for the row's verdict chip (openWhySlow):
+  // one panel is open at a time by construction - the drawer only ever
+  // renders for openDrawer - so a fixed id cannot collide.
+  const open=JF_FOLD.why.has(s.nzo_id);
+  const tog=`<button class="ghost mini" style="margin:0;display:inline-flex;align-items:center;gap:4px" onclick="event.stopPropagation();jfFold('why',${jsArg(s.nzo_id)})">${svgIc('chevron-right','dchev'+(open?' open':''))} ${esc(t('hist.detail','Details'))}</button>`;
+  return `<div id="whyslowBlk" class="dsec u-fs-sm">
+    <div class="dhealth-row"><b>${t('diag.title','Why is this slow?')}</b> <span class="dim">${whyPhrase(w)}${
+      w.secs>5?` <span style="opacity:.7">(${t('diag.held','for {n}s',{n:w.secs})})</span>`:''}</span>${tog}</div>`+
+    (open?`<div class="dhealth-det">
+    ${barHtml}${srvHtml}${tlHtml}
+    <div class="dim" style="font-size:var(--fs-xs);margin-top:4px;opacity:.8">${
+      t('diag.receipts','waiting on decode or disk {b}% of the time · CPU {c}%',{b:(+w.blocked_pct||0).toFixed(0),c:(+w.cpu_pct||0).toFixed(0)})}${
+      // §108 option 2: the disk named without a pause in force. This
+      // verdict is a claim about the reader's hardware, so it carries
+      // the write test that produced it - and says plainly that nothing
+      // has stopped, which is the difference between this and the pause.
+      +w.storage_probe_ms>0?` · ${esc(t('diag.receipts.disk',
+        'a test write to the download folder took {s} s; the queue is still running',
+        {s:num(w.storage_probe_ms/1000,1)}))}`:''}${
+      // Same rule for the post verdict, and it matters more here: the
+      // "gone" sentence invites the reader to abandon a job. It ships
+      // the miss rate that opened the case, the post's own date, and
+      // how many UNRELATED upstreams are seeing the same gaps - five
+      // resellers of one backbone being one opinion, never five.
+      // TODO 312 item 3: the working behind a `fleet` verdict, and the
+      // module's rule that an asserted verdict travels with its
+      // evidence bites hardest here - this one asks the reader to
+      // change a setting, so it has to show why. Four numbers: what we
+      // opened, what their accounts allow, what one of those sockets
+      // measured, and what this line would want at that rate. The last
+      // is arithmetic and NOT a recommendation: it is only as good as
+      // the line ceiling in the bar above it, which is the same anchor
+      // and may be a figure the user typed - so the receipts line SAYS
+      // SO, in the same sentence, rather than leaving the reader to
+      // notice the bar's own label. Requiring a measured anchor instead
+      // was considered and rejected in `fleet_bound`'s own doc: a fleet
+      // the cap holds down measures its own cap, so a typed line is the
+      // only independent evidence such an install has at all.
+      w.layer==='fleet'?` · ${esc(t('diag.receipts.fleet',
+        'using {m} of the {n} connections your servers allow',
+        {m:+w.fleet_cap||0,n:+w.fleet_configured||0}))}${
+        +w.fleet_carry_bps>0?` · ${esc(t('diag.receipts.fleet.carry',
+          'each one carrying {r}, so this line would want about {i} of them',
+          {r:fmtRate((+w.fleet_carry_bps||0)/1e6),i:+w.fleet_implied||0}))}${
+          anchorSrcLbl(w.anchor_src)?` · ${esc(t('diag.receipts.fleet.anchor',
+            'line ceiling: {src}',
+            {src:anchorSrcLbl(w.anchor_src)}))}`:''}`:''}${
+        // TODO 275 item 7: and WHY the budget stopped where it did,
+        // when the answer is a provider rather than the rule. The
+        // governor holds the fleet at its first ceiling for the rest of
+        // a run in which any account refused it for capacity, and the
+        // four numbers above cannot say so - a budget of 50 on servers
+        // allowing 50 and one stood down from 100 read identically.
+        // Inside the `fleet` block and a SIBLING of the carry clause
+        // rather than nested in it. Inside, because this sentence
+        // qualifies the budget the fleet verdict just named and would
+        // be a non-sequitur under any other layer. A sibling, because
+        // the refusal explains the hold whether or not a carry has been
+        // measured yet, and the carry clause is gated on having one.
+        +w.fleet_refused?` · ${esc(t('diag.receipts.fleet.refused',
+          'a server refused more connections earlier in this download, so nzbfast is holding here instead of asking that account for more'))}`:''}`:''}${
+      // TODO 312 item 7: the working behind a `knee` verdict, on the
+      // same rule as the block above - this one also asks the reader to
+      // change something, so it has to show why. Four numbers: what our
+      // own auto-tune settled on, how many connections that is costing
+      // right now, how old the measurement is, and what one socket
+      // measured against what this line would want. The AGE is the
+      // receipt that matters most and the one the verdict's own bar is
+      // about: a knee inside its re-probe appointment never gets here.
+      // `postAge` and `diag.receipts.fleet.carry` are REUSED rather than
+      // re-spelled - the carry sentence is the identical claim, and 27
+      // catalogues already carry both.
+      w.layer==='knee'?` · ${esc(t('diag.receipts.knee',
+        'nzbfast measured {n} connections here {a} ago, and is opening {m} fewer than it otherwise would',
+        {n:+w.knee_at||0,a:postAge(Math.max(0,+w.knee_age_secs||0)),m:+w.knee_takes||0}))}${
+        +w.fleet_cap>0?` · ${esc(t('diag.receipts.knee.cap',
+          'your connection budget of {n} is not what is holding this back, so changing it will not help',
+          {n:+w.fleet_cap||0}))}`:''}${
+        +w.knee_carry_bps>0?` · ${esc(t('diag.receipts.fleet.carry',
+          'each one carrying {r}, so this line would want about {i} of them',
+          {r:fmtRate((+w.knee_carry_bps||0)/1e6),i:+w.knee_implied||0}))}${
+          anchorSrcLbl(w.anchor_src)?` · ${esc(t('diag.receipts.fleet.anchor',
+            'line ceiling: {src}',
+            {src:anchorSrcLbl(w.anchor_src)}))}`:''}`:''}`:''}${
+      w.layer==='missing'?` · ${esc(t('diag.receipts.missing',
+        '{p}% of the articles asked for came back empty',
+        {p:num(+w.missing_pct||0,1)}))}${
+        +w.post_unix>0?` · ${esc(t('diag.receipts.posted','posted {a} ago',
+          {a:postAge(Math.max(0,Date.now()/1000-w.post_unix))}))}`:''}${
+        +w.missing_backbones>1?` · ${esc(t('diag.receipts.backbones',
+          '{n} unrelated providers report the same gaps',{n:w.missing_backbones}))}`:''}${
+        // TODO 318 item 1: the fleet-wide rate above is an AVERAGE over
+        // servers that do not all hold the same spool, so on its own it
+        // reads as a post nobody has - 98%, 47% and 0.1% average to
+        // 85.1%. This clause is the number that says the post is
+        // completable, and it is the reason the daemon declines to say
+        // "waiting will not help" on the very evidence that used to
+        // license it. `missing_completable` is the DAEMON's decision,
+        // not a comparison made here: the bar for "most of it" lives in
+        // serve/whyslow.rs and this page must not grow a second one.
+        w.missing_completable&&w.missing_best_host?` · ${esc(t('diag.receipts.missing.best',
+          '{s} still has nearly all of it - only {p}% missing there',
+          {s:String(w.missing_best_host).replace(/^(news|reader)\./,''),p:num(+w.missing_best_pct||0,1)}))}`:''}`:''}${
+      // TODO 318: the working behind a `solecap` verdict, on the same
+      // always-shipped rule as the blocks above - and it matters as
+      // much here as it does for `gone`, because this sentence
+      // contradicts the miss rate sitting next to it. Four facts: how
+      // little of the post that one server is actually missing, how
+      // much of it the others have lost, what its provider granted
+      // against what was asked, and the provider's own words.
+      // GATED ON THE LIVE EVIDENCE, not on the layer alone (30 Aug 2026
+      // sweep). The verdict is majority-held and sticky for up to ~20 s
+      // after `sole_capped()` stops holding, while these numbers are
+      // recomputed fresh on every payload - so between the two the
+      // clause rendered the payload's zero defaults and told the user
+      // "only 0.0% of this post is missing there, against 85.1% across
+      // your providers", which is not a rounding artefact but a
+      // sentence asserting the opposite of the verdict carrying it. The
+      // two clauses beside it are already gated this way, and so is the
+      // remedy button for this same layer a dozen lines below; this one
+      // was the only member of the group left on the bare layer test.
+      w.layer==='solecap'&&w.sole_host?` · ${esc(t('diag.receipts.solecap',
+        'only {p}% of this post is missing there, against {f}% across your providers as a whole',
+        {p:num(+w.sole_missing_pct||0,1),f:num(+w.missing_pct||0,1)}))}${
+        +w.sole_asked>0?` · ${esc(t('diag.receipts.solecap.cap',
+          'it granted {g} of the {n} connections asked for',
+          {g:+w.sole_granted||0,n:+w.sole_asked||0}))}`:''}${
+        // The provider's own sentence, verbatim and untranslated - the
+        // same treatment the Providers card already gives a refusal
+        // line, and for the same reason: it is the thing the user can
+        // quote at their provider.
+        w.sole_said?` · ${esc(String(w.sole_said))}`:''}`:''}${
+      // TODO 313: some of this download's connections are working on
+      // the jobs behind it. Gated on the RECEIPT (`spill_lent`) and
+      // never on the layer, like every clause above it - a spill is
+      // live or it is not, and which layer whyslow currently blames
+      // says nothing about that. Off by default and always 0 until the
+      // `queue_spill` setting is turned on, so this clause simply never
+      // renders on an install that has not asked for it.
+      +w.spill_lent>0?` · ${esc(t('diag.receipts.spill',
+        '{n} of its connections are working on the jobs behind it while it waits',
+        {n:+w.spill_lent||0}))}`:''}</div>
+    ${
+    // TODO 275 item 7: no remedy button on a run a provider refused.
+    // The offer is "change the connection budget", and on this install
+    // raising it dials straight back into an account that has already
+    // said no - which is the one outcome worse than offering nothing.
+    // The sentence above still explains the hold, exactly as the
+    // `solecap` and `knee` blocks below still name their host on a tick
+    // whose own receipt has emptied.
+    w.layer==='fleet'&&!w.fleet_refused?`<div class="u-mt-6px"><button type="button" class="ghost" onclick="landOnRow('s_line_cap_fleet')">${
+      esc(t('diag.fleet.setting','Change the connection budget'))}</button> <span class="dim">${
+      esc(t('diag.fleet.setting.note','the new number applies from the next download; a per-server "Use exactly this many" in the server editor lifts it for that server alone'))}</span></div>`:''}
+    ${w.layer==='solecap'&&w.sole_host?`<div class="u-mt-6px"><button type="button" class="ghost" onclick="landOnServer(${jsArg(w.sole_host)})">${
+      esc(t('prov.refused.open','Open this server’s settings'))}</button> <span class="dim">${
+      esc(t('diag.solecap.note','This provider will not give more connections at once, and it is the only one of yours that still has this post - so switching to another provider will not finish it. A second connection slot on that account, or fewer of its connections spent elsewhere, is what would.'))}</span></div>`:''}
+    ${w.layer==='knee'&&w.knee_host?`<div class="u-mt-6px"><button type="button" class="ghost" onclick="landOnRow('ladderCard')">${
+      esc(t('diag.knee.remeasure','Measure this provider again'))}</button> <button type="button" class="ghost" onclick="landOnServer(${jsArg(w.knee_host)})">${
+      esc(t('prov.refused.open','Open this server’s settings'))}</button> <span class="dim">${
+      esc(t('diag.knee.note','Connection tuning measured this provider once and has capped downloads at what it found ever since. Measure it again, or set "Use exactly this many" in the server editor to use your own number instead.'))}</span></div>`:''}
+  </div>`:'')+`</div>`;
+}
+// §156 8(d): which scheduler hold is worth drawing. The banner answers
+// "why is nothing MOVING right now", a question the user only has when
+// there is something to move - and the daemon publishes the no-servers
+// hold whenever zero servers are enabled, queue or no queue. On a fresh
+// install that meant "Queue held" over an EMPTY queue, shouting past
+// the first-run checklist whose "Add a server" points at the very same
+// card. So noservers is suppressed while the queue is empty, and ONLY
+// noservers: disk and quota exist only once the user has set a limit
+// (never a fresh install) and carry live figures worth seeing before
+// the next job is queued, and a postproc hold with an empty visible
+// queue is a real state - jobs are finishing. Shared by the banner and
+// the header pill, so "held" never shows without the sentence that
+// explains it.
+function visibleHold(q){
+  const h=q&&q.hold;
+  if(h&&h.kind==='noservers'&&!qCount(q)) return null;
+  return h||null;
+}
+// Queue table renderer (runs each tick AND on drawer toggles). The
+// re-render is suppressed while a row is mid-drag or a drawer control has
+// focus - same guard idea as the schedule editor's :focus check.
+function renderQueue(){
+  const tb=document.querySelector('#queue tbody');
+  // `live` is every row the payload carried, the live ones a search
+  // missed included; `slots` is what the table lists.
+  const live=(lastQ&&lastQ.slots)||[], slots=qTableSlots(lastQ), mbps=lastMbps;
+  const qcard=document.getElementById('queueCard');
+  if(qcard) qcard.classList.toggle('is-empty', !qCount(lastQ) && !qSearch);
+  const freeGB=parseFloat(lastQ&&lastQ.diskspace1)||0;
+  // Same rule as History's clear button: it appears only when it has
+  // work to do. Above the drag guard with the numbers - a row leaving
+  // mid-drag must not leave a button offering to clear nothing.
+  const qc=document.getElementById('qClear');
+  if(qc) qc.style.display=qCount(lastQ)?'':'none';
+  // With fewer than five rows searching is pointless; the box returns at five, or while a filter is set.
+  const qsi=document.getElementById('qSearch');
+  if(qsi) qsi.style.display=(qCount(lastQ)<5&&!qSearch)?'none':'';
+  paintPauseHint();
+  paintQueueFree();
+  // The queue-wide forecast comes off the header now. It used to be
+  // summed here over every slot, which a PAGE cannot do - and the
+  // banner below names a figure ("this queue needs about N GB"), so a
+  // sum over 250 of 15,000 rows would have been a wrong number, not a
+  // cautious one. The daemon sums it on its own walk, per row, with the
+  // same arithmetic each row's amber space chip uses.
+  const needBytes=(lastQ&&+lastQ.space_need_bytes)||0;
+  const qs=document.getElementById('qspace');
+  if(qs){
+    const hold=visibleHold(lastQ);
+    // A scheduler hold outranks the forecast: it is why nothing is
+    // MOVING right now, with the live numbers, where the user is
+    // already looking. The daemon composed only the facts; the sentence
+    // is built here so it reads in the user's language.
+    if(hold){
+      qs.style.display='';
+      qs.textContent='⚠ '+(hold.kind==='disk'
+        ? t('queue.hold.disk','Queue held: {free} GB free is below your {min} GB minimum. Downloads start again as soon as space is freed.',{free:(+hold.a).toFixed(1),min:(+hold.b).toFixed(1)})
+        : hold.kind==='postproc'
+        ? t('queue.hold.postproc','Queue held: {n} download(s) are still finishing (verify, repair, unpack). The next download starts as soon as one completes.',{n:(+hold.a).toFixed(0)})
+        // §154. Its own branch, not the fallthrough: the last arm is the
+        // quota sentence, so a new kind that skipped this would tell the
+        // user their quota was spent when they simply have no server.
+        : hold.kind==='noservers'
+        ? t('queue.hold.noservers','Queue held: no Usenet server is turned on. Downloads start as soon as you add one, or switch an existing one back on.')
+        : t('queue.hold.quota','Quota spent: {used} of {cap} GB this period. Only Force items download until it rolls over.',{used:(+hold.a).toFixed(1),cap:(+hold.b).toFixed(1)}));
+      // The control that answers the sentence, beside the sentence. The
+      // setting that decided this is two cards deep in Settings, and a
+      // banner that names a limit without offering to change it makes
+      // the reader go hunting for the row we already know the id of.
+      // Built as a node, not markup, so the sentence above stays
+      // textContent.
+      // A postproc hold has no setting behind it - it clears on its
+      // own the moment a finishing job parks, so it gets no button.
+      if(hold.kind!=='postproc'){
+        const gb=document.createElement('button');
+        gb.className='ghost mini'; gb.style.marginInlineStart='8px';
+        if(hold.kind==='disk'){
+          gb.textContent=t('queue.hold.disk.btn','Change the minimum');
+          gb.title=t('queue.hold.disk.btn.title','Open the Minimum free space setting.');
+          gb.onclick=()=>landOnRow('s_min_free');
+        }else if(hold.kind==='noservers'){
+          // The whole card, not a row: there is no server row to land
+          // on yet, and this is the same target the first-run checklist
+          // sends "Add a server" to.
+          gb.textContent=t('queue.hold.noservers.btn','Add a server');
+          gb.title=t('queue.hold.noservers.btn.title','Open the Servers settings.');
+          gb.onclick=()=>goSetting('servers');
+        }else{
+          gb.textContent=t('queue.hold.quota.btn','Change the quota');
+          gb.title=t('queue.hold.quota.btn.title','Open the Download quota setting.');
+          gb.onclick=()=>landOnRow('s_quota');
+        }
+        qs.appendChild(gb);
+      }
+      // Force is the way past a spent quota (a full disk it cannot
+      // help - the bytes have nowhere to land either way), and the row
+      // button that does it is right there once you know to look.
+      if(hold.kind==='quota' && slots.length){
+        const fb=document.createElement('span');
+        fb.className='dim'; fb.style.marginInlineStart='8px';
+        fb.textContent=t('queue.hold.quota.force','Use ⏫ on a row to run it anyway.');
+        qs.appendChild(fb);
+      }
+    } else {
+      // A 100 MB floor so the banner cannot flap on a near-exact fit.
+      const short=needBytes-freeGB*1e9>1e8;
+      qs.style.display=short?'':'none';
+      if(short) qs.textContent='⚠ '+t('queue.space.banner','This queue needs about {need} GB on the download disk, which has {free} GB free. Jobs that unpack after downloading will fail unless space is freed.',{need:(needBytes/1e9).toFixed(1),free:freeGB.toFixed(1)});
+    }
+  }
+  // Guard only the controls a re-render would actually yank mid-use:
+  // guarding ANY focus froze all live queue updates for keyboard users
+  // whose focus naturally rests on a row or button between actions.
+  if(qDragging||document.querySelector('#queue tbody select:focus, #queue tbody input:focus, #qselbar :focus')) return;
+  // §129 2f: selection tracks the queue - a row that left (finished,
+  // deleted elsewhere) leaves the Set too, so a later bulk op cannot
+  // act on ids the user can no longer see. And only when this page
+  // could have contained it - a row past the window has not left.
+  if(!qTruncated(lastQ))
+    for(const id of [...qSel]) if(!slots.some(s=>s.nzo_id===id)) qSel.delete(id);
+  // Cumulative ETA: each item finishes once everything downloading BEFORE
+  // it has drained the line. Download order is NOT visual row order -
+  // pick_job runs Force/High first, then queue order within a priority,
+  // and deferred (slow) jobs run only when nothing else can. Paused items
+  // are skipped by the picker, so they neither wait nor make others wait.
+  const prioRank={Force:2,High:1,Normal:0,Low:-1};
+  // Over `live`, so a downloading row a search hides still heads the
+  // line for the rows the search shows.
+  const runnable=live
+    .map((s,i)=>({s,i,left:parseFloat(s.mbleft)||0}))
+    .filter(x=>x.s.status==='Downloading'||x.s.status==='Queued')
+    .sort((a,b)=>{
+      // Downloading is already the head of the line; then deferred last,
+      // then higher priority, then original queue order.
+      const ad=a.s.status==='Downloading', bd=b.s.status==='Downloading';
+      if(ad!==bd) return ad?-1:1;
+      if(!!a.s.deferred!==!!b.s.deferred) return a.s.deferred?1:-1;
+      const pr=(prioRank[b.s.priority]??0)-(prioRank[a.s.priority]??0);
+      return pr||a.i-b.i;
+    });
+  const finishMb={}; let acc=0;
+  for(const x of runnable){ acc+=x.left; finishMb[x.s.nzo_id]=acc; } // inclusive of self
+  const qIdxs=slots.filter(x=>x.status!=='Downloading'&&!isTail(x)).map(x=>x.index||0);
+  const firstQ=qIdxs.length?Math.min(...qIdxs):0, lastIdx=qCount(lastQ)-1;
+  const showReorder = qIdxs.length > 1 || (qSearch && qCount(lastQ) > 1);
+  setHtml(tb, slots.map((s,i)=>{
+    // A downloading row's ETA is its OWN bytes over its OWN rate; only a
+    // queued row is estimated from the line (everything ahead of it, over
+    // the whole line's rate). See jobEta.
+    // Under a search the rows it hid are still ahead of a queued one,
+    // and this page cannot sum what it was not sent - so a queued row
+    // says "-" rather than an estimate that leaves them out.
+    const cum=qSearch?undefined:finishMb[s.nzo_id], est=jobEta(s,mbps,cum);
+    const dl=s.status==='Downloading', pz=s.status==='Paused', tail=isTail(s), open=openDrawer===s.nzo_id;
+    // U1: the write-out tail gets the plain "not stuck" ETA tooltip.
+    const wtail=tail&&(s.finishing||s.status==='Moving');
+    // Per-item controls: stop (active) / remove only (finishing) /
+    // pause·force·remove (queued).
+    //
+    // A finishing row gets the queued set until it is asked for by name,
+    // and every one of those controls was a lie on it: pause and the
+    // priority buttons act on a download that is over, and ⏫ promotes a
+    // job that is already leaving the queue. Removal stays - stopping a
+    // repair or an unpack is a legitimate thing to want, and now that
+    // the row says which of the two it is, it is an informed choice.
+    // TODO 309(b) [copy]: the row's own pause_cost tells this hover hint
+    // the same thing stopJob()'s confirm already knows below - a set that
+    // unpacks as it arrives leaves nothing on disk for a re-add to pick
+    // up, so the generic "picks up from it" promise is false on exactly
+    // the rows the confirm already carves its own wording out for.
+    const stopTitle = (s.pause_cost && s.pause_cost.kind==='refetch')
+      ? t('queue.stop.title.refetch','Stop this download: it unpacks as it arrives, so nothing on disk can be picked up again - the {gb} GB already fetched would be fetched from the start.',{gb:pauseCostGB(s.pause_cost)})
+      : t('queue.stop.title','Stop this download: partial data stays on disk, and adding the same NZB again picks up from it');
+    // A forced row gets the way OUT of Force beside its other controls: on
+    // the downloading row next to stop, and on a queued one in place of the
+    // up-arrow that would only write the priority it already has.
+    const ctl = dl
+      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini qact-del" title="${escA(stopTitle)}" data-snd="remove" onclick="stopJob(${jsArg(s.nzo_id)})">${svgIc('close')} ${t('queue.stop','stop')}</button>`
+      : tail
+      ? `<button class="ghost mini qact-del" title="${escA(t('queue.remove.finishing.title','Remove this job. It has already downloaded - this stops the work it is finishing and drops it from the queue.'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`
+      : `<button class="ghost mini qact-primary" title="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" aria-label="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" data-snd="${pz?'on':'off'}" onclick="qOp(${jsArg(pz?'resume':'pause')},${jsArg(s.nzo_id)})">${svgIc(pz?'play':'pause')}</button>`+
+        // A held duplicate gets the same button with its NAME on it.
+        // Force is the whole escape hatch from a hold, and a user looking
+        // at a row that says "held (duplicate)" and will not start has
+        // no way to know that - one reported hunting for "that blue
+        // icon". The label costs a little width on the rows that are
+        // stuck and says nothing on the rows that are not.
+        (isForced(s)
+          ? unforceBtn(s)
+          : dupHeld(s)
+          ? `<button class="ghost mini" title="${escA(t('queue.dup.force.title','Download this copy anyway: it releases the duplicate hold and starts this job next.'))}" data-snd="top" onclick="forceJob(${jsArg(s.nzo_id)})">${svgIc('force')} ${esc(t('queue.dup.force','download anyway'))}</button>`
+          : `<button class="ghost mini" title="${escA(t('queue.force.title','Download this next (force: starts even while paused)'))}" aria-label="${escA(t('queue.force.title','Download this next (force: starts even while paused)'))}" data-snd="top" onclick="forceJob(${jsArg(s.nzo_id)})">${svgIc('force')}</button>`)+
+        // Buttoned reorder beside the drag: drag does not exist on touch,
+        // and the only hint for it lives in a hover tooltip.
+        (showReorder
+          ? `<button class="ghost mini" title="${escA(t('queue.up.title','Move up the queue'))}" aria-label="${escA(t('queue.up.title','Move up the queue'))}" data-snd="up"${(!qSearch&&(s.index||0)<=firstQ)?' disabled':''} onclick="qMove(${jsArg(s.nzo_id)},-1)">${svgIc('arrow-up')}</button>`+
+            `<button class="ghost mini" title="${escA(t('queue.down.title','Move down the queue'))}" aria-label="${escA(t('queue.down.title','Move down the queue'))}" data-snd="down"${(!qSearch&&(s.index||0)>=lastIdx)?' disabled':''} onclick="qMove(${jsArg(s.nzo_id)},1)">${svgIc('arrow-down')}</button>`
+          : '')+
+        `<button class="ghost mini qact-del" title="${escA(t('queue.remove.title','Remove from the queue'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`;
+    // §129 3e: the live storage pause, if one is holding. Read off the
+    // whole-queue payload rather than the slot, because the pause is the
+    // queue's and only names the job it happened to.
+    const sp=lastQ&&lastQ.storage_pause;
+    // The 🔑 badge looked exactly like a button and was not one: the only
+    // way in was to open the row and find "Set password" in the drawer.
+    // It is the button it looks like now - same unlockJob the drawer and
+    // the history row call, stopPropagation so it does not just fold the
+    // row open instead.
+    const defer=(s.password_needed?` <button class="ghost mini warn" title="${escA(t('queue.pwneeded.title2','This archive is password-protected. Enter the password here - the download keeps running, and with the password it unpacks in one pass.'))}" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">${svgIc('key')} ${t('queue.pwneeded','needs a password')}</button>`:'')+
+      // The watchdog tried this job, got nowhere, and moved it to the
+      // back of the queue - and until 26 Aug 2026 the row said so in a
+      // dim `title=` tooltip that nothing invites you to hover and that
+      // a touch device cannot show at all. Measured live 25 Aug: the
+      // engine benched four jobs in twenty minutes, each with a precise
+      // reason in the daemon log, and every one of them read on the
+      // dashboard as an untouched "Queued 0%" ("i dont feel like its
+      // trying"). It IS a control now, the whyslow row-clause treatment
+      // exactly: a `button.whychip` that opens this row's drawer and
+      // lands on the daemon's own sentence.
+      //
+      // The label carries the AGE and never a claim about speed. Two of
+      // the three watchdog arms are not about slowness at all - one
+      // fires when a server grants no connection, one when every answer
+      // comes back missing - so the old "deferred (slow)" was a second
+      // vocabulary drifting away from the daemon's words. The age is
+      // what answers the actual question: `deferred` is scheduling
+      // state that a later run does not clear, so the flag alone dates
+      // itself and says nothing about it.
+      //
+      // Not on the ACTIVE row: whyslow owns that row's diagnostic, and
+      // the flag is legitimately stale there - measured on the live
+      // daemon 26 Aug 2026, a job sat Downloading with `deferred` still
+      // true from a bench hours earlier, wearing the badge while it ran.
+      (s.deferred&&!dl?` <span class="dim">· </span><button type="button" class="whychip" title="${
+        escA(t('queue.benched.title','This job was tried and moved to the back of the queue. Open the row for the reason.'))
+      }" onclick="event.stopPropagation();openDefer(${jsArg(s.nzo_id)})"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>${
+        s.defer_at>0
+          ? t('queue.benched','tried {t} ago',{t:fmtEta(Math.max(1,Math.round(Date.now()/1000-s.defer_at)))})
+          : t('queue.benched.plain','tried, set aside')
+      }</button>`:'')+
+      // §129 3e: this is the row the storage stall happened to. The
+      // header pill says the queue is paused; only this line says which
+      // download it stopped, and the tooltip carries the numbers behind
+      // the claim.
+      (sp&&sp.nzo_id===s.nzo_id?` <span class="warn" title="${escA(storageEvidence(sp))}">· ${t('queue.storage.row','paused: output storage is not keeping up')}</span>`:'')+
+      // Spotted in the NZB's file list at add time: this post is packed
+      // in a format we have no unpacker for, so it will arrive complete
+      // and still packed. Better said now than after the download.
+      (s.zip_packed?` <span class="warn" title="${escA(t('queue.zip.title','This post is zip-packed. Store and deflate zips are unpacked automatically, an encrypted one too when the job has a password; an unusual compression method is left in the output folder for you to unpack.'))}">· ${t('queue.zip','zip-packed')}</span>`:'')+
+      (s.prefetching?` <span class="ok" title="${escA(t('queue.prefetch.title',"Servers the active download can't use are already fetching this job - it finishes here or hands its progress over via the journal"))}">· ${t('queue.prefetching','prefetching')}${s.prefetched_mb?' '+fmtMB(s.prefetched_mb):''}</span>`:'')+
+      // Unpack-space preflight: this shape lands its archive parts on
+      // disk and unpacks after the download, so it needs room for the
+      // parts plus the extracted files - and the daemon says the output
+      // disk is short. Said the moment the shape is known, not at 96%.
+      (s.space_short>0?` <span class="warn" title="${escA(t('queue.space.title','This set unpacks after the download, so the disk must hold the archive parts plus the extracted files - about {gb} GB more than is free right now. Free some space before the download finishes, or the unpack will fail.',{gb:(s.space_short/1e9).toFixed(1)}))}">· ${t('queue.space','low disk for unpack')}</span>`:'')+
+      // §282 item 12: something has CONCLUDED this download cannot
+      // finish, which is a different claim from the advisory badge
+      // below it and is the one the user was never told. The row says
+      // so; opening the row is where the reason and the switch are.
+      (s.alt_offer?` <span class="bad" title="${escA(t('queue.alt.title','This download cannot finish. Open the row for the reason, and to switch to another copy if one is being held.'))}">· ${t('queue.alt','cannot finish')}</span>`:'')+
+      // What the servers said about this post before the download
+      // started (§77). Advisory: it colours the row, it never holds
+      // the job back on its own.
+      healthBadge(s.health)+
+      // TODO 304 stage 2: what retention insurance is doing to this row.
+      // After the health dot deliberately - the health verdict is about
+      // the POST and colours the row, this is about an errand of ours.
+      insChip(s);
+    const pzLabel=dupHeld(s)
+      ? `<span class="dim" title="${escA(t('queue.dup.title2','An equivalent release is already downloaded or queued: this copy is held, not stuck. Download it anyway with ⏫, or open the row and give it a priority - either one releases the hold.')+(s.duplicate_key?` [${s.duplicate_key}]`:''))}">· ${t('queue.dup','held (duplicate)')}</span>`
+      : `<span class="dim">· ${t('status.paused','paused')}</span>`;
+    // Truth-audit I: identName() and the Smart Folder rule badge on the
+    // QUEUE row, not just in history. A retried obfuscated job already
+    // knows its canonical name - it survived the retry on the record -
+    // and still showed nothing but a hash for the whole of its second
+    // download; a rule that moved the job to another category never said
+    // so anywhere. Same helpers as the history row, so the two lists
+    // read alike.
+    // The phase word beside the name, and again in the ETA column in
+    // place of a time. A finishing job has no bytes left to divide by a
+    // rate, so the cumulative-ETA arithmetic above skips it entirely -
+    // and "-" there said nothing about why a row at 100% was still on
+    // the page.
+    // §129: a lane row's word is "Finishing" - the activity sub-line
+    // already carries the localized stage token, so the status chip
+    // says what the ROW is rather than repeating the stage twice.
+    const tailWord=tail?esc(s.finishing?t('queue.state.finishing','Finishing'):tStatus(s.status)):'';
+    // An active row whose activity is a pipeline phase, not a fetch:
+    // nothing is on the wire, so bytes-over-rate has no answer and the
+    // ETA cell showed a number that could only mislead (or ∞). Say the
+    // phase instead - same words actLine puts under the bar, no second
+    // vocabulary. Fetch-shaped stalls (connecting, waiting, capacity)
+    // keep the time: the download is still the thing being waited on.
+    const actWord=dl&&['verifying','repairing','extracting'].includes(s.activity)
+      ?actLine(s)
+      // finalizing's actLine is now a whole sentence (tailwrite); the
+      // cell keeps the short word.
+      :dl&&s.activity==='finalizing'?t('queue.act.finalizing','moving files')
+      :dl&&s.activity==='indexwait'?t('queue.act.indexwait.short','index busy'):'';
+    // §129 2f: the checkbox renders its state straight from the Set, so
+    // selection survives every setHtml tbody re-render by construction.
+    const selBox=`<td class="selcol" onclick="selCellClick(event,'q',this)" ondblclick="event.stopPropagation()"><input type="checkbox" class="rowsel" data-sel="${s.nzo_id}"${qSel.has(s.nzo_id)?' checked':''} onclick="selClick(event,'q',this)" aria-label="${escA(t('sel.row','Select {name}',{name:s.filename||s.name}))}"></td>`;
+    const pipe0={bands:'',meta:'',tip:''};
+    const isPaused = pz || (paused && !dl && !tail && !isForced(s));
+    // While the disk unpack ladder runs the download is over, so a bar
+    // parked at 100% says nothing. Once the unpack has a byte total, the
+    // bar and its label follow the unpack instead.
+    const up=s.activity==='extracting'?s.unpack:null;
+    const unpacking=!!(up&&up.total>0);
+    const pct = unpacking
+      ? Math.max(0, Math.min(100, Math.floor(100*(+up.done||0)/up.total)))
+      : Math.max(0, Math.min(100, Math.round(+s.percentage || 0)));
+    const pipe=dl&&!unpacking?pipeInlineHtml(s,pct):pipe0;
+    // Paused is already the ETA cell's word; saying it again under the bar
+    // only made the row two lines tall.
+    const pstate=(!dl&&!tail&&!isPaused&&!dupHeld(s))?`<div class="pstate">${esc(t('status.Queued','Queued'))}</div>`:'';
+    return `<tr class="qrow${open?' open':''}" data-id="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}">${selBox}<td>${esc(s.filename||s.name)}${tail?'':forceChip(s)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.cat)}${ruleBadge(s)}${pz?' '+pzLabel:''}${tail?` <span class="dim">· ${tailWord}</span>`:''}${defer}</td><td class="nowrap numcol">${fmtMB(s.mb)}</td>
+      <td class="nowrap dim numcol"${tail?` title="${escA(t('queue.left.done','nothing left to download - every byte is in; this row is finishing'))}"`:''}>${tail?'-':fmtMB(s.mbleft)}</td><td class="nowrap mono numcol" title="${escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):isPaused?t('status.Paused','Paused'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'))}">${tail?`<span class="dim">${tailWord}</span>`:actWord?`<span class="dim">${actWord}</span>`:isPaused?`<span class="dim">${esc(t('status.Paused','Paused'))}</span>`:est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity)}</td>
+      <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="progrow"><div class="bar${isPaused?' is-paused':''}${pipe.bands?' has-stg':''}"><i style="width:${pct}%"></i>${pipe.bands}</div><span class="pct">${pct}%</span></div>${pipe.meta}${pstate}${actSub(s)}</td>
+      <td class="nowrap u-ta-end">${ctl}</td></tr>`+
+      (open?`<tr class="drawer"><td colspan="7">${drawerHtml(s)}</td></tr>`:'');
+  }).join('')||(qSearch?`<tr><td colspan="7" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
+    :`<tr><td colspan="7" class="dim"><button type="button" class="idlepick" title="${
+      escA(t('queue.empty.nzblnk','An nzblnk link works too: paste it anywhere on this page.'))}">${
+      t('queue.empty.drop','Nothing downloading. Drop a .nzb anywhere, or click here to choose one.')}</button></td></tr>`));
+  updateSelBar('q');
+  // Say what is being withheld rather than just stopping - a
+  // queue that ends silently at 250 of 15,000 reads as lost downloads.
+  // Same pager as history's, and for the same reason: the window is a
+  // real request to the daemon, which builds only the rows inside it.
+  // Under a search the pager pages the MATCHES, and says how many of
+  // the queue matched even when they all fit.
+  const qmore=qMatched(lastQ)-slots.length;
+  setHtml('queueMore', (qmore>0
+    ? `<button class="ghost mini" onclick="qShowMore()">${esc(
+        t('queue.more','show {n} more of {total}',{n:Math.min(QUEUE_PAGE,qmore),total:qMatched(lastQ)}))}</button>`
+    : '')+(qSearch&&qMatched(lastQ)
+    ? `${qmore>0?' · ':''}<span class="dim">${esc(t('queue.search.count','{n} of {total} match',{n:qMatched(lastQ),total:qCount(lastQ)}))}</span>`
+    : ''));
+  restoreKbdFocus();
+}
+// Detail drawer body: live per-file progress + verify + per-server
+// contribution for the ACTIVE download; identity + priority control for
+// queued items. Rebuilt from lastStats each tick while open.
+// ---- Run state: stop and restart -----------------------------------
+//
+// The settings above have said "applies after restart" for a long time
+// while offering no way to restart, which meant a terminal. Both actions
+// POST (see api()'s note): stopping the engine from a link prefetch would
+// be a poor joke.
+function showStopped(title, body){
+  document.getElementById('stoppedTitle').textContent=title;
+  document.getElementById('stoppedBody').innerHTML=body;
+  document.getElementById('stopped').classList.add('on');
+  // Terminal: the daemon is gone and the page behind this is now a
+  // museum piece, so the keyboard stays in here with the only button
+  // that does anything.
+  modalOpen(document.querySelector('#stopped .box'));
+}
+async function stopDaemon(btn){
+  if(!confirm(t('stop.confirm','Stop nzbfast?\n\nAnything downloading stops and picks up where it left off next time you start it.'))) return;
+  await busy(btn,t('busy.stopping','Stopping…'), async()=>{
+    const j=await api('shutdown','',undefined,true);
+    if(j && j.status===false){ toast(tErr(j.error)||j.error||t('err.rejected','rejected'),true); return; }
+    showStopped(t('stop.done.title','nzbfast has stopped'),
+      esc(t('stop.done.body','Start it the way you normally do and this page will work again. If it runs under Docker or as a service, it has probably restarted already.')));
+  });
+}
+async function restartDaemon(btn){
+  if(!confirm(t('restart.confirm','Restart nzbfast?\n\nAnything downloading stops and picks up where it left off.'))) return;
+  await busy(btn,t('busy.restarting','Restarting…'), async()=>{
+    const j=await api('restart_daemon','',undefined,true);
+    if(j && j.status===false){
+      // The one platform that cannot do this in place.
+      if(j.error==='restart-unsupported'){
+        document.getElementById('restartNote').textContent=
+          t('restart.windows','Not available on Windows - use the nzbfast icon in the system tray.');
+        return;
+      }
+      toast(tErr(j.error)||j.error||t('err.rejected','rejected'),true);
+      return;
+    }
+    showStopped(t('restart.wait.title','Restarting…'),
+      esc(t('restart.wait.body','This page reloads by itself once nzbfast is back.')));
+    // Poll until it answers again, then reload. Bounded: if it does not
+    // come back, say so rather than spinning forever.
+    for(let i=0;i<40;i++){
+      await new Promise(r=>setTimeout(r,1000));
+      try{
+        const r=await fetch(`/api?mode=version&output=json`, {headers: authHeaders(key, false)});
+        if(r.ok){ location.reload(); return; }
+      }catch(e){/* still down */}
+    }
+    showStopped(t('restart.slow.title','nzbfast has not come back'),
+      esc(t('restart.slow.body','It did not answer within 40 seconds. Check the terminal or log it was started from.')));
+  });
+}
+

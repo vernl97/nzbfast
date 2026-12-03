@@ -533,6 +533,14 @@ pub fn import(ini_path: &Path, out_path: &Path, force: bool, arr: bool) -> Resul
     Ok(())
 }
 
+// The dashboard's source is split (web/dashboard.html + web/dashboard/**),
+// and a test below reads the assembled page. This crate sits below
+// nzbfast-api, so it borrows the one assembler by path, not by dependency.
+#[cfg(test)]
+#[path = "../../nzbfast-api/src/dashinclude.rs"]
+#[allow(dead_code)]
+mod dashinclude;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -937,7 +945,11 @@ enable = 1
     /// value, quoted or not; the stored type is ARR_PRESET's to state.
     #[test]
     fn the_arr_preset_matches_the_dashboard_card() {
-        let page = include_str!("../../../web/dashboard.html");
+        let page = super::dashinclude::assemble_dir(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),
+        )
+        .expect("web/dashboard.html and its parts");
+        let page = page.as_str();
         let start = page
             .find("{id:'arr',")
             .expect("the dashboard lost its arr role - this test reads it");

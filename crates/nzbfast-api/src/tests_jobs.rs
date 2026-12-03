@@ -1465,10 +1465,10 @@ fn a_history_sweep_deletes_only_what_search_names() {
 /// there for the other.
 #[test]
 fn the_dashboards_header_sweeps_carry_the_history_search() {
-    let dash = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/dashboard.html"),
+    let dash = crate::dashinclude::assemble_dir(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),
     )
-    .expect("web/dashboard.html");
+    .expect("web/dashboard.html and its parts");
     assert!(
         dash.contains("function histClearSearch()"),
         "histClearSearch moved or was renamed - the two sweeps below build their \

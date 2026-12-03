@@ -30,7 +30,9 @@
 const fs = require('fs');
 const vm = require('vm');
 
-const page = fs.readFileSync(process.argv[2] || (__dirname + '/dashboard.html'), 'utf8');
+const page = process.argv[2]
+  ? fs.readFileSync(process.argv[2], 'utf8')
+  : require('./dashboard/assemble.js').assemble();
 
 function lift(name) {
   const at = page.indexOf('function ' + name + '(');

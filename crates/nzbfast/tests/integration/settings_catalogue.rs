@@ -2837,7 +2837,7 @@ fn mem_limit_is_restart_only_and_the_surface_says_so() {
     // now (and this is what does) - a restart note with no way to see
     // the running value leaves the user unable to tell whether their
     // change has landed, which is the shape the handoff reported.
-    let dash = include_str!("../../../../web/dashboard.html");
+    let dash = &*crate::dashboard_page();
     let row = dash
         .split("data-i18n=\"set.perf.mem\"")
         .nth(1)
@@ -2877,7 +2877,7 @@ fn mem_limit_is_restart_only_and_the_surface_says_so() {
 /// to it the day it lands.
 #[test]
 fn every_role_preset_row_is_a_real_setting_on_its_own_control() {
-    let dash = include_str!("../../../../web/dashboard.html");
+    let dash = &*crate::dashboard_page();
     let at = dash
         .find("function roleDefs(){")
         .expect("roleDefs() has moved or been renamed in the dashboard");

@@ -381,8 +381,15 @@ fail = 0
 PAGES = []
 for page in ('web/dashboard.html', 'web/wall.html', 'web/login.html'):
     try:
-        PAGES.append(open(page, encoding='utf-8').read())
-    except OSError as e:
+        if page == 'web/dashboard.html':
+            # Split source (web/dashboard.html + web/dashboard/**): read
+            # the page as it ships.
+            sys.path.insert(0, 'web/dashboard')
+            from assemble import assemble
+            PAGES.append(assemble('web'))
+        else:
+            PAGES.append(open(page, encoding='utf-8').read())
+    except (OSError, ValueError) as e:
         fail += 1
         print(f'  PARSED-PH cannot read {page}: {e} (run from the repo root)')
 # What the byte-identity arm holds: the hand-pinned keys plus every

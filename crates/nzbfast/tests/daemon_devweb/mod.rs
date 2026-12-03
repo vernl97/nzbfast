@@ -138,6 +138,22 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
         std::fs::write(web.join(name), format!("{src}\n<!-- {mark} -->\n")).unwrap();
     };
     marked("dashboard.html", "DISK-DASHBOARD-V1");
+    // The dashboard's source is split: the shell above names its parts
+    // under web/dashboard/, and the override assembles them off disk too.
+    // One part carries its own mark, so arm 2 can tell a part came from
+    // the dev directory and not only the shell.
+    for sub in ["css", "js"] {
+        let from = repo_web.join("dashboard").join(sub);
+        let to = web.join("dashboard").join(sub);
+        std::fs::create_dir_all(&to).unwrap();
+        for e in std::fs::read_dir(&from).unwrap() {
+            let e = e.unwrap();
+            std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
+        }
+    }
+    let part = web.join("dashboard/js/i18n-loader.js");
+    let body = std::fs::read_to_string(&part).unwrap();
+    std::fs::write(&part, format!("{body}// DISK-PART-V1\n")).unwrap();
     marked("ui-tokens.html", "DISK-TOKENS-V1");
     std::fs::write(web.join("i18n/fr.json"), "{\"disk\":\"FR-V1\"}").unwrap();
     std::fs::write(web.join("site.webmanifest"), "{\"disk\":\"MANIFEST-V1\"}").unwrap();
@@ -159,6 +175,10 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
             "the dashboard did not come from disk"
         );
         assert_ne!(dash, embedded_dash, "the served page did not change");
+        assert!(
+            dash.contains("DISK-PART-V1") && !dash.contains("<!--#include "),
+            "the dashboard's parts were not assembled from disk"
+        );
         assert!(
             dash.contains("DISK-TOKENS-V1"),
             "the shared design tokens did not come from disk"

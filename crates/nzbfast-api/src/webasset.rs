@@ -183,16 +183,15 @@ impl ShellKey {
 
     /// The page this key describes, substitutions and all.
     fn render(&self) -> String {
-        let (rel, embedded) = match self.page {
-            Shell::Dashboard => ("dashboard.html", DASHBOARD_HTML),
-            #[cfg(feature = "indexer")]
-            Shell::Wall => ("wall.html", WALL_HTML),
-            Shell::Login => ("login.html", LOGIN_HTML),
-        };
         // DEV-ONLY: with NZBFAST_DEV_WEB_DIR exported this re-reads the
         // page from disk on every request, so an edit is a reload. Unset
         // it borrows the compiled-in `&'static str` and costs nothing.
-        let src = devweb::text_or(rel, embedded);
+        let src = match self.page {
+            Shell::Dashboard => devweb::dashboard_or(DASHBOARD_HTML),
+            #[cfg(feature = "indexer")]
+            Shell::Wall => devweb::text_or("wall.html", WALL_HTML),
+            Shell::Login => devweb::text_or("login.html", LOGIN_HTML),
+        };
         let bit = |on: bool| if on { "1" } else { "0" };
         ui_themed(&src)
             .replace("__NZBFAST_INDEX__", bit(self.index_on))

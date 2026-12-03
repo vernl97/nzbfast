@@ -1,0 +1,477 @@
+/* Settings view */
+/* §Stage2 settings shell: a rail beside the cards instead of one flat
+   8,813 px scroll. The cards themselves are untouched - what is new is a
+   rail that shows one group at a time, a search that reads every label AND
+   every hint across all of them, and an Essential switch. */
+.setshell{display:grid;grid-template-columns:214px minmax(0,1fr);gap:20px;align-items:start}
+/* Cap the reading column: the rows are label+control, so a 1400px card
+   left ~27% of itself empty on a wide screen and read as broken. */
+.setmain{min-width:0;max-width:1160px}
+.setrail{position:sticky;top:14px;display:flex;flex-direction:column;gap:2px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:8px;
+  box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.setrail button{background:none;border:none;color:var(--dim);text-align:start;width:100%;
+  padding:8px 11px;border-radius:var(--radius-sm);font-size:var(--fs-md);font-weight:550;cursor:pointer;
+  display:flex;align-items:center;gap:9px;margin:0}
+.setrail button:hover{background:var(--surface-2);color:var(--fg)}
+.setrail button.on{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--fg)}
+.setrail button:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+.setrail button .n{margin-inline-start:auto;font-size:var(--fs-xs);opacity:.7;font-variant-numeric:tabular-nums}
+.setrail hr{border:none;border-top:1px solid var(--line);margin:6px 4px;width:100%}
+.ccol{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--dim);cursor:pointer}
+.ccol input[type=color]{width:34px;height:26px;padding:2px;border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--surface-2);cursor:pointer}
+.setsearchbar{display:flex;gap:12px;align-items:center;margin:0 0 14px;flex-wrap:wrap}
+.setsearchbar .search{flex:1 1 240px;min-width:0}
+.setadv{display:flex;align-items:center;gap:7px;font-size:var(--fs-sm);color:var(--dim);
+  cursor:pointer;white-space:nowrap;user-select:none}
+.setadv input{accent-color:var(--acc);margin:0}
+/* A search hit, so the eye lands on the matching row and not just its card. */
+.set .row.hit{background:color-mix(in srgb,var(--acc) 10%,transparent);
+  border-radius:var(--radius-sm);box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 10%,transparent)}
+/* Essential mode. Nothing is unreachable: every card that hides rows grows
+   a "+N advanced" button, so the way back is in the place you noticed the
+   absence. */
+/* Group and search visibility. Two separate classes on purpose: a search
+   spans every group, so it must not fight the rail's selection - clearing
+   the box restores whatever group you were in. */
+#settingsview .set.sghide,#settingsview .set.sqhide,#settingsview .row.sqhide{display:none!important}
+/* §129 1c: settings cards render lazily. ~27 cards / ~1100 nodes exist
+   from first parse whether Settings is ever opened; content-visibility
+   lets the browser skip their layout/paint until a card is actually on
+   screen, while every control stays in the DOM - loadSettings()'s ~100
+   writes, setCfg init and the a11y labelRows pass (0d) all keep working
+   untouched. contain-intrinsic-size stops the scrollbar jumping as
+   cards materialize. (Full template-hydration was considered and
+   rejected: ~150 document-wide getElementById consumers assume these
+   controls exist.) */
+#settingsview .card.set{content-visibility:auto;contain-intrinsic-size:auto 340px}
+/* A match always shows, even one Essential would otherwise have hidden:
+   finding a setting and then not being shown it is the worst outcome. */
+body.setess:not(.setsearching) #settingsview .set .row[data-adv]{display:none}
+body.setess:not(.setsearching) #settingsview .set.shownadv .row[data-adv]{display:grid}
+body.setsearching .setmore{display:none}
+.setmore{background:none;border:1px dashed var(--line);color:var(--dim);
+  font-size:var(--fs-sm);padding:4px 11px;border-radius:var(--radius-pill);margin-top:4px}
+.setmore:hover{color:var(--fg);border-color:var(--acc);background:transparent}
+@media(max-width:900px){
+  /* The rail becomes a scrolling strip above the cards. A THIN scrollbar
+     stays visible on purpose (§129 phase 0d): with it hidden, nothing
+     said more categories sat off-screen, and the strip read as "these
+     five are all there is". */
+  .setshell{grid-template-columns:1fr;gap:12px}
+  .setmain{max-width:none}
+  .setrail{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:thin;
+    padding:6px;gap:4px}
+  .setrail button{width:auto;white-space:nowrap}
+  .setrail button .n{display:none}
+  .setrail hr{display:none}
+}
+/* Two columns: [name over explanation] | [control]. The explanation used
+   to be a third column of its own. That aligned neatly and cost a
+   fortune in width: on the ~60 rows whose control is a checkbox, a 16px
+   box sat centred in a fixed 360px track with about 200px of nothing on
+   EACH side of it, and the eye had to cross both deserts to get from the
+   name to the switch to the sentence explaining it. Stacking the
+   explanation under its own label gives the prose the room it wants,
+   leaves one control gutter down the right-hand edge, and makes each row
+   a single block. Measured over the thirteen cards a scratch daemon
+   shows in full, the cards end up within 2% of the height they were -
+   the label's extra line is paid for by the wider measure below it. The
+   hints are still moved out of their labels at runtime (setRowHints)
+   rather than in the markup: the rows contain nested divs, so a regex
+   over the HTML could not find their boundaries safely. */
+.set .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);
+  gap:1px 28px;align-items:center;margin:0;padding:7px 0;
+  border-bottom:1px solid color-mix(in srgb,var(--line) 45%,transparent)}
+.set .row:last-of-type,.set .row:has(+ .setsub),.set .row:has(+ .savebar),.set .row:has(+ .setmore){border-bottom:none}
+.setsub{font-size:var(--fs-xs);font-weight:650;text-transform:uppercase;letter-spacing:.05em;
+  color:var(--dim);margin:16px 0 4px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.card.set>h3+.setsub,.savebar.top+.setsub,.idxon>.setsub:first-child{margin-top:8px}
+.setsub.subhide{display:none!important}
+.set .row>label{grid-area:1/1;font-size:var(--fs-md);font-weight:550}
+.set .hint{display:block;font-size:var(--fs-sm);color:var(--dim);margin-top:2px}
+/* Once moved out, the hint is the row's second line: no top margin, and
+   capped, because a hint set to the full width of a 1160px card is a
+   130-character measure and nobody finishes one of those. 700px still
+   wraps these hints into far fewer lines than the old 470px column did,
+   which is what pays for the extra line the label now takes. */
+.set .row>.hint{grid-area:2/1;margin-top:0;line-height:1.45}
+.set .row>label,.set .row>.hint{max-width:700px}
+/* Anything that is not prose is the control: the right-hand gutter,
+   centred against the whole block however many lines the hint runs to. */
+.set .row>*:not(label):not(.hint){grid-area:1/2/span 2/3;justify-self:end;max-width:100%}
+/* A row that states its own columns is a full-width block - a list
+   editor's heading, or a report that wants the card. Hand its children
+   back to normal flow rather than pinning them to a gutter that row
+   does not have. */
+.set .row[style*="grid-template-columns"]>label,
+.set .row[style*="grid-template-columns"]>.hint{grid-area:auto;max-width:none}
+.set .row[style*="grid-template-columns"]>*:not(label):not(.hint){
+  grid-area:auto;justify-self:stretch}
+@media(max-width:1080px){
+  .set .row{grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:2px 20px}
+}
+/* path setting + its 📂 reveal button. The input takes whatever the
+   buttons leave: fixing its basis at 360px in a 360px gutter pushed the
+   buttons out past the card's edge. */
+.set .pathrow{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.set .row>.pathrow{width:100%}
+.set .pathrow>input.txt{flex:1 1 auto;min-width:0}
+/* button.mini sets an explicit min-width, which switches off the flex
+   min-content floor: in a narrow gutter "Durchsuchen…" shrank until the
+   label was clipped. Buttons keep their natural width; the input yields. */
+.set .pathrow>button{flex:none;white-space:nowrap;margin-inline-start:0}
+/* Every settings <select> wears the same frame as the text fields (the
+   bare native control was the odd one out), with a drawn caret because
+   appearance:none removes the platform's. */
+.set select:not(.ctl),select.sel{-webkit-appearance:none;appearance:none;width:auto;max-width:100%;
+  padding:7px 28px 7px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);
+  background-color:var(--surface-2);color:var(--fg);font-size:var(--fs-md);cursor:pointer;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat:no-repeat;background-position:right 10px center}
+[dir=rtl] .set select:not(.ctl),[dir=rtl] select.sel{padding:7px 10px 7px 28px;background-position:left 10px center}
+.set select:not(.ctl):focus{outline:1px solid var(--acc)}
+.set select:not(.ctl):disabled{opacity:.55;cursor:not-allowed}
+/* A section's own actions. Most settings save themselves the moment you
+   change them; the handful that do not (the server form, and every list
+   editor) used to keep their only Save at the very bottom of a section
+   taller than the window - the server form measures 1019px against a
+   900px viewport, so from the moment you opened it the way to commit the
+   edit was off-screen. This bar sticks to the foot of the window while
+   its section is taller than the window, and settles at the end of the
+   section when it is not, so it can never be scrolled away from. The
+   negative margins pull it out to the card's own edges: the blur has to
+   cover the full width of whatever is passing underneath it, and the
+   bottom one cancels the card's own bottom padding so the bar finishes
+   flush against the card when it comes to rest. */
+.savebar{position:sticky;bottom:0;z-index:4;display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  margin:14px -18px -16px;padding:10px 18px;
+  background:color-mix(in srgb,var(--surface) 86%,transparent);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius)}
+/* The same actions at the head of a long form, so Save is already on
+   screen when the form opens - before anything has been scrolled at all.
+   Deliberately NOT sticky: the foot bar is the one that follows you, and
+   two pinned copies of the same three buttons is just noise. */
+.savebar.top{position:static;margin:0 -18px 12px;padding:0 18px 10px;
+  background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+  border-top:none;border-bottom:1px solid var(--line);border-radius:0}
+/* TODO 46: a savebar that is NOT the last thing in its card. The foot
+   bar's -16px bottom margin exists so it sits flush on the card's edge,
+   and in the middle of a card that margin pulls the next section up
+   under it - the merged Categories card had "Your categories" reading as
+   a caption on the buttons above it. Sticky is wrong here too: two
+   pinned copies of "+ Add category / Apply categories" would follow the
+   page at once. This one stays in flow and rules off its own section. */
+.savebar.mid{position:static;margin:14px -18px 18px;padding:10px 18px;
+  background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+  border-radius:0;border-bottom:1px solid var(--line)}
+/* Four pickers that are one setting: wrap them rather than stacking four
+   full-width selects down the settings column. */
+.prefq{display:flex;flex-wrap:wrap;gap:6px}
+.prefq select.sel{width:auto;min-width:118px;flex:1 1 118px;max-width:180px}
+/* textarea.txt was never in this list, so the two textareas carrying the
+   class (the ingest-gates filter, a feed's rules) drew with the browser's
+   own chrome - a light box with a beige border sitting in a dark card -
+   and sized themselves from the default `cols` rather than the column
+   they were in. */
+input.txt,select.sel,textarea.txt{width:100%;max-width:360px;padding:7px 10px;border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--surface-2);color:var(--fg);font-size:var(--fs-md)}
+input.txt:focus,select.sel:focus,textarea.txt:focus{outline:1px solid var(--acc)}
+/* A feed's rules box spans that row's whole grid, so it is not held to
+   the settings-control width. */
+.feedrow textarea.txt{max-width:none}
+/* A control this installation does not own (see portLockNotice) has to
+   LOOK unavailable, not just refuse when you type in it. */
+input.txt:disabled,select.sel:disabled,textarea.txt:disabled{opacity:.55;cursor:not-allowed}
+input.txt.sm{max-width:120px}
+.badge{display:inline-block;font-size:var(--fs-xs);padding:2px 8px;border-radius:var(--radius-pill);margin-inline-start:8px;
+  border:1px solid var(--line);color:var(--dim);text-transform:none;letter-spacing:0;
+  font-weight:500;vertical-align:1px}
+.badge.live{color:var(--ok);border-color:var(--ok)}
+/* Utility classes replacing repeated inline styles. !important keeps the
+   precedence an inline style had, so moving a style here changes nothing. */
+.u-td-none{text-decoration:none !important}
+.u-m-16px-0-4px{margin:16px 0 4px !important}
+.u-c-warn{color:var(--warn) !important}
+.u-c-ok{color:var(--ok) !important}
+.u-mt-12px{margin-top:12px !important}
+.u-mt-6px{margin-top:6px !important}
+.u-tt-none_ls-0_fw-400{text-transform:none !important;letter-spacing:0 !important;font-weight:400 !important}
+.u-fs-sm_mb-9px{font-size:var(--fs-sm) !important;margin-bottom:9px !important}
+.u-fs-md{font-size:var(--fs-md) !important}
+.u-fs-sm{font-size:var(--fs-sm) !important}
+.u-mw-220px{max-width:220px !important}
+.u-mw-200px{max-width:200px !important}
+.u-ta-end{text-align:end !important}
+.u-mw-300px{max-width:300px !important}
+.u-fs-sm_mis-8px{font-size:var(--fs-sm) !important;margin-inline-start:8px !important}
+.u-ws-nowrap{white-space:nowrap !important}
+.u-mw-280px{max-width:280px !important}
+.u-mw-340px{max-width:340px !important}
+.u-fs-sm_mt-6px{font-size:var(--fs-sm) !important;margin-top:6px !important}
+.u-pl-16px{padding-left:16px !important}
+.u-fs-sm_lh-1p5{font-size:var(--fs-sm) !important;line-height:1.5 !important}
+.u-c-bad_bord-bad{color:var(--bad) !important;border-color:var(--bad) !important}
+.u-mw-320px{max-width:320px !important}
+.u-mw-180px{max-width:180px !important}
+.u-m-2px-0{margin:2px 0 !important}
+.u-mt-4px{margin-top:4px !important}
+.u-fs-sm_mt-7px{font-size:var(--fs-sm) !important;margin-top:7px !important}
+.u-wb-break-all{word-break:break-all !important}
+.u-fs-sm_mt-5px{font-size:var(--fs-sm) !important;margin-top:5px !important}
+.u-p-12px{padding:12px !important}
+.u-mt-8px{margin-top:8px !important}
+.u-p-18px{padding:18px !important}
+.u-fw-600{font-weight:600 !important}
+.u-ta-start{text-align:start !important}
+.u-fs-sm_m-2px-0-6px{font-size:var(--fs-sm) !important;margin:-2px 0 6px !important}
+.u-mt-10px{margin-top:10px !important}
+.u-m-0-0-4px{margin:0 0 4px !important}
+.saveall{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:8px 14px;margin:0 0 10px;
+  background:var(--card,var(--bg));border:1px solid var(--warn);border-radius:var(--radius);font-size:var(--fs-md);font-weight:600;color:var(--warn)}
+.saveall .grow{flex:1}
+/* Layout and mute live behind the "..." menu; the buttons stay in the DOM
+   because the code that paints their state reads them by id. */
+.hdr-moved{display:none!important}
+.skip{position:absolute;inset-inline-start:-9999px;top:8px;z-index:200;padding:8px 14px;border-radius:var(--radius-sm);background:var(--acc);color:#fff;font-size:var(--fs-md)}
+.skip:focus{inset-inline-start:8px}
+#main:focus{outline:none}
+#navMenuBtn{display:none}
+@media(max-width:640px){
+  #navMenuBtn{display:inline-flex;align-items:center;justify-content:center}
+  header .nav{display:none}
+}
+/* Long help: one line stays visible, the rest sits behind a "?". */
+.set .hint.hclamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+.set .hint.hclamp.open{display:block;-webkit-line-clamp:unset;overflow:visible}
+.hq{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;margin-inline-start:6px;
+  border:1px solid var(--line);border-radius:50%;background:none;color:var(--dim);font-size:var(--fs-xs);font-weight:600;line-height:1;cursor:pointer;vertical-align:1px}
+.hq:hover,.hq[aria-expanded=true]{color:var(--fg);border-color:var(--acc)}
+.row.unsaved>label::after{content:" •";color:var(--warn)}
+.badge.next{color:var(--acc);border-color:var(--acc)}
+.badge.restart{color:var(--warn);border-color:var(--warn)}
+/* Scope, not liveness: "this browser only" borrowed the green "live"
+   pill and read as a state. Neutral outline keeps it informational. */
+.badge.scope{color:var(--dim);border-color:var(--line)}
+.badge.open{color:var(--warn);border-color:var(--warn)}
+.pendnote{display:block;font-size:var(--fs-sm);color:var(--warn);margin-top:3px;font-weight:600}
+.pendnote::before{content:"⟳ ";}
+/* name/details | on-tick | Test | Edit | Remove - one column per child.
+   Keep a column per control: a short column count wraps the last button
+   full-width onto its own grid row. */
+.srvrow{display:grid;grid-template-columns:1fr auto auto auto auto;gap:10px;align-items:center;
+  padding:8px 0;border-top:1px solid var(--line);font-size:var(--fs-md)}
+.srvrow:first-child{border-top:none}
+/* In-the-pool tick. A checkbox says enabled/disabled in the space a word
+   would need; the touch rule below re-sizes it to a 22px tap target. */
+.srvon{display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0}
+.srvon input{width:18px;height:18px;accent-color:var(--acc);cursor:pointer}
+.schedrow{display:grid;grid-template-columns:1fr 120px 130px 110px 36px;gap:8px;margin:6px 0}
+.feedrow{display:grid;grid-template-columns:1fr 110px 120px 36px;gap:8px;margin:10px 0 4px}
+.feedrow textarea{grid-column:1/-1;min-height:52px;resize:vertical}
+/* §G health lines: what a feed's or a target's last run actually did,
+   under the row that configures it. Spans the whole grid so the text can
+   be a sentence rather than a truncated cell. */
+.fhealth{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  font-size:var(--fs-sm);margin:-1px 0 4px;min-height:20px}
+.fhealth .fhstat{min-width:0;overflow-wrap:anywhere}
+.fhealth button.mini{margin-inline-start:0}
+.idxrow{display:grid;grid-template-columns:104px 120px 1fr 190px 84px 84px auto auto 36px;gap:8px;margin:10px 0 4px;align-items:center}
+.idxrow [data-k=result]{grid-column:1/-1;min-height:0;font-size:var(--fs-sm)}
+/* TODO 297: the nzbindex-only knobs. Its own full-width sub-row rather
+   than more columns - they are meaningless for a Newznab entry, and the
+   row above is already nine columns wide. Hidden unless the kind is
+   nzbindex; `.idxrow[data-kind=nzbindex]` is the only thing that shows
+   it, so a Newznab row cannot leave a stale one on screen. */
+.idxrow .nzbopts{display:none}
+.idxrow[data-kind=nzbindex] .nzbopts{display:flex;grid-column:1/-1;flex-wrap:wrap;gap:8px;align-items:center;font-size:var(--fs-sm)}
+.idxrow .nzbopts .txt{width:96px}
+.idxrow .nzbopts .txt.grp{width:auto;flex:1;min-width:180px}
+.idxrow .nzbopts .rawnote{flex-basis:100%;color:var(--dim)}
+.wlrow{display:grid;grid-template-columns:1fr 88px 64px 64px 78px 84px 84px 92px 112px 92px 32px;gap:7px;margin:10px 0 2px;align-items:center}
+.wlrow .wlst{grid-column:1/-1;font-size:var(--fs-sm);margin:-3px 0 5px}
+.wlrow label{display:flex;gap:5px;align-items:center;font-size:var(--fs-sm);white-space:nowrap}
+/* §151: a row the sync owns. Same grid, so the columns line up with the
+   user's own rows above it, but every control is read-only - the editor
+   below must never write these back into the `watchlist` setting. */
+.wlrow.synced input,.wlrow.synced select{opacity:.72}
+.wlrow .wlsrc{font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* §151 list-source editor. Two lines per source: the address line, then
+   the defaults it stamps on what it adds. */
+.lsrcrow{display:grid;grid-template-columns:120px 118px 1fr auto auto 32px;gap:8px;margin:10px 0 2px;align-items:center}
+.lsrcrow .lsdef{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:var(--fs-sm)}
+.lsrcrow .lshealth{grid-column:1/-1;font-size:var(--fs-sm);margin:-1px 0 6px}
+.lsrcrow label{display:flex;gap:5px;align-items:center;font-size:var(--fs-sm);white-space:nowrap}
+/* `vertical-align:middle`, NOT a pixel nudge off the baseline. An
+   inline-block takes its baseline from its own last line box - unless it
+   has a non-visible overflow, in which case the baseline becomes its
+   BOTTOM MARGIN EDGE. `.qbadge.shape` sets overflow:hidden for its
+   ellipsis and so was baselined differently from every other chip: two
+   pills side by side in one row sat 6.5px apart (measured). Aligning by
+   box middle is the one rule that does not care what a chip's overflow
+   is, so chips stay level however they are styled later. */
+/* Live connection-ladder panel. One series (rate against socket count),
+   so no legend: the phase line names what is being measured, and the
+   table under it is the value view. Marks follow the house chart specs -
+   2px line, 8px markers, recessive axes - and every colour is a theme
+   token so light, dark and high-contrast all come out of the same code. */
+.lphase{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);margin-bottom:8px;min-height:18px}
+.lphase .lspin{flex:0 0 auto;width:9px;height:9px;border-radius:var(--radius-pill);background:var(--acc);
+  box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 70%,transparent);animation:lpulse 1.6s ease-out infinite}
+/* A finished run stops pulsing - the panel should not keep implying work. */
+.lphase.done .lspin{animation:none;background:var(--dim);box-shadow:none}
+@keyframes lpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 60%,transparent)}
+  70%{box-shadow:0 0 0 7px rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}
+@media(prefers-reduced-motion:reduce){.lphase .lspin{animation:none}}
+.lchartwrap{position:relative}
+/* Capped rather than full-bleed: stretched across a wide settings card
+   the curve flattens into a weedy diagonal and stops reading as a shape
+   at all. ~620px is where the rungs stay legible and the climb still
+   looks like a climb. */
+#ladderChart{width:100%;max-width:620px;height:150px;display:block}
+.lchartwrap{max-width:620px}
+/* The setup checklist's inline line-speed control. Wraps rather than
+   overflowing: the row carries a number, a unit and two buttons, which
+   is more than a narrow card holds in one line. */
+.lsrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.lsrow input{width:88px}
+.lsrow select{padding:4px 6px}
+.ltip{position:absolute;pointer-events:none;background:var(--surface-2);border:1px solid var(--line);
+  border-radius:var(--radius-sm);padding:4px 8px;font-size:var(--fs-sm);white-space:nowrap;transform:translate(-50%,-115%);
+  box-shadow:0 4px 14px rgba(0,0,0,.28);z-index:2}
+.qbadge{display:inline-block;margin-inline-start:8px;padding:1px 7px;border-radius:var(--radius-pill);background:var(--surface-2);border:1px solid var(--line);font-size:var(--fs-xs);line-height:1.35;color:var(--dim);white-space:nowrap;vertical-align:middle}
+/* Origin glyph: the qbadge idiom minus the pill - one small dim symbol
+   whose sentence lives in the tooltip. A bordered pill around a single
+   emoji read as a button.
+   Now a sprite icon, not an emoji (§140): 13 px, and a hair more stroke
+   than `.ic` carries at body size, because a 1.7 stroke scaled to 13 px
+   is under a device pixel on a 1x screen and the shape goes to mush.
+   Opacity is a touch higher than the emoji version needed - line art is
+   already lighter than a colour glyph. */
+.obadge{display:inline-flex;align-items:center;margin-inline-start:6px;font-size:var(--fs-xs);line-height:1;color:var(--dim);opacity:.92;cursor:default;vertical-align:middle}
+.obadge .ic{width:13px;height:13px;stroke-width:1.9;vertical-align:0}
+.hbadge{display:inline-flex;align-items:center;gap:5px;margin-inline-start:6px;padding:1px 7px;border-radius:var(--radius-pill);font-size:var(--fs-xs);font-weight:500;vertical-align:middle;line-height:1.4;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 10%,transparent)}
+.hbadge .hdot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+/* The same mark inline with the origin's NAME, in the drawers. */
+.ic.oic{width:13px;height:13px;stroke-width:1.9;vertical-align:-2px;opacity:.85}
+.qbadge.shape{max-width:min(100%,32em);overflow:hidden;text-overflow:ellipsis}
+/* The media chip. Quiet by default - it is a fact, not a status - and
+   amber only when the bytes contradict the name. */
+.qbadge.media{font-variant-numeric:tabular-nums}
+/* Chip tints. Two hues and a silence, which is all the palette can spend
+   here: --ok and --bad are the success/failure language of every row on
+   the page, and --warn is already spoken for by the mismatch state
+   below. So violet marks the notable case, blue the ordinary one, and
+   the unremarkable rest stay grey - no colour IS the third category.
+   Nothing is encoded in hue alone: every chip still spells out its
+   codec and its shape in words, so the tint only makes a row faster to
+   scan, never the only way to read it.
+
+   Each tint is behind its own switch (set.ui.mediachipcolor /
+   set.ui.shapechipcolor, daemon-side so every browser agrees). Two
+   switches because the chips answer different questions - what the file
+   IS, and what getting it cost - and someone who wants one coloured is
+   not thereby asking for the other. `:not(.bad)` keeps the mismatch
+   amber winning without depending on rule order: these selectors are
+   more specific than `.qbadge.media.bad`, so excluding the state is
+   what keeps it visible. */
+body.chipcolor-media .qbadge.media.t-hi:not(.bad),
+body.chipcolor-shape .qbadge.shape.t-hi{color:var(--acc2);border-color:color-mix(in srgb,var(--acc2) 45%,transparent);background:color-mix(in srgb,var(--acc2) 12%,transparent)}
+body.chipcolor-media .qbadge.media.t-mid:not(.bad),
+body.chipcolor-shape .qbadge.shape.t-mid{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,transparent);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.qbadge.media.bad{color:var(--warn);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+/* §139 (issue #30): the category pill on queue and history rows. One
+   hue per category NAME (set inline as --catc), so tv is the same
+   colour in both lists and on every machine. The text mixes the hue
+   with the theme's foreground so the same category stays readable in
+   light and dark alike - and the name is spelled out in the pill, so
+   the tint is never the only way to read it. */
+.qbadge.cat{color:color-mix(in srgb,var(--catc) 55%,var(--fg));border-color:color-mix(in srgb,var(--catc) 45%,transparent);background:color-mix(in srgb,var(--catc) 12%,transparent)}
+/* The "forced" badge: this row runs even while the queue is paused, which
+   is a state the user set (often without knowing - a duplicate hold's
+   download-anyway button writes it) and the one thing on a row that makes
+   a Pause look broken. Accent, not amber: --warn is the media-mismatch
+   state's. It is a BUTTON (one click stops forcing, the tooltip says so),
+   so it resets the browser button and beats the touch layer's bare
+   `button{min-height:44px}` on specificity, exactly as `button.whychip`
+   does - the row's own stop-forcing control is the 44px target. */
+button.qbadge.force{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:var(--fs-xs);cursor:pointer;min-height:0;min-width:0;color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+button.qbadge.force:hover,button.qbadge.force:focus-visible{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 22%,transparent)}
+#wlCal h4{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 6px}
+.calrow{display:flex;gap:10px;align-items:baseline;font-size:var(--fs-sm);padding:3px 0;border-bottom:1px dashed var(--line)}
+.calrow:last-child{border-bottom:none}
+.calrow .d{flex:none;width:86px;color:var(--dim);font-variant-numeric:tabular-nums}
+.calrow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calrow .st{flex:none;font-size:var(--fs-sm)}
+/* §96.3 "Given up on": same shape as a calendar row, with the undo
+   button pinned right. Amber, because a stopped chase is a state the
+   user may well want to reverse, not a completed thing. */
+#wlGiveup h4{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--warn);margin:0 0 6px}
+.gurow{display:flex;gap:10px;align-items:baseline;font-size:var(--fs-sm);padding:3px 0;border-bottom:1px dashed var(--line)}
+.gurow:last-child{border-bottom:none}
+.gurow .t{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gurow .w{flex:1;min-width:0;color:var(--dim);font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gurow button{flex:none}
+.smartrow{display:grid;grid-template-columns:110px 1fr 1fr 76px 76px 100px 52px 36px;gap:8px;margin:6px 0;align-items:center}
+/* #18: a rule whose pattern will not do what it looks like it does. The
+   field is marked AND the reason is spelled out under the row - a
+   coloured border alone says "wrong" without saying what, and these two
+   failures are opposites, so the sentence is the whole point. */
+input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,var(--surface-2))}
+.rulewarn{grid-column:1/-1;font-size:var(--fs-sm);line-height:1.45;color:var(--warn);margin:-2px 0 4px}
+/* TODO 46: name | match | but-not | treat as | the short name it is
+   offered to the *arrs under | remove. That last cell is a read-only
+   echo of the slug, and it is there because the wiring is otherwise
+   invisible: the slug is what reaches Sonarr, and it is NOT the display
+   name beside it. Declare every track - see the .catfilerow note. */
+.catrow{display:grid;grid-template-columns:130px 1fr 1fr 130px 104px 36px;gap:8px;margin:6px 0;align-items:center}
+.catrow .catslug{font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis}
+/* #19: category | folder (+ browse) | write-through | priority | script |
+   nzb name | remove, with the validation line spanning the row like
+   .fhealth does.
+   The track list has to name every child: it still said 3 columns after
+   §129 2b added priority and script, so those two wrapped onto a second
+   line with the select crushed into the 36px remove column. TODO 317
+   added the write-through tick as the EIGHTH track, next to the folder
+   it is about. */
+.catfilerow{display:grid;grid-template-columns:180px 1fr auto 130px 1fr 1fr 130px 36px;gap:8px;margin:6px 0;align-items:center}
+.catfilerow .wtick{display:flex;gap:4px;align-items:center;font-size:var(--fs-sm);white-space:nowrap;cursor:pointer}
+/* Opt-in indexing rows: a tick, the plain-language interest, and the
+   newsgroups it actually scans underneath it. */
+.wantrow{display:flex;gap:9px;align-items:flex-start;margin:7px 0;cursor:pointer}
+.wantrow input{margin-top:3px}
+.wantrow span{display:block;min-width:0}
+.wantrow .dim{display:block;font-size:var(--fs-sm);color:var(--dim);word-break:break-word}
+.notifyrow{display:grid;grid-template-columns:112px 110px 1fr 130px 92px 74px 58px 36px;gap:8px;margin:10px 0 4px;align-items:center}
+.arrrow{display:grid;grid-template-columns:100px 110px 1fr 150px 52px 36px;gap:8px;margin:10px 0 4px;align-items:center}
+.notifyrow label{display:flex;gap:5px;align-items:center;font-size:var(--fs-sm);white-space:nowrap;cursor:pointer}
+/* The webhook body template only applies to one kind, so it gets its own
+   full-width line rather than a column every other kind leaves blank. */
+.notifyrow .nbody{grid-column:1/-1;margin:-2px 0 4px}
+/* §6b card manager (Settings -> Interface). The §6 card tools - the drag
+   handle, the density button, the hide button - are all behind
+   LAYOUT_EDIT, which is off for every coarse pointer and every viewport
+   at or under 640px. That is not "harder to find" on a phone or tablet,
+   it is absent, so the same three operations live here as plain
+   checkboxes and buttons: reachable by touch, by keyboard and by a
+   screen reader, writing the same layoutPrefs the drag path writes.
+   One flex row per card, controls carrying their own visible labels
+   rather than a header row, so it stays readable when it wraps at
+   320px - the width where a column table would have to become a
+   different design. */
+.cardmgr{margin:2px 0 6px}
+.cmrow{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:4px 6px;border-radius:var(--radius-sm)}
+.cmrow+.cmrow{border-top:1px solid var(--line)}
+.cmname{flex:1 1 150px;min-width:0;font-size:var(--fs-md);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A hidden card still lists, dimmed: it is the row you tick to get it
+   back, so removing it would take the restore away with it. */
+.cmrow.cmoff .cmname{color:var(--dim)}
+.cmctl{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}
+.cmctl label{display:inline-flex;gap:5px;align-items:center;font-size:var(--fs-sm);color:var(--dim);cursor:pointer;white-space:nowrap}
+.cardmgr button.mini{margin-inline-start:0}
+/* There is no i-arrow-up in the shared sprite and adding one would edit
+   a file the wall shares; the down arrow turned over IS the up arrow. */
+.cardmgr .cmup .ic{transform:rotate(180deg)}
+.cardmgr button[disabled]{opacity:.35;cursor:default}

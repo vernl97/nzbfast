@@ -1,0 +1,751 @@
+/* Native-feel: views fade+rise in; cards lift a hair under a fine pointer. */
+.viewanim{animation:viewin .22s ease}
+@keyframes viewin{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media(pointer:fine){
+  .card{transition:transform .16s ease,border-color .16s ease}
+  .card:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--line) 55%,var(--acc))}
+}
+@keyframes clickflash{0%{box-shadow:0 0 0 3px var(--acc);filter:brightness(1.4)}100%{box-shadow:0 0 0 7px rgba(0,0,0,0)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin:14px 0;
+  box-shadow:0 1px 2px rgba(0,0,0,.15)}
+/* Wide-screen pairing: the card column is a flex-wrap flow. Every child
+   is its own full-width row by default; a .half card takes ~half and
+   pairs with an adjacent .half once the viewport is wide enough - below
+   that (and on phones) it grows back to full width, so the stacked
+   column is preserved and a lone visible half never leaves a gap. Cards
+   stay flat #dashview children, so drag-reorder / hide are untouched.
+   gap replaces the per-card margin; #dashview being a flex container
+   also stops margin-collapse, so the 16px under <header> is the top gap. */
+#dashview{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px}
+#dashview>*{flex:1 1 100%;min-width:0;margin:0}
+#dashview>.half{flex:1 1 420px}
+body:not(.dense) #dashview>.half{align-self:stretch;display:flex;flex-direction:column}
+body:not(.dense) #provcard .cardscroll{flex:1 1 auto}
+/* The hero/tiles pairing shell is invisible outside dense (see the
+   markup comment); its children need the direct-child rules above
+   mirrored, because display:contents removes the shell from layout but
+   not from selector matching. */
+#heroTiles{display:contents}
+#heroTiles>*{flex:1 1 100%;min-width:0;margin:0}
+/* §Stage5: an h3 at 13px uppercase --dim was the same visual weight as
+   the hint text inside its own card, so twenty sections offered nothing
+   to scan by. The title takes --fg; --dim is left to the trailing hint
+   spans, which is the distinction that was missing. */
+.card h3{display:flow-root;margin:0 0 12px;font-size:var(--fs-md);letter-spacing:.005em;color:var(--fg);font-weight:650}
+.card h3 .dim{font-weight:400}
+.hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+/* The number block has a floor width and tabular digits so a growing
+   readout ("0.0" -> "104.3") never shifts adjacent controls. */
+.hero>div:first-child{flex:none;min-width:118px}
+.hero .num{font-size:var(--fs-xxl);font-weight:680;line-height:1;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums}
+.hero .num small{font-size:var(--fs-md);color:var(--dim);font-weight:400}
+.hero .sub{color:var(--dim);font-size:var(--fs-sm);margin-bottom:3px}
+.hero #speedEquiv,.hero #pfNow{font-size:var(--fs-xs);line-height:14px;height:14px;margin-top:3px;
+  width:0;min-width:100%;overflow:hidden;white-space:nowrap}
+.hero .tiles.hero-kpis{flex:1 1 260px;background:none;border:0;border-radius:0;padding:0;gap:6px 22px}
+/* min-width:0, NOT width:100% - full-width made the canvas overflow the
+   card to the right of its fixed-width sibling. */
+.hero .chartwrap{flex:1 1 180px;max-width:340px;min-width:150px;height:64px}
+#active:empty{display:none;margin:0}
+#heroCard.idlecompact .sub{display:none}
+#heroCard.idlecompact .num{font-size:var(--fs-xxl)}
+#heroCard.idlecompact #speedEquiv:empty,#heroCard.idlecompact #pfNow:empty{display:none}
+#heroCard.idlecompact #evLegend{display:none!important}
+#evLegend{opacity:.55;transition:opacity .15s}
+#heroCard:hover #evLegend{opacity:1}
+body.speed-in-bar #heroCard .hero,
+body.speed-in-bar #evLegend{display:none!important}
+body.speed-in-bar #heroCard #active{margin-top:0}
+body.speed-in-bar #heroCard:not(.has-active){display:none!important}
+body:not(.layoutedit) #hiddenBar.empty{display:none!important}
+.qstats{float:inline-end;display:inline-flex;align-items:center;gap:12px;margin-top:-2px;
+  text-transform:none;letter-spacing:0;font-weight:450;font-size:var(--fs-sm)}
+.qstat{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.qstat .ic{opacity:.85}
+button.qstat-btn{background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);
+  padding:2px 6px;margin:-2px -6px;min-height:0;font:inherit;color:var(--dim);cursor:pointer;
+  transition:background-color .14s ease,border-color .14s ease,color .14s ease}
+button.qstat-btn:hover,button.qstat-btn:focus-visible{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
+button.qstat-btn.burn-on{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
+button.qstat-btn .burnchev{width:12px;height:12px;opacity:.65;transition:transform .16s ease}
+button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
+.qstats button.ghost{margin:0;height:26px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center}
+.qstats #qSearch{margin:0;height:26px;padding:2px 8px;font-size:var(--fs-sm);font-weight:400;
+  text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
+#dashview[data-dashtab="overview"] #rescard,
+#dashview[data-dashtab="overview"] #provcard,
+#dashview[data-dashtab="overview"] #usageCard,
+#dashview[data-dashtab="overview"] #qualCard,
+#dashview[data-dashtab="overview"] #setupCard,
+#dashview[data-dashtab="overview"] #benchCard{display:none!important}
+#dashview[data-dashtab="system"] #heroTiles,
+#dashview[data-dashtab="system"] #queueCard,
+#dashview[data-dashtab="system"] #pipecard,
+#dashview[data-dashtab="system"] #histCard,
+#dashview[data-dashtab="system"] #browseCard,
+#dashview[data-dashtab="system"] #watchCard,
+#dashview[data-dashtab="system"] #sysBar,
+#dashview[data-dashtab="system"] #layoutTip,
+#dashview[data-dashtab="system"] #layoutBar,
+#dashview[data-dashtab="system"] #hiddenBar{display:none!important}
+/* The layout door lives in the header now, so scope it by page, not by parent. */
+body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
+#dashview[data-dashtab="system"] #setupCard{display:block!important}
+#dashview[data-dashtab="system"] #usageCard,
+#dashview[data-dashtab="system"] #benchCard{display:flex!important;flex-direction:column}
+/* Usage & System reads by topic, whatever order the cards sit in the DOM
+   (Resources and Providers carry a saved Downloads-era position):
+   your providers and what they cost, how well they deliver, this machine
+   and what it can do, then the configuration summary. */
+#dashview[data-dashtab="system"] #provcard{order:1}
+#dashview[data-dashtab="system"] #usageCard{order:2}
+#dashview[data-dashtab="system"] #qualCard{order:3}
+#dashview[data-dashtab="system"] #rescard{order:4}
+#dashview[data-dashtab="system"] #benchCard{order:5}
+#dashview[data-dashtab="system"] #setupCard{order:6}
+#dashview[data-dashtab="system"] #usageCard.capped,
+#dashview[data-dashtab="system"] #benchCard.capped{display:flex!important}
+/* Resources & Providers live on Usage & System. On Downloads this bar is
+   their one-line summary and a link there - it used to unfold the two
+   cards in place, which split the provider story across both pages.
+   It is a quiet status line, not a card: a full-width bordered card for
+   one line of numbers outweighed what it said. */
+.sysbar{display:inline-flex;align-items:center;gap:8px;max-width:100%;text-align:start;
+  background:none;border:0;border-radius:var(--radius-sm);padding:2px 4px;margin:-2px 0;
+  color:var(--dim);font-size:var(--fs-sm);font-weight:400;cursor:pointer;
+  transition:color .14s ease}
+.sysbar:hover{color:var(--fg);filter:none;background:none}
+button.sysbar:active:not(:disabled){transform:none;filter:none;background:none}
+.sysbar:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+.sysbar .syschev{flex:none;width:12px;height:12px;color:inherit;opacity:.7}
+[dir=rtl] .sysbar .syschev{transform:scaleX(-1)}
+.sysbar .systitle{white-space:nowrap;font-weight:600}
+.sysbar .syssum{font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:inherit}
+/* §6a resizable charts: the wrapper owns the height (native corner
+   grabber via resize:vertical); the canvas just fills it - fit() reads
+   clientWidth/Height every frame, so contents rescale for free. */
+/* Charts resize by dragging a visible grip on the BOTTOM EDGE. This used
+   to be the browser's native resize:vertical, which draws a small grabber
+   in the bottom-RIGHT CORNER: easy to miss entirely, and not where anyone
+   reaches. The layout tip has said "dragging the bottom edge of a chart
+   resizes it" the whole time, so the copy was describing a control that
+   was not there. Now it is. Heights persist exactly as before - the
+   ResizeObserver does not care what changed the height. */
+.chartwrap{position:relative;overflow:hidden;min-height:34px;max-height:70vh}
+.chgrip{position:absolute;inset-inline:0;bottom:0;height:11px;cursor:ns-resize;
+  display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;
+  opacity:0;pointer-events:none;transition:opacity .14s;touch-action:none}
+.chgrip::before{content:"";width:32px;height:3px;border-radius:var(--radius-sm);background:var(--dim)}
+/* Corner ridges (bottom trailing corner): people reach for the corner to
+   resize, so the corner shows something to grab. Purely visual - the grip
+   strip already spans the full width, so the corner was always draggable;
+   it just looked like nothing. Drawn inside the labelled grip element, so
+   screen readers see one control, not two. */
+.chgrip::after{content:"";position:absolute;inset-inline-end:3px;bottom:1px;width:10px;height:10px;
+  background:repeating-linear-gradient(135deg,var(--dim) 0 1.5px,transparent 1.5px 4px);
+  clip-path:polygon(100% 0,100% 100%,0 100%)}
+[dir=rtl] .chgrip::after{transform:scaleX(-1)}
+.chgrip:focus-visible,.chgrip.on{opacity:1;pointer-events:auto}
+/* While dragging (.on outlives :hover under pointer capture) the centre
+   dash stretches into a full-width hairline. Keyboard focus keeps the
+   52px dash; a hairline is a poor focus target. */
+.chgrip.on::before{width:100%;height:2px}
+.chgrip.on::before,.chgrip:focus-visible::before{background:var(--acc)}
+.chgrip:focus-visible::before{width:52px}
+.chgrip.on::after,.chgrip:focus-visible::after{
+  background:repeating-linear-gradient(135deg,var(--acc) 0 1.5px,transparent 1.5px 4px)}
+.chgrip:focus-visible{outline:1px solid var(--acc);outline-offset:-2px;border-radius:var(--radius-sm)}
+/* Resizing stays a fine-pointer affordance, as it always has been: on a
+   touch screen a drag handle inside a scrolling page fights the scroll. */
+@media not (pointer:fine){.chgrip{display:none}}
+.chartwrap>canvas{display:block;width:100%;height:100%}
+/* §6c: class beats the data-driven style.display='' reveals, so a
+   hidden card can never re-pop itself. */
+.userhidden{display:none!important}
+/* §6b/6c per-card controls: hidden at rest, revealed in layoutedit mode. */
+.cardtools{float:inline-end;display:none;gap:2px;align-items:center;opacity:0;
+  margin-inline-end:8px;
+  transition:opacity .15s;text-transform:none;letter-spacing:0;font-weight:400}
+.cardtools>*{display:grid;place-items:center;width:24px;height:24px;border-radius:var(--radius-sm);
+  color:var(--dim);background:none;border:0;padding:0;cursor:pointer;font-size:var(--fs-md)}
+.cardtools>*:hover{color:var(--fg);background:var(--surface-2)}
+.cardtools>*:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+.draghandle{cursor:grab;user-select:none}
+/* The whole card heading is the grab area, not just that 24px glyph. On a
+   full-width card the glyph parks at the far end, up to 1200px from the
+   title it belongs to, so dragging the word "Queue" - the first thing
+   anyone tries - did nothing, and nothing on the heading said otherwise.
+   Stamped by initLayout on movable cards only: settings sections share
+   .card h3 and do not move, so they must not advertise a grab.
+   Children keep their own cursor. `auto` over a text span resolves to the
+   I-beam, which is honest: only a press on the heading ITSELF arms the
+   drag, so the .dim subtitles and the end-floated hints stay selectable. */
+.draghead{cursor:grab}
+.draghead:active{cursor:grabbing}
+.draghead>*{cursor:auto}
+.draghead>a,.draghead>button{cursor:pointer}
+.card.dragging{opacity:.45}
+/* §6d "Customise layout" - one named door onto controls that are quiet
+   furniture by design. Testers never reported that the handles do not
+   work; they reported not knowing they were there. Every affordance is
+   discovered separately, by whoever happens to hover the right 24 px, so
+   the drag handle gets found and the resize bar does not. This mode
+   lights the whole set at once and puts a word next to each icon, which
+   makes it learnable in one look and, more importantly, findable BY NAME
+   from Settings instead of by noticing three grey pixels.
+   It is a UI STATE and nothing else - never written to layoutPrefs.
+   Storing it there would make layoutTipDue() read "already arranged" and
+   hand Reset layout a mode to forget. */
+#layoutBar{display:none;flex-wrap:wrap;align-items:center;gap:8px;justify-content:stretch;
+  margin:0 4px 2px;font-size:var(--fs-sm)}
+/* At rest: an icon button in the header, styled like the sound toggle. */
+#layoutPanel{display:none}
+body.layoutedit #layoutOpen{display:none}
+body.firstrun:not(.layoutedit) #layoutOpen,
+body.nojobs:not(.layoutedit) #layoutOpen{display:none}
+body.layoutedit #layoutBar{display:flex}
+body.layoutedit #layoutPanel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;flex:1;
+  background:var(--surface-2);border:1px solid var(--acc);border-radius:var(--radius);padding:8px 12px;
+  font-size:var(--fs-sm);color:var(--dim)}
+#layoutPanel b{color:var(--fg);font-weight:600}
+#layoutPanel .lehint{flex:1 1 280px;min-width:0}
+/* Every editable card outlined, so "which blocks can I touch?" is
+   answered before anything is moved. The first selector is exactly
+   movableCards() (`:not(#welcomeCard)`, and the hero is not a direct
+   child); the second adds the hero by name, which is hideable and
+   compactable but never movable. outline, not border - a border relays
+   every card out and the page would jump on entering the mode. */
+body.layoutedit #dashview>.card:not(#welcomeCard),
+body.layoutedit #heroTiles>#heroCard{outline:1px dashed var(--acc);outline-offset:2px}
+/* The hero has no h3 to float its tools in: in layoutedit mode they sit
+   in a right-aligned row above the card content (it only carries ▤ and
+   Hide - no Move, it is the headline). */
+#heroCard{position:relative}
+#heroCard>.cardtools{float:none;justify-content:flex-end;margin-bottom:6px}
+body.layoutedit #heroCard>.cardtools{display:flex}
+/* The tools stop being quiet furniture: full opacity, a real bordered hit
+   target, and the word beside the icon rather than hidden in a tooltip. */
+body.layoutedit .cardtools{display:inline-flex;opacity:1}
+body.layoutedit .cardtools>*{width:auto;grid-auto-flow:column;gap:4px;padding:0 7px;
+  color:var(--fg);background:var(--surface-2);border:1px solid var(--line)}
+body.layoutedit .cardtools>*:hover{border-color:var(--acc)}
+.ctlbl{display:none}
+/* nowrap, not word-break: the dense preset squeezes these rows, and a
+   two-line "Compact" inside a 24px-tall button is worse than a wider one. */
+body.layoutedit .ctlbl{display:inline;font-size:var(--fs-xs);line-height:1;white-space:nowrap}
+/* Both kinds of resize bar drawn as a control rather than a hint. A card
+   with no .cardgrip gets NOTHING here on purpose: an inert bar that
+   resizes nothing is a worse lie than no bar at all, and this way the
+   mode tells the truth about whichever cards actually carry one.
+   What the mode shows is the HOVER look the grips already have (a
+   full-width hairline plus the corner ridges), promoted to the resting
+   state and tinted accent. Not a third appearance invented for the mode:
+   that hairline is the house signal for "this edge drags", so the mode's
+   job is to stop making you hover to see it.
+   `:not(:focus-visible)` is what makes that reliable, and it is doing two
+   jobs. It lifts these rules above the equal-specificity hover rules
+   further down the sheet (which would otherwise win on .cardgrip by
+   source order and lose on .chgrip, so the two grips would disagree), and
+   it leaves the keyboard focus ring's deliberate 52px dash alone - a
+   full-width hairline is a poor focus target. */
+body.layoutedit .cardgrip,body.layoutedit .chgrip{height:11px;margin:2px -12px -9px;overflow:visible;opacity:1;pointer-events:auto}
+body.layoutedit .chgrip{margin:0}
+body.layoutedit .chgrip:not(:focus-visible)::before{background:var(--acc);width:100%;height:2px}
+/* The card-height bar is a short centred handle, not an edge-to-edge line:
+   a full-width accent line on the card's bottom border read as a stray rule. */
+body.layoutedit .cardgrip{margin:6px 0 0}
+body.layoutedit .cardgrip:not(:focus-visible)::before{background:var(--acc);width:40px;height:3px}
+body.layoutedit .cardgrip::after,body.layoutedit .chgrip::after{
+  background:repeating-linear-gradient(135deg,var(--acc) 0 1.5px,transparent 1.5px 4px)}
+/* And where there is no bar to light, the mode says why instead. The
+   sentence is cardFixedReason()'s, from the data-fixedh the markup
+   already carries - "no handle" and "a handle I cannot find" look
+   identical from the outside, and this is the one surface that tells the
+   difference (the card structure work deliberately paints nothing, so
+   there is exactly one explanation on screen and not two). */
+.cardfixed{display:none}
+body.layoutedit .cardfixed{display:block;margin:8px 0 0;padding-top:6px;
+  border-top:1px dashed var(--line);font-size:var(--fs-sm);color:var(--dim)}
+/* §Stage3 first run. With no server configured the dashboard was twelve
+   cards of nothing: a hero reading 0 MB/s beside a blank chart, four zeroed
+   tiles, and Queue / Browse / Watchlist / History / Usage / Benchmark all
+   saying some form of "empty" - 1,720 px of it, with the one thing that
+   mattered a ghost button in card one.
+   The cards are hidden by a body class, NOT by the layout system: hiding
+   them through .userhidden would have written a first-run state into the
+   user's saved card layout and left it there forever. */
+body.firstrun #dashview>.card:not(#welcomeCard),
+body.firstrun #heroTiles,body.firstrun #sysBar,
+body.firstrun #tiles,body.firstrun #layoutTip,
+body.firstrun #hiddenBar{display:none}
+/* §129 4c: the SECOND empty state. A configured server is not a working
+   install - between "no server" and "downloading" sits a dashboard whose
+   cards can only read zero, with the one question the user actually has
+   ("how do I start a download?") answered nowhere on it.
+   Only the three blocks that are structurally incapable of saying
+   anything until a job has run go: four zeroed tiles, a pipeline with no
+   stages, a usage card billing nobody. The hero stays even though it
+   reads zero - it is the anchor of the page, it goes live the instant a
+   job starts, and a dashboard with no headline reads as broken. Queue
+   and History stay because they are where the answer appears, and both
+   already carry a real empty line.
+   Same body-class technique and the same reason as .firstrun above:
+   nothing may be written into the user's saved card layout. And the
+   class is removed for good the moment a job exists - TODO §129 4c's
+   contract is that telemetry, once shown, is never taken away again. */
+body.nojobs #tiles,body.nojobs #usageCard,body.nojobs #pipecard{display:none}
+/* §129 4c. One row shape for both halves: a start route and a settings
+   recommendation are the same thing on screen - a title, a line of why,
+   and one control - so they share it rather than drifting apart. */
+.orow{display:flex;gap:9px;align-items:flex-start;padding:8px 0;
+  border-bottom:1px solid var(--line)}
+.orow:last-of-type{border-bottom:0}
+.orow>input{margin-top:3px;flex:0 0 auto}
+/* A column, not a bare block: the three parts are <span>s (so the whole
+   row can be a <label> that names its own checkbox), and inline spans
+   ran the title, the reason and the values together into one sentence. */
+.orow .ob{flex:1;min-width:0;display:flex;flex-direction:column}
+.orow .ol{font-size:var(--fs-md);font-weight:600}
+.orow .oh{font-size:var(--fs-sm);line-height:1.55;color:var(--dim);margin-top:2px}
+.orow .ov{font-size:var(--fs-sm);color:var(--dim);margin-top:3px}
+.orow .ov b{color:var(--fg);font-weight:600}
+.orow .oa{margin-top:7px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.orow code{font-size:var(--fs-sm);word-break:break-all;background:var(--surface-2);
+  border-radius:var(--radius-sm);padding:2px 5px}
+/* The file picker reuses .idlepick for its handler, and .idlepick is a
+   bare-link style that strips a button back to text - correct where it
+   sits (inside an empty table row, inside the hero), wrong beside the
+   real buttons here. Specificity, not order: .idlepick is defined much
+   further down the sheet. */
+.orow button.ghost.idlepick{border:1px solid var(--line);padding:5px 11px;
+  color:var(--fg)}
+.orow button.ghost.idlepick:hover{background:var(--surface-2)}
+/* Role presets. Rendered into two hosts (the welcome card and the
+   Getting-started settings card) by one renderer, with the tick state
+   held in JS - so both copies always agree and neither one owns it. */
+.rolepick{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+.rolepick button.on{border-color:var(--acc);color:var(--acc)}
+/* The preset the user is on. Same treatment the role picker and the
+   filter bar already use for "this one is selected", so the three
+   Classic/Full/Dense buttons stop being three identical unlit buttons
+   with nothing saying which is in force. */
+button[data-preset].on{border-color:var(--acc);color:var(--acc)}
+.rolerecs{margin:12px 0 0;border-top:1px solid var(--line);padding-top:4px}
+.roledone{font-size:var(--fs-sm);color:var(--dim);padding:6px 0 0}
+.rolelinks{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:var(--fs-sm)}
+/* Built-in indexer switched off. Same technique and the same reason as
+   .firstrun above: half this UI exists to show an index, and showing it
+   permanently empty is worse than not showing it. Hidden by a body class
+   so nothing is written into the saved card layout - a user who switches
+   the indexer back on must get their cards back exactly as they left
+   them, in their own order.
+   The Indexing settings card is the deliberate exception: it survives,
+   because it is where the switch lives. Inside it .idxon hides and
+   .idxoff appears. */
+body.noidx #browseCard,body.noidx #idxPill,
+body.noidx .idxon{display:none!important}
+/* The watchlist keeps a leg over third-party indexers (M35 phase 2), so
+   it only goes when there is no indexer of either kind. Own class, set
+   by the boot block, because that needs the indexer COUNT too. */
+body.nowatch #watchCard{display:none!important}
+/* ...unless the give-up breaker has stopped chasing something. That list
+   is the one place a user can undo it, and the breaker's main clients are
+   the *arrs - people who typically run no built-in index and no indexer
+   account of their own, so the card carrying the list was hidden from
+   exactly the users it exists for. It comes back carrying ONLY the list
+   (the watchlist editor below it would have nothing to match against). */
+body.nowatch:not(.firstrun) #watchCard.hasgu{display:block!important}
+body.nowatch #watchCard.hasgu>*:not(#wlGiveup){display:none!important}
+/* #navWall is deliberately NOT in that list: whether it survives depends
+   on a second fact (are any third-party indexers configured?), so the
+   boot script owns it. A rule here would have to be beaten by an inline
+   style, which !important does not allow. */
+/* Shown ONLY with the indexer off. Written as "hide unless", never as a
+   display value to restore: .idxoff sits on both a <p> and a .row, whose
+   natural displays are block and grid, and any rule that turns them back
+   on has to pick one of those and gets the other wrong. */
+body:not(.noidx) .idxoff{display:none!important}
+/* Explanatory callout inside a settings form - for a field whose value
+   the user has to go and look up somewhere else. Same ink as .idxnote,
+   boxed so it reads as guidance rather than as another control. */
+.infobox{font-size:var(--fs-sm);line-height:1.6;color:var(--dim);
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:11px 13px;margin:2px 0 10px}
+.infobox p{margin:7px 0 0}
+.infobox p:first-of-type{margin-top:4px}
+.infobox b{color:var(--fg);font-weight:600}
+.idxnote{font-size:var(--fs-sm);line-height:1.6;color:var(--dim);margin:2px 0 4px}
+.idxnote>div{margin:0 0 9px}
+.idxnote code{font-size:var(--fs-sm);word-break:break-all}
+.idxnote b{color:var(--fg);font-weight:600}
+.setupsteps{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
+.setupsteps li{display:flex;gap:13px;align-items:flex-start}
+.setupsteps .n{flex:none;width:23px;height:23px;border-radius:50%;display:grid;place-items:center;
+  font-size:var(--fs-sm);font-weight:700;border:1px solid var(--line);color:var(--dim);margin-top:1px}
+.setupsteps li.done .n{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.setupsteps .b{min-width:0}
+.setupsteps .t{font-weight:600;font-size:var(--fs-md)}
+.setupsteps li.done .t{color:var(--dim);font-weight:550}
+/* anywhere, not the default: step 2's hint is the download PATH, which is one
+   unbreakable token and is as long as the user's filesystem makes it. Measured
+   at 320px, /Users/.../downloads. rendered 289px in a 232px box and pushed the
+   document 31px wide. Same class as the site's `ul.plain` item (6b2274a6). */
+.setupsteps .h{display:block;color:var(--dim);font-size:var(--fs-sm);margin-top:2px;line-height:1.5;
+  overflow-wrap:anywhere}
+.setupsteps .act{margin-top:8px}
+.setupsteps .opt{font-size:var(--fs-xs);color:var(--dim);border:1px solid var(--line);border-radius:var(--radius-pill);
+  padding:1px 7px;margin-inline-start:7px;font-weight:500;vertical-align:1px}
+#showAll{background:none;border:0;color:var(--dim);font-size:var(--fs-sm);cursor:pointer;
+  padding:0;margin-top:14px;text-decoration:underline dotted}
+#showAll:hover{color:var(--fg)}
+/* One-time layout nudge: card-coloured but deliberately not a .card.
+   The banner this replaces was retired on the argument that icon buttons
+   at opacity .5 explain themselves. They do explain what they DO, once
+   you look at one - what nothing on the page ever said is that the cards
+   were arrangeable at all, so nobody looked. This says that once, in one
+   sentence, and then hands the question to Customise layout, which is a
+   permanent door with its own in-mode explanation. Nothing here names a
+   control, draws a glyph, or teaches an operation: the caret and the
+   ring point at the link, and the link is what the user still has
+   tomorrow. */
+#layoutTip,#evTip{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--surface-2);
+  border:1px solid var(--line);border-radius:var(--radius);padding:8px 12px;font-size:var(--fs-sm);color:var(--dim);
+  position:relative}
+#layoutTip b,#evTip b{color:var(--fg);font-weight:600}
+#layoutTip .lead,#evTip .lead{flex:1 1 220px;min-width:0;color:var(--fg)}
+#layoutTip .ok,#evTip .ok{flex:0 0 auto;font-size:var(--fs-sm);line-height:1.6;padding:2px 12px;cursor:pointer;
+  border:1px solid var(--line);border-radius:var(--radius-pill);background:none;color:var(--dim)}
+#layoutTip .ok:hover,#evTip .ok:hover{color:var(--fg);border-color:var(--acc)}
+/* §U7 first-event marker callout. Shares the nudge's box because it is
+   the same kind of thing - one sentence, one dismissal, gone for good -
+   but it carries no caret: it sits directly under the chart it explains,
+   so there is nothing to point at. The key it holds is CLONED from
+   #evLegend rather than restated, so the colours and the words can never
+   drift apart, and it renders at the tip's own reading size instead of
+   the legend's 10px. It sits BELOW the chart in the card's flow and so
+   takes none of the chart's height. */
+#evTip{margin-top:8px}
+#evTip .evkey{flex:0 1 auto;color:var(--fg);font-size:var(--fs-sm)}
+/* The caret sits under the link in the #layoutBar directly below, so the
+   sentence and the door read as one gesture instead of as a notice
+   floating above unrelated furniture. Its offset is MEASURED off that
+   link (aimLayoutCaret) rather than assumed: the bar is another
+   session's markup, and a caret pinned to a guessed x is a caret that
+   points at empty space the first time the bar is laid out differently.
+   The fallback only has to survive the frame before the measurement. */
+#layoutTip::after{content:"";position:absolute;inset-inline-end:var(--caret-end,26px);
+  bottom:-6px;width:10px;height:10px;
+  background:var(--surface-2);border-inline-end:1px solid var(--line);
+  border-bottom:1px solid var(--line);transform:rotate(45deg)}
+/* The ring is the whole pointing mechanism, so it goes on the link
+   itself and comes off with the nudge. Deliberately NOT a change to
+   .cardtools or the grips: body.layoutedit is the one switch that pins
+   those open, and a second mechanism doing it is how one of them ends up
+   stuck on. */
+#layoutOpen.coachtarget{outline:1px solid var(--acc);outline-offset:3px;border-radius:var(--radius-sm);
+  color:var(--fg)}
+#hiddenBar a{cursor:pointer;text-decoration:underline dotted}
+/* One-time wash when the first card ever lands in the bar - the card
+   vanished from the grid, this says where it went. */
+#hiddenBar.flash{animation:hbFlash 1.6s ease-out 1;border-radius:var(--radius-sm)}
+@keyframes hbFlash{0%{background:var(--surface-2);box-shadow:0 0 0 1px var(--acc)}
+  100%{background:transparent;box-shadow:none}}
+@media (prefers-reduced-motion:reduce){#hiddenBar.flash{animation:none}}
+/* §12a density: ONE `compact` class, set globally (body.compact, from
+   Settings → Interface) or per card (the ▤ card tool). Compact keeps
+   every figure and drops the padding, the secondary hints and the
+   chrome around them, so a small window still shows all the numbers.
+   Scoped to #dashview: Settings prose must stay legible either way. */
+/* §Stage6 density. `compact` was a boolean; there are three steps now,
+   set on <html> by the pre-paint script so the page never reflows after
+   drawing. body.compact is kept because the per-card ▤ override and the
+   old preference both still write it. */
+:root[data-density="compact"] body{--dens:.72}
+:root[data-density="spacious"] #dashview .card{padding:24px 26px}
+:root[data-density="spacious"] #dashview{gap:20px}
+:root[data-density="spacious"] .tile{padding:18px 20px}
+:root[data-density="spacious"] .card h3{margin-bottom:16px}
+body.compact #dashview .card,#dashview .card.compact{padding:9px 11px}
+body.compact #dashview .card h3,#dashview .card.compact h3{margin:0 0 6px}
+body.compact #dashview .hint,#dashview .card.compact .hint{display:none}
+/* U1: the sentences that explain a stalled bar survive Compact. The
+   activity line under a queue row's bar and the hold banner (#qspace)
+   are deliberately NOT .hint - the hint hide above drops secondary
+   prose, and these are the only place a stuck row says why. This pin
+   keeps the actline shown even if a tidy ever folds it into .hint;
+   #qspace shows and hides by inline style, so its guard is this note. */
+body.compact #dashview .actline,#dashview .card.compact .actline{display:block}
+body.compact #dashview{gap:9px}
+body.compact .tiles{gap:8px;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+body.compact .tile{padding:7px 10px}
+body.compact .tile .k{font-size:var(--fs-xs);margin-bottom:2px}
+body.compact .tile .val{font-size:var(--fs-xl)}
+body.compact .tile .val small{font-size:var(--fs-xs)}
+body.compact #dashview .legend,#dashview .card.compact .legend{gap:7px;margin-bottom:5px;font-size:var(--fs-xs)}
+body.compact #dashview table,#dashview .card.compact table{font-size:var(--fs-sm)}
+body.compact #dashview th,body.compact #dashview td,
+#dashview .card.compact th,#dashview .card.compact td{padding-top:3px;padding-bottom:3px}
+/* The Dense preset's layout layer. Applied by applyDensity() from the
+   uiDense flag; the preset button also switches uiCompact on, so every
+   body.compact rule above is already in force here - this block only
+   adds what compact alone does not do: cards pack into columns, the
+   hero collapses to a strip, and the graph canvases drop to sparkline
+   height (chartDetail already adapts what is drawn to the measured
+   height, same as idlecompact below).
+   Columns, not flex rows: a flex row is as tall as its tallest card, so
+   one tall card left a hole under every short one (the first cut of
+   this preset proved it). Multicol packs cards down balanced columns
+   with no holes, and cards stay flat #dashview children in DOM order,
+   so drag-reorder / hide / the saved layout are all untouched. The
+   full-width pieces (welcome, hero, tiles, queue, hidden bar) span all
+   columns; a span-all element also splits the flow, which is the
+   structure wanted: headline strips, monitor columns, the queue strip,
+   then content columns. On a narrow window multicol degrades to the
+   single stacked column by itself. */
+/* Grid masonry, not CSS multicol: multicol height-balances the block
+   between two column-span strips, and a card that does not fit the
+   balanced height is SLICED under the next strip instead of growing
+   the columns (Pipeline surfaced as a clipped sliver below Providers).
+   Here every card spans as many 8px grid rows as its measured height
+   needs - applyDenseMasonry() keeps the spans true via a
+   ResizeObserver - so packing is deterministic and nothing can be cut.
+   align-items:start keeps each card at its natural height (the span
+   only reserves rows), which is also what stops the observer looping. */
+/* gap shorthand, row-gap 0: the flex container's gap:14px would apply
+   as ROW-gap between the 8px masonry rows and inflate every span's
+   real height - vertical spacing is the cards' own bottom margin. */
+body.dense #dashview{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));grid-auto-rows:8px;grid-auto-flow:row dense;gap:0 10px;align-items:start}
+body.dense #dashview>*{margin:0 0 10px}
+body.dense #dashview>#welcomeCard,body.dense #dashview>#heroTiles,
+body.dense #dashview>#queueCard,
+body.dense #dashview>#sysBar,
+body.dense #dashview>#layoutTip,body.dense #dashview>#layoutBar,
+body.dense #dashview>#hiddenBar{grid-column:1/-1}
+/* The headline: hero holds both rate and KPI strip on one row. */
+body.dense #heroTiles{display:flex;gap:10px;align-items:stretch}
+body.dense #heroTiles>#heroCard{flex:1 1 100%;min-width:0;padding:8px 14px}
+/* A card is never allowed to paint over its column neighbour: wide
+   tables scroll inside their own card instead (History's release names
+   were bleeding across the gutter). The scroller's half of that is
+   general now - see .cardscroll further down - because a comfortable
+   card was bleeding in exactly the same way (§186). */
+body.dense #dashview .card{overflow:hidden}
+/* In a 360px column a release name cannot have the whole row: fixed
+   table layout + ellipsis keeps one line per entry, and the name's own
+   title attribute already carries the full text. Queue spans all
+   columns, so it keeps its natural layout. */
+body.dense #histCard table,body.dense #browseCard table,body.dense #usageCard table{table-layout:fixed;width:100%}
+body.dense #histCard td:not(.hacts),body.dense #browseCard td,body.dense #usageCard td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ...but a drawer is a detail panel, not a row. The one-line rule above
+   inherits into it, and `white-space:nowrap` beats the `word-break` on
+   .histdet dd - so dense clipped the failure Reason at 188px of a
+   1450px sentence, with no wrap, no ellipsis and no scroll to reach the
+   rest (Gary, 16 Aug: the drawer "bleeding out of bounds"). The row
+   summaries still hold their single line; only the panel opens up. */
+body.dense #histCard tr.drawer td,body.dense #browseCard tr.drawer td,body.dense #usageCard tr.drawer td{overflow:visible;text-overflow:clip;white-space:normal}
+body.dense #idx th:first-child{width:52%}
+body.dense #usageTbl th:first-child{width:40%}
+/* History in a 360px column: the size cell keeps its number and clips
+   the timing line under it (the drawer carries both), the button strip
+   keeps the width it needs, and the name is what gives way - the same
+   order of loss as every other width, just less of it to go round.
+   These were th:nth-child(2){width:55%}, which sizes whichever column
+   was last dragged into second place rather than the name. */
+body.dense #hist th.hsize{width:86px}
+body.dense #hist th.hacts{width:var(--hactw,132px)}
+body.dense .hero{align-items:center;gap:14px}
+body.dense .hero>div:first-child{width:auto;display:flex;align-items:baseline;gap:8px}
+/* The judder guard from the comfortable hero, at dense's type. Dense
+   drops the 168px column pin above (label and number sit INLINE here,
+   and "Throughput" is a different width in every locale), so the
+   reservation goes on the number alone: without it a readout growing
+   "0.0" -> "112.4" shoved the chart canvas 27.5px sideways every tick.
+   104px clears the widest number-plus-unit any locale renders ("999.9
+   Mbit/s" in Cyrillic, measured 103.7px); min-width, not width, so a
+   short font metric elsewhere degrades to today rather than clipping. */
+body.dense .hero .num{font-size:var(--fs-xl);min-width:104px}
+body.dense .hero .num small{font-size:var(--fs-sm)}
+body.dense .hero .sub{margin-bottom:0;font-size:var(--fs-sm)}
+body.dense .hero .chartwrap{height:36px!important}
+body.dense #evLegend{display:none!important}
+/* U10's equivalence line goes the same way, and for a structural reason.
+   The rule up at .hero #speedEquiv reserves its row with width:0 +
+   min-width:100%, which is exactly right while the line is a block
+   UNDER the number: no intrinsic width, painted across whatever the
+   column settles at. Dense makes that column a horizontal flex row, so
+   the line becomes a third item BESIDE the number and the percentage
+   resolves against the column it is now inside - measured at 1280x900,
+   170px of "about 900 Mb/s" laid straight over the chart canvas.
+   Keeping it inline is not the fix either: the text exists only while a
+   download runs, so a content-sized slot next to the number moves the
+   chart every time a job starts or ends - the judder every fixed width
+   in this hero exists to prevent - and no one fixed slot fits a line
+   that is translated into 27 languages. The headline number carries the
+   rate anyway; dense drops the event key and the histogram on the same
+   grounds. */
+body.dense #speedEquiv,body.dense #pfNow{display:none}
+/* The speed histogram is a direct child wrap of the hero card (the
+   speed chart's wrap sits inside .hero, so this cannot catch it). */
+body.dense #heroCard>.chartwrap{display:none!important}
+body.dense #active{margin-top:6px}
+body.dense #active .actline{font-size:var(--fs-xs)}
+/* Sparkline heights for the two chart cards. !important because the
+   grab-resize writes an inline height; the grip hides with it so the
+   two mechanisms never fight (idlecompact set the precedent). */
+body.dense #rescard .chartwrap{height:40px!important}
+body.dense #provChartWrap{height:30px!important}
+body.dense #dashview .chgrip{display:none}
+/* Idle auto-compaction: after a minute with nothing downloading, the two
+   chart cards stop reserving a full canvas for flat lines and the Queue
+   card rises above the fold. Applied by tick(), never persisted, and
+   never while the user has chosen a density themselves (uiCompact or a
+   per-card ▤) - an explicit choice always outranks an automatic one. */
+/* The hero's per-card ▤ (its density key in layoutPrefs) is the same
+   squash as idle auto-compaction, chosen on purpose: sparkline-height
+   charts with the grip parked, every figure kept. Selectors shared so
+   the two states cannot drift apart - and persistChartH skips both, or
+   un-compacting would hand back the squashed height as a saved size. */
+#dashview .card.idlecompact .chartwrap,#dashview #heroCard.compact .chartwrap{height:38px!important}
+#dashview .card.idlecompact .legend{margin-bottom:4px}
+#dashview .card.idlecompact .chgrip,#dashview #heroCard.compact .chgrip{display:none}
+/* The density tool sits beside ⠿ and ×; lit when this card is compact. */
+.carddense{cursor:pointer;color:var(--dim);font-size:var(--fs-md);line-height:1;background:none;border:0;padding:0 2px}
+.carddense:hover{color:var(--fg)}
+.carddense.on{color:var(--acc)}
+/* §12b status filter chips (History). Same ghost button as everywhere
+   else, with an accent border for the active one. */
+.filterbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+.filterbar button{padding:2px 9px;font-size:var(--fs-sm);line-height:1.6;margin:0}
+.filterbar button.on{border-color:var(--acc);color:var(--acc)}
+/* §129 2f: multi-select. The wall's proven checkbox column, brought to
+   Queue and History, plus the bulk bar that appears once something is
+   selected. The bar is static markup (never re-rendered), so open
+   selects survive the 1 Hz tick. */
+/* The whole cell is the click target (selCellClick), not just the 13px
+   native box - a near-miss used to fall through to the row's onclick and
+   fold the drawer open instead of ticking. The cursor says so. */
+#queue .selcol,#hist .selcol{width:30px;padding-inline-end:0;cursor:pointer;vertical-align:middle}
+#queue .selcol input,#hist .selcol input{display:block;margin:0;cursor:pointer}
+.bulkbar{display:none;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:var(--fs-sm)}
+.bulkbar.on{display:flex}
+.bulkbar .count{color:var(--dim);white-space:nowrap}
+.bulkbar select.ctl{font-size:var(--fs-sm);padding:2px 6px}
+/* '?' shortcut sheet - same shell as the directory browser. */
+#shov{position:fixed;inset:0;z-index:70;display:none;place-items:center;
+  background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
+#shov.on{display:grid}
+#shmodal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(420px,96vw);max-height:88vh;display:flex;flex-direction:column;
+  box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+/* §73 phase 2: the in-page player. Same modal shell; the body is one
+   video element on black, because that is the only thing in here whose
+   size matters. */
+#pvov{position:fixed;inset:0;z-index:72;display:none;place-items:center;
+  background:color-mix(in srgb,#000 70%,transparent);backdrop-filter:blur(2px);padding:16px}
+#pvov.on{display:grid}
+#pvmodal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(960px,96vw);max-height:92vh;display:flex;flex-direction:column;
+  box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+#pvvid{width:100%;max-height:70vh;background:#000;display:block}
+#pvnote{font-size:var(--fs-sm)}
+.shbody{padding:12px 16px 16px;overflow-y:auto}
+.shbody table{width:100%;border-collapse:collapse}
+.shbody td{padding:5px 6px;border-bottom:1px solid var(--line);font-size:var(--fs-md)}
+.shbody tr:last-child td{border-bottom:0}
+.shbody td:first-child{white-space:nowrap;width:1%}
+.shbody kbd{display:inline-block;min-width:18px;text-align:center;padding:1px 6px;
+  border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--radius-sm);
+  background:var(--bg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-sm)}
+/* One slim strip, not four boxes: the session stats are glanceable
+   numbers, and a full card each cost ~100px of the fold for three
+   short lines apiece. Baseline-aligned inline groups wrap on narrow
+   screens; the sub-line folds in after a separator. */
+.tiles{display:flex;flex-wrap:wrap;gap:4px 26px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:9px 15px}
+.tile{display:flex;align-items:baseline;gap:7px}
+.tile .k{color:var(--dim);font-size:var(--fs-sm)}
+.tile .val{font-size:var(--fs-lg);font-weight:640;letter-spacing:-.01em}
+.tile .val small{font-size:var(--fs-sm);color:var(--dim);font-weight:400}
+.tile .sub{color:var(--dim);font-size:var(--fs-sm)}
+.tile .sub::before{content:"· "}
+/* Lanes stack full-width - each stage spans the card, like on a phone.
+   The overlapping bars read better stacked than in side-by-side columns,
+   so we pin one column at every width instead of auto-fitting. */
+#lanes{display:grid;grid-template-columns:1fr;gap:6px}
+.lane{font-size:var(--fs-sm)}
+.lane .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.lane .lbl{color:var(--dim);text-transform:capitalize}
+.bar{height:9px;border-radius:var(--radius-sm);background:var(--surface-2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:var(--radius-sm);background:var(--acc);transition:width .5s ease}
+.bar.is-paused i{background:color-mix(in srgb,var(--warn) 58%,var(--surface-2))}
+.progrow{display:flex;align-items:center;gap:8px}
+.progrow .bar{flex:1;min-width:0}
+.progrow .pct{flex:none;font-size:var(--fs-sm);color:var(--dim);font-variant-numeric:tabular-nums;min-width:3.2em;text-align:end}
+/* Verify and unpack as bands along the bottom of the download's own
+   bar (pipeInlineHtml): the stages run at the same time, so they share
+   one track. Unpack sits on the bottom edge, verify just above it; both
+   are capped at the fill, so a band ending short of the fill's edge is
+   exactly the lag. The bar grows 2px to give them room. */
+.bar.has-stg{height:11px;position:relative}
+.bar .stg{position:absolute;inset-inline-start:0;height:2px;transition:width .5s ease}
+.bar .stg.verify{bottom:2px;background:var(--ok)}
+.bar .stg.extract{bottom:0;background:var(--acc2)}
+.pipemeta{font-size:var(--fs-xs);margin-top:3px;font-variant-numeric:tabular-nums}
+.pipemeta.lag{color:var(--warn)}
+@media (prefers-reduced-motion:reduce){.bar .stg{transition:none}}
+/* One line, ellipsized to the cell it sits in. width:0 keeps the nowrap
+   sentence out of the auto-layout width algorithm (a 60-char whyslow
+   clause would otherwise widen the Progress column to fit itself);
+   min-width:100% then fills whatever width the column actually got -
+   the th default or the user's stored colgroup width - so widening the
+   column widens the sentence. The old fixed max-width:150px cut phase
+   sentences to a few words no matter how wide the cell was. */
+.actline{font-size:var(--fs-sm);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:0;min-width:100%}
+/* §129 4b discoverability: the whyslow verdict on a downloading row is
+   the answer, and it is also the door to the evidence behind it. The
+   clause has been on the row since the feature shipped and read as
+   prose, so the receipts panel in the drawer - the three-layer gap, the
+   per-provider table, the write test - was found only by people who
+   happened to fold a row open. Marked as a control here, named "Why is
+   this slow?" in the tooltip, one click from the panel.
+   Text, not a bordered mini button: .actline is a single ellipsized
+   11.5px line inside the Progress cell, and button.mini is 44px tall
+   under the coarse-pointer block below, which would have doubled the
+   height of every downloading row on a phone. The `button.whychip`
+   specificity (0,1,1) is what beats that block's bare `button` rule
+   regardless of source order. */
+button.whychip{background:transparent;border:0;padding:0;margin:0;min-height:0;
+  font:inherit;color:var(--dim);cursor:pointer;vertical-align:baseline;
+  text-decoration:underline dotted;text-underline-offset:2px}
+button.whychip .ic{width:12px;height:12px;vertical-align:-2px;margin-inline-end:3px;opacity:.85}
+button.whychip:hover,button.whychip:focus-visible{color:var(--fg);text-decoration-style:solid}
+button.whychip:hover .ic,button.whychip:focus-visible .ic{opacity:1}
+.lane.verify .bar i{background:var(--ok)}.lane.extract .bar i{background:var(--acc2)}
+.lane .note{color:var(--dim);font-variant-numeric:tabular-nums}
+/* Provider rows flow into columns so the card stays wide, not tall. */
+/* min(320px,100%), not a bare 320px: a bare minmax floor holds a 320px track
+   open inside a 272px phone column and pushes the document, which is exactly
+   what four of the site's grids did before 6b2274a6. Only visible with a server
+   configured - the card is hidden on a server-less daemon, so no live sweep of
+   a fresh install can see it. tools/overflow-gate.py R3 catches it statically. */
+#servers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));column-gap:26px}
+.srv{display:grid;grid-template-columns:auto auto 1fr;gap:2px 12px;align-items:center;
+  font-size:var(--fs-sm);padding:7px 0;border-top:1px solid var(--line)}
+.srv .host{grid-column:1/-1}
+/* Every row keeps its top rule - columns then start symmetrically. */
+.srv .host{display:flex;align-items:center;gap:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srv .sw{width:9px;height:9px;border-radius:var(--radius-sm);flex:none}
+.srv .rate{font-weight:600;font-variant-numeric:tabular-nums}
+/* §G: a refused provider's own words, under its row. Full width so the
+   server's sentence is readable rather than a truncated cell, and never
+   a hover-only tooltip - that reached nobody on a touch screen. */
+.srv .srvwhy{grid-column:1/-1;font-size:var(--fs-sm);line-height:1.45;margin:3px 0 1px;
+  display:flex;flex-wrap:wrap;gap:4px 8px;overflow-wrap:anywhere}
+.srv .srvwhy a{color:var(--acc)}
+/* Inline after the rate, not on a line of its own: the rate and "using M
+   of N" are one sentence about one provider, and the old <br> spent a
+   third line of the card on every row. It still wraps naturally in a
+   narrow column - the break is now the layout's decision, not a tag. */
+.srv .util{font-size:var(--fs-xs);color:var(--dim);margin-inline-start:6px}
+.srv .gb{text-align:end;color:var(--dim);font-variant-numeric:tabular-nums}
+.srv .gb small{font-size:var(--fs-xs);opacity:.8}

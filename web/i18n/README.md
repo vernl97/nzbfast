@@ -124,7 +124,8 @@ reach them.
 
 ## Scripts
 - `extract.js` - `node web/i18n/extract.js` regenerates
-  `en.reference.json` from `web/dashboard.html` + `web/wall.html`
+  `en.reference.json` from `web/dashboard.html` (assembled with its
+  `web/dashboard/**` parts) + `web/wall.html`
   (data-i18n attrs, `t()/tn()` defaults, plus the hand-maintained
   dynamic-key families for `status.*` / `err.*` / `bench.bn.*` /
   `snd.ev.*`).

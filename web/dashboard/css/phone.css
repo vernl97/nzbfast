@@ -1,0 +1,177 @@
+/* Phone: one column, so the control drops below its own explanation
+   rather than hunting for a right-hand gutter that is no longer there. */
+@media(max-width:720px){.lsrcrow{grid-template-columns:1fr 1fr}.set .row{grid-template-columns:1fr}.set .row>label,.set .row>.hint{grid-area:auto;max-width:none}.set .row>*:not(label):not(.hint){grid-area:auto;justify-self:start;margin-top:3px}.schedrow{grid-template-columns:1fr 1fr}.feedrow{grid-template-columns:1fr 1fr}.smartrow{grid-template-columns:1fr 1fr}.wlrow{grid-template-columns:1fr 1fr}.notifyrow{grid-template-columns:1fr 1fr}.arrrow{grid-template-columns:1fr 1fr}.catrow{grid-template-columns:1fr 1fr}.catrow .catslug{grid-column:1/-1}.catfilerow{grid-template-columns:1fr 1fr}.idxrow{grid-template-columns:1fr 1fr}}
+
+/* ================= phone + touch layer - purely additive ================= */
+/* Tap targets ≥44px on touch screens (and in any phone-width window). */
+@media(pointer:coarse),(max-width:640px){
+  /* §6 drag-to-move, drag-to-resize and the icon buttons beside them are
+     fine-pointer affordances - phones keep the stacked single column
+     untouched. The OPERATIONS are not desktop-only any more: §6b puts
+     show/hide, compact and move in Settings -> Interface, and the
+     #hiddenBar line below carries the link to it. */
+  .cardtools{display:none}
+  /* That link is now the dashboard's only card control on touch, so it
+     has to be a real tap target rather than a 15px line of 12.5px text.
+     The restore names beside it get the same treatment - they are the
+     way back for a hidden card. */
+  #hiddenBar a{display:inline-flex;align-items:center;min-height:44px;padding:0 2px}
+  button,select.ctl,select.sel,input.search,input.txt{min-height:44px}
+  button.mini{min-height:44px;min-width:44px;padding:6px 12px;font-size:var(--fs-sm)}
+  a.pill{min-height:44px;display:inline-flex;align-items:center}
+  input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+  #ctxmenu button{min-height:44px;padding:11px 14px}
+  /* Every tappable control is at least --tap (40px) on a phone or a
+     touch screen; the small row buttons were about 24px. */
+  button,button.mini,.iconbtn,.qsplit-btn,.hq,.hd-x,[role=button],summary,
+  select.ctl,select.sel,a.pill,.rail a,.setrail a,.cardtools button{min-height:var(--tap);min-width:var(--tap)}
+  a.pill,select.ctl,select.sel{min-width:0}
+  input[type=checkbox],input[type=radio]{width:24px;height:24px}
+  label:has(>input[type=checkbox]),label:has(>input[type=radio]){min-height:var(--tap);display:inline-flex;align-items:center;gap:8px}
+}
+/* Phone layout (≤640px). */
+@media(max-width:640px){
+  .wrap{padding:14px 12px 60px}
+  header{flex-wrap:wrap;gap:6px 8px}
+  header .grow,.hdr-sep{display:none}
+  /* Row 1 = logo + nav (the nav scrolls sideways instead of wrapping to a
+     second and third row); row 2 = the controls. */
+  header h1{flex:none}
+  header .nav{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  header .nav::-webkit-scrollbar{display:none}
+  header .nav .pill{flex:none;white-space:nowrap}
+  /* The wrapper now carries the flex so the selects still stretch; the
+     Pause button rides the same row instead of orphaning on its own. */
+  .selwrap{flex:1 1 auto;min-width:0}
+  .selwrap select.ctl{flex:1 1 auto;min-width:0;width:100%}
+  .hdr-spark{width:110px;flex:1 1 90px}
+  .qsplit{flex:0 0 auto}
+  /* Online/offline. Only shown in the header while offline as a clear
+     alert/reconnect control. */
+  #netBtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px}
+  #netDot{width:8px;height:8px;border-radius:50%;flex:none;
+    background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent)}
+  body.offline #netDot{background:var(--bad);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--bad) 22%, transparent)}
+  body.offline #netBtn{border-color:color-mix(in srgb, var(--bad) 55%, var(--line))}
+  .hero{flex-direction:column;align-items:stretch;gap:10px}
+  .hero>div:first-child{width:auto}
+  .hero .num{font-size:var(--fs-xxl)}
+  .hero .chartwrap{flex:none;height:76px;width:100%}
+  /* Long release names wrap instead of pushing the % / ETA off-screen. */
+  #active>div{flex-wrap:wrap;gap:2px 10px}
+  #active span{min-width:0;overflow-wrap:anywhere}
+  .card{padding:14px 13px;margin:12px 0}
+  .tile .val{font-size:var(--fs-xl)}
+  table{font-size:var(--fs-sm)}
+  /* Card-header toolbar drops under the title and wraps. */
+  .h3tools{float:none;margin:10px 0 0;flex-wrap:wrap}
+  .h3tools select.sel{min-width:0!important;flex:1 1 140px}
+  .qstats{float:none;display:flex;flex-wrap:wrap;gap:8px 14px;margin:8px 0 0}
+  /* Queue / History / Browse tables → stacked card-style rows. */
+  #queue thead,#hist thead,#idx thead{display:none}
+  #queue tbody tr,#hist tbody tr,#idx tbody tr{display:block;padding:10px 2px;border-top:1px solid var(--line)}
+  #queue tbody tr:hover,#queue tbody tr.qrow:hover,#hist tbody tr:hover,#idx tbody tr:hover{background:none}
+  #queue td,#hist td,#idx td{display:inline-block;border:none;padding:1px 12px 1px 0;vertical-align:middle}
+  #queue td.numcol{text-align:start}
+  /* §129 2f: queue/history cells sit one over from before - the select
+     checkbox is the new first column. It floats at the row's start so
+     the name flows beside it rather than under it. */
+  #queue td.selcol,#hist td.selcol{display:inline-block;float:inline-start;padding:2px 8px 0 0}
+  #queue td:nth-child(2),#hist td:nth-child(2),#idx td:first-child{display:block;padding:0 0 3px;font-size:var(--fs-md)}
+  #queue td:nth-child(3)::before{content:var(--lbl-size,"size ");color:var(--dim)}
+  #queue td:nth-child(4)::before{content:var(--lbl-left,"left ")}
+  #queue td:nth-child(5)::before{content:var(--lbl-eta,"eta ");color:var(--dim)}
+  #queue td:nth-child(6){display:block;padding:7px 0 3px}
+  #queue td:nth-child(7),#hist td:last-child,#idx td:last-child{display:block;text-align:right;padding:6px 0 0}
+  #idx td:nth-child(3)::before{content:var(--lbl-files,"files ");color:var(--dim)}
+  /* Row actions and the drawer must fit the phone: ✕ was clipped at the
+     card edge and the drawer scrolled sideways, hiding Details/Delete. */
+  #queue td:nth-child(7),#hist td:last-child{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:100%;box-sizing:border-box}
+  #queue tr,#hist tr{max-width:100%}
+  tr.drawer,tr.drawer td{display:block;max-width:100%;box-sizing:border-box;overflow-x:hidden}
+  tr.drawer td{padding:10px 12px}
+  tr.drawer .drow,tr.drawer .dhealth-row,tr.drawer .dmeta{flex-wrap:wrap}
+  tr.drawer .dname{min-width:0;overflow-wrap:anywhere}
+  tr.drawer .dgrid{max-width:100%}
+  tr.drawer button{max-width:100%}
+  #queue td[colspan],#hist td[colspan],#idx td[colspan]{display:block;padding:2px 0}
+  .srv .gb,.srv .mono{text-align:right}
+  /* Settings: fields fill the phone width; server rows stack their buttons. */
+  input.txt,select.sel{max-width:100%}
+  .srvrow{grid-template-columns:repeat(4,1fr)}
+  .srvrow>span{grid-column:1/-1}
+  #remoteUrls{justify-content:center;gap:14px}
+  /* Overlays stay inside the viewport. */
+  #toast{max-width:calc(100vw - 28px);bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  #ctxmenu{max-width:calc(100vw - 16px)}
+}
+/* Window Controls Overlay. An installed Chromium PWA whose manifest asks
+   for it draws the page all the way UP INTO the title bar and hands back
+   the strip the window buttons do NOT occupy as
+   env(titlebar-area-x/y/width/height). Everything here is inside that
+   query, which matches nowhere else: a plain tab, a standalone-mode
+   install, the mac wrapper and every non-Chromium browser keep exactly
+   the layout they had, with no class to set and no script to run.
+   The header's first row rises into the strip; whatever wraps past it
+   flows down into the page as before, so a narrow window degrades the
+   same way it always did rather than clipping controls into a 33px band.
+   --wcoL / --wcoR are MEASURED by wcoSync(), because the env() values are
+   viewport-relative while this header sits inside a centred .wrap - the
+   raw env is only right when those two left edges coincide. The env()
+   fallbacks below are what applies until the first measurement lands
+   (and if navigator.windowControlsOverlay is ever absent while the media
+   query matches), which is correct at every window width under the
+   .wrap's max-width and never worse than today. */
+@media (display-mode: window-controls-overlay){
+  .wrap{padding-top:env(titlebar-area-y,0px)}
+  header{margin-left:var(--wcoL,env(titlebar-area-x,0px));
+    margin-right:var(--wcoR,0px);
+    min-height:var(--wcoH,env(titlebar-area-height,33px));
+    /* The empty room in the header IS the title bar's drag handle. There
+       is no other one: a WCO window that marks nothing draggable can be
+       moved only by its edges. */
+    -webkit-app-region:drag;app-region:drag}
+  /* ...and every control inside it has to opt back out, or it cannot be
+     clicked at all - a drag region swallows the press. Anything
+     interactive that joins the header belongs on this list. */
+  header a,header button,header select,header input,header label,
+  header .pill,header .selwrap,header .hdr-speed,header .logo,header .v,
+  header #busyChips>*{-webkit-app-region:no-drag;app-region:no-drag}
+}
+/* The mac wrapper (macapp/) hosts this page in a WKWebView whose window
+   has a transparent, full-size-content title bar, so the page paints to
+   the very top of the window and the traffic lights sit over it. The page
+   owes it a top inset, and --tbh is that inset: DashboardWindow.swift
+   sets it on <html> at document start, from `contentLayoutRect` - AppKit
+   reporting the title bar it actually laid out. The `macapp` class is
+   still what turns the rule on, set from the user-agent marker during
+   parse so it lands before the first paint.
+
+   MEASURED rather than assumed, and both halves of that are small. The
+   title bar is 32 pt on this window, not the 28 the received wisdom
+   gives (macOS 26, 24 Aug 2026), and it moves with the window's style -
+   so a constant is a number that is already a little wrong and will go
+   wronger. And in FULL SCREEN it retracts to nothing, where the page
+   should simply look like a page again.
+
+   Which is what the expression says, and it keeps the 34px that shipped
+   exactly where it was. "The title bar plus a hair" is the intent; 32+2
+   IS 34 on this OS, the 32px fallback is for a wrapper too old to set
+   the variable, and the 22px floor is this page's own top padding
+   everywhere else, which is what a hair of breathing room should
+   collapse to once there is no title bar left to breathe under. */
+html.macapp .wrap{padding-top:max(22px,calc(var(--tbh,32px) + 2px))}
+/* The settings rail is sticky against the VIEWPORT, so it parks under the
+   traffic lights on a scrolled page unless it clears them too. */
+html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
+/* The material that makes the inset read as a title bar rather than as a
+   gap: content scrolling up the page passes BEHIND a blur instead of
+   sliding under the close button. Keyed on --tbh alone and NOT on the
+   class, because zero height has to be the browser-tab answer - and it
+   must stay zero under window-controls-overlay too, where the header
+   itself rises into the strip (above) and a bar drawn over it would
+   swallow every control in it. */
+#tbstrip{position:fixed;top:0;left:0;right:0;height:var(--tbh,0px);z-index:60;
+  pointer-events:none;background:color-mix(in srgb,var(--bg) 72%,transparent);
+  backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%)}

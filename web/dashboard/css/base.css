@@ -1,0 +1,378 @@
+*{box-sizing:border-box}
+body{margin:0;font:var(--fs-md)/1.5 -apple-system,BlinkMacSystemFont,system-ui,Segoe UI,sans-serif;
+  background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased}
+/* ---- Native feel ------------------------------------------------------
+   The small things that say "application" rather than "document": the
+   ground does not rubber-band away from the content, chrome text does not
+   highlight when you sweep a selection across it, a tap does not flash a
+   grey rectangle, and artwork does not lift off the page as a draggable
+   file. Everything the user might actually want to COPY - table cells,
+   log and history text, <code>, the live figures in a card heading - is
+   left alone, which is why each rule below names its chrome instead of
+   starting at the root and carving exceptions back out.
+
+   DELIBERATELY NOT HERE: `cursor:default` on buttons. A native macOS
+   button does show an arrow, but this page sets `cursor:pointer` at 41
+   sites, each one a decision about a control that does not otherwise look
+   like one (a row, a summary, a dotted-underline chip). Overriding all of
+   them buys one kind of native and spends the affordance that tells
+   people those things can be clicked at all. Chrome that is TEXT does get
+   it, because the alternative there is an I-beam over a heading nobody
+   can type into. */
+html{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+header,.card>h3,.setrail,.legend,#hiddenBar,.hd-bar{user-select:none;-webkit-user-select:none}
+header,.card>h3{cursor:default}
+/* ...but a heading's live figures are facts people quote - the queue
+   count, the provider summary, the history totals - and the drag code one
+   level up already treats these spans as the selectable part of a
+   heading (see initLayout: a press on a CHILD of the h3 does not arm a
+   card drag, precisely so they stay selectable). */
+.card>h3 .dim,.card>h3 .mono{user-select:text;-webkit-user-select:text;cursor:auto}
+/* Same argument for the version in the header: it is the first thing any
+   bug report asks for. */
+header .v{user-select:text;-webkit-user-select:text}
+/* A settings label is chrome; the hint under it is prose, and hints carry
+   the things worth copying - a URL, a filename, an environment variable. */
+.row>label{user-select:none;-webkit-user-select:none;cursor:default}
+.row>label .hint{user-select:text;-webkit-user-select:text;cursor:auto}
+/* A focus ring answers the keyboard, not the mouse. Browsers already draw
+   buttons this way; saying so keeps it true for the controls that carry a
+   focus rule of their own. Text fields are NOT included: a ring on a
+   clicked input is correct everywhere, native included. */
+button:focus:not(:focus-visible),a.pill:focus:not(:focus-visible){outline:none}
+/* Keyboard focus is always visible, on every control, in every theme. */
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,[role=button]:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* Scoped to <img> and no wider. The icons are inline <svg><use>, which
+   never drag as an image anyway, and a -webkit-user-drag on one WOULD
+   matter: the card grip, the queue rows and the table headings are all
+   HTML5 drag sources, and this property on the glyph under the pointer is
+   enough to stop a drag from ever starting. */
+img{-webkit-user-drag:none}
+/* Belt to the braces above: `user-select:none` on an ancestor reaches
+   INTO a form field on some engines, and an input you cannot select
+   inside is worse than any of this is worth. */
+input,textarea{user-select:text;-webkit-user-select:text}
+/* §5 2c CJK: the i18n loader stamps <html lang>, so these fire only for CJK
+   locales - Latin/Cyrillic/Greek locales keep the stack above untouched.
+   Per-platform system fonts: Hiragino (macOS), Yu Gothic UI/Meiryo (Windows),
+   Noto Sans CJK (Linux/Android); zh/ko stacks are pre-wired for phase 2c. */
+:root[lang=ja] body{font-family:-apple-system,BlinkMacSystemFont,system-ui,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI",YuGothic,Meiryo,"Noto Sans CJK JP","Noto Sans JP","Segoe UI",sans-serif}
+:root[lang=zh] body{font-family:-apple-system,BlinkMacSystemFont,system-ui,"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC","Segoe UI",sans-serif}
+:root[lang=ko] body{font-family:-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR","Noto Sans KR","Segoe UI",sans-serif}
+/* CJK has no inter-word spaces, so browsers already break between glyphs -
+   what needs saying is HOW. line-break:strict applies full kinsoku: no
+   break before small kana (ぁぃっゃ), the long-vowel mark, 々, or closing
+   brackets, and none after opening ones. Without it a tight tile can wrap
+   a word one glyph early and read as a typo.
+   NOT word-break:break-all - that would also chop embedded Latin runs
+   (release stems, hostnames, units) mid-token; those already wrap through
+   the overflow-wrap rules below. */
+:root[lang=ja],:root[lang=zh],:root[lang=ko]{line-break:strict}
+/* §5 2b RTL (he/ar/fa): the i18n loader stamps
+   dir="rtl" on <html>; the layout mirrors through flex/grid direction and
+   the LOGICAL properties used throughout (under ltr, logical ≡ physical,
+   so LTR locales render byte-identically). Deliberately PHYSICAL, on
+   purpose:
+   - Canvas charts are NOT mirrored: time still flows left→right with
+     "now" at the right edge. Digits read LTR in Hebrew/Arabic, platform
+     RTL guidance keeps time/media axes unmirrored, and this keeps the
+     hover x→sample math and the judder-proof hero row (d2395e3) intact.
+     (The hero FLEX row itself mirrors - number block right, chart left -
+     widths unchanged, so no reflow.)
+   - Cursor-anchored overlays (#tip, #ctxmenu) and the centered #toast
+     position via clientX/50% - physical coordinates, correct as-is.
+   - The phone/touch @media layer stays untouched (v1 scope).
+   §6 needs no mirroring code: chart resize is native resize:vertical
+   (height-only; the browser mirrors the grabber corner) and card drag
+   ordering is clientY-based. */
+/* <code> always holds CLI/LTR tokens - isolate so leading "--" flags
+   don't wander in RTL prose. */
+[dir=rtl] code{direction:ltr;unicode-bidi:isolate}
+/* Fluid layout: the page grows with the window (soft cap for extreme
+   ultrawides) - charts show LONGER time windows instead of side bars. */
+.wrap{max-width:1680px;margin:0 auto;padding:22px 20px 40px}
+body.dense .wrap{max-width:2200px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;row-gap:8px}
+/* The nav stays put: on a long Settings page it used to scroll away, and a
+   click aimed at "Downloads" landed on whatever had scrolled under the
+   pointer. The wrap's top padding becomes the header's own, so nothing
+   shifts. Phones switch this off below - a header that wraps to several
+   rows would eat a quarter of the screen. --hdrh is measured by script so
+   the settings rail can park beneath it. */
+@media(min-width:641px){
+  header{position:sticky;top:var(--tbh,0px);z-index:60;background:var(--bg);
+    margin-top:-22px;padding:22px 0 8px;margin-bottom:8px}
+  .setrail{top:calc(var(--hdrh,0px) + var(--tbh,0px) + 14px)}
+}
+/* The four nav pills travel together, so a narrow header moves the whole
+   group to the next row instead of orphaning the last one. Matches the
+   wall's .bar .nav exactly - the two headers are meant to be the same
+   component. */
+header .nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header h1{font-size:var(--fs-xl);margin:0;display:flex;align-items:center;gap:9px;font-weight:650}
+/* min-width for the same reason the update chip moved below the nav:
+   this span is EMPTY until the first poll answers, and growing it from
+   nothing to "v1.1.3 beta 1" dragged the nav sideways on every load. A
+   floor, not a fixed width - a longer locale string still grows. */
+header .v{color:var(--dim);font-weight:400;font-size:var(--fs-sm);min-width:5.5em}
+/* The logo is a step-through: each click lands on the next screen. It
+   keeps the h1's icon/text gap because wrapping them broke it. */
+header .logo{display:inline-flex;align-items:center;gap:9px;cursor:pointer}
+header .grow{flex:1}
+.pill{font-size:var(--fs-sm);color:var(--dim);border:1px solid var(--line);border-radius:var(--radius-pill);padding:4px 11px}
+/* Navigation pills: hoverable, and the current destination is marked
+   instead of being renamed or hidden. */
+/* nowrap so a pill wraps as a unit: without it, a narrow header broke
+   each pill across two lines with the icon stranded above its label. */
+a.pill{white-space:nowrap;transition:color .12s,border-color .12s,background .12s}
+a.pill:hover{color:var(--fg);border-color:color-mix(in srgb,var(--fg) 28%,transparent)}
+a.pill.on{color:var(--fg);border-color:var(--acc);
+  background:color-mix(in srgb,var(--acc) 14%,transparent)}
+a.pill:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
+.pill.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:var(--ok);margin-inline-end:6px;vertical-align:middle;animation:pulse 2s infinite}
+.pill.stale::before{background:var(--dim);animation:none}
+/* off (queue paused) and down (daemon unreachable) both read red: a
+   subsystem that is OFF is red, the universal on/off standard (ruled
+   30 Aug 2026). Idle stays dim above - nothing is wrong, just nothing
+   running - so red never fires on a healthy quiet queue. */
+.pill.off::before,.pill.down::before{background:var(--bad);animation:none}
+/* Status chip strip: one chip per active BACKGROUND subsystem
+   (stats.busy). The statusPill stays the queue's authority; these are
+   the work that used to be invisible. A chip is only on screen while its
+   subsystem is running, so the dot reads ON = green; the dim default is
+   kept for ephemeral upkeep (measuring, maintenance, moving, list sync)
+   that has no on/off switch. The older accent=metadata vs green=payload
+   split is dropped on purpose (ruled 30 Aug 2026). */
+.bchip{display:inline-flex;align-items:center;white-space:nowrap}
+/* Every chip in this strip is a BUTTON: a status you can see and not act
+   on sends people to Settings to find the switch, which is the whole
+   complaint these chips were meant to answer. The element has to look
+   exactly like the pills either side of it, so undo the solid accent
+   button style and take a.pill's hover treatment.
+   `line-height:inherit` matters more than it looks: a button's UA
+   line-height is `normal`, which is taller than the header's, and a
+   single chip appearing at that height pushed the whole row over the
+   wrap threshold that foldBusyChips measures. */
+button.pill{background:transparent;font:inherit;font-size:var(--fs-sm);line-height:inherit;
+  cursor:pointer;color:var(--dim);border:1px solid var(--line);padding:4px 11px}
+/* The update and finish-action chips were clickable spans with a
+   cursor:pointer and no way in from the keyboard - the two things in
+   this header that announce themselves and then can only be reached
+   with a mouse. Buttons now, which needs no JS change (both painters
+   only ever set textContent/title/onclick). `:not(.upd)` above because
+   the update chip is the one solid-filled pill here and the generic
+   hover would put dark text back over its amber. */
+button.pill:not(.upd):hover{color:var(--fg);border-color:color-mix(in srgb,var(--fg) 28%,transparent)}
+button.pill:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
+.bchip::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:var(--dim);margin-inline-end:6px;vertical-align:middle}
+.bchip.b-meta::before{background:var(--ok)}
+.bchip.b-net::before{background:var(--ok)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+/* An update chip styled like every other dim outline pill reads as page
+   furniture and gets missed. Paint it solid amber, and ring it for a few
+   seconds when a version first appears - once per version, not on every
+   poll. The reduced-motion rule below drops the ring and keeps the amber. */
+.pill.upd{color:#1c1608;background:var(--warn);border-color:var(--warn);font-weight:700}
+.pill.upd.attn{animation:updattn .85s ease-in-out 5}
+@keyframes updattn{0%,100%{box-shadow:0 0 0 0 rgba(245,180,69,0)}
+  50%{box-shadow:0 0 0 6px rgba(245,180,69,.45)}}
+/* The header row takes the accent. Everything up here was a transparent
+   outline - .pill in --dim, button.ghost and the two selects in --fg,
+   all bordered --line - so a chosen accent reached nothing but their
+   focus ring and the top of the page stayed grey whatever palette was
+   picked ("the main buttons on top lack personality ... colorize them
+   like the cards, background and text", r/usenet 31 Aug 2026). The
+   tokens are composed in web/ui-tokens.html out of --acc, --surface,
+   --fg and --line, so this one block holds in all five theme states and
+   under a user's own Cards/Text colours, and it cannot invert a pair:
+   the fill is anchored to --surface and the text to --fg, with the
+   accent mixed in.
+   SCOPED TO THE HEADER on purpose. A .pill inside a card (the two
+   Usenet-guide links, the manual link in the help sheet) already sits
+   ON --surface, so it has a ground of its own and a tint there would be
+   a chip on a chip; the complaint is about the row above the cards.
+   .pill.upd is untouched by specificity - two classes beat one class
+   plus one element - and that is deliberate: the update chip is solid
+   amber because it is a warning, not a navigation control.
+   The current destination stays the loudest thing in the row: rest,
+   hover and .on are one ramp (8/16/28% fill, 34/60/100% border), so it
+   is marked by DEPTH rather than by being the only coloured pill. */
+header .pill,header button.ghost,header select.ctl,header .qsplit-btn{
+  background:var(--ctl-bg);border-color:var(--ctl-line);color:var(--ctl-fg)}
+header a.pill:hover,header button.pill:not(.upd):hover,
+header button.ghost:hover,header select.ctl:hover,header .qsplit-btn:hover{
+  background:var(--ctl-bg-hi);border-color:var(--ctl-line-hi);color:var(--fg)}
+header a.pill.on{background:var(--ctl-bg-on);border-color:var(--acc);color:var(--fg)}
+/* Unified queue status + pause/menu split pill in the header. */
+.qsplit{display:inline-flex;align-items:stretch;flex:none}
+.qsplit #statusPill{border-start-end-radius:0;border-end-end-radius:0;margin:0}
+.qsplit-btn{display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--ctl-line);border-radius:0 var(--radius-pill) var(--radius-pill) 0;
+  margin-inline-start:-1px;padding:4px 8px;font:inherit;font-size:var(--fs-sm);line-height:inherit;cursor:pointer}
+.qsplit-btn:focus-visible{outline:1px solid var(--acc);outline-offset:2px;position:relative;z-index:1}
+/* Every header control is 28px tall. The layout door used the generic
+   button padding (32px) and only shows on Downloads, so the whole page
+   dropped 3px whenever you switched to it. */
+header .iconbtn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 9px}
+#sndBtn.muted{opacity:.58}
+/* Inline throughput + sparkline + speed limit pill in the top header bar. */
+.hdr-add{height:28px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center;white-space:nowrap;flex:none}
+/* Adding a download is the page's main action, and it was dressed like
+   the nav pills beside it. It is the one filled control in the header:
+   the page's own primary button style (accent ground, white ink), at
+   the header's height. Same specificity as the `header button.ghost`
+   ramp above and later in the sheet, so it wins without !important. */
+header button.hdr-add,header button.hdr-add:hover{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+header button.hdr-add:hover{filter:brightness(1.08)}
+.hdr-sep{width:1px;height:18px;background:var(--line);flex:none;margin:0 2px}
+.hdr-speed{display:none;align-items:stretch;gap:0;height:28px;border:1px solid var(--ctl-line);
+  border-radius:var(--radius-sm);background:var(--ctl-bg);overflow:hidden;flex:0 1 auto;min-width:0}
+body.speed-in-bar .hdr-speed{display:inline-flex}
+body.speed-in-bar #hdrLimitWrap,body.speed-in-bar #limitSrc{display:none!important}
+body.speed-in-bar #heroCard .hero-speed-col,
+body.speed-in-bar #heroCard #heroChartWrap{display:none}
+body.speed-in-bar #heroCard{padding:9px 16px}
+body.speed-in-bar #heroCard .hero{gap:12px}
+.hdr-spark{position:relative;width:148px;height:100%;flex:0 1 148px;min-width:72px;overflow:hidden;
+  background:color-mix(in srgb,var(--bg) 42%,var(--surface));border-inline-end:1px solid var(--ctl-line)}
+.hdr-spark>canvas{display:block;width:100%;height:100%}
+/* Idle: no input-like box; a faint dashed zero line reads as a quiet live meter. */
+.hdr-speed.idle{border-color:transparent;background:transparent}
+.hdr-speed.idle .hdr-spark{background-color:transparent;border-inline-end-color:transparent;
+  background-image:repeating-linear-gradient(90deg,var(--ctl-line) 0 4px,transparent 4px 8px);
+  background-size:100% 1px;background-repeat:no-repeat;background-position:0 calc(100% - 3px);flex-basis:96px;width:96px}
+.hdr-speed.idle .hdr-spark>canvas{opacity:0}
+/* Status pill doubles as the pause/resume button: show the action glyph. */
+.qsplit #statusPill{cursor:default}
+/* Title Case for top-level nav pills (labels are lowercase in i18n). */
+#navDash,#navSystem,#navWall,#setPill,header a[href="/manual"]{text-transform:capitalize}
+.spd-pill{display:inline-flex;align-items:stretch;height:100%;border:0;
+  border-radius:0;background:transparent;color:var(--fg);overflow:hidden;flex:none}
+.spd-pill.is-paused .spd-slot{color:var(--dim)}
+.spd-main{display:inline-flex;align-items:center;gap:6px;padding:0 9px;font-size:var(--fs-sm);
+  font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spd-slot{display:inline-flex;align-items:baseline}
+.spd-slot .num{font-size:var(--fs-md);font-weight:650;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.spd-slot .num small{font-size:var(--fs-xs);color:var(--dim);font-weight:450}
+.spd-cap{font-size:var(--fs-xs);font-weight:600;color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent);
+  padding:1px 5px;border-radius:var(--radius-sm);margin-inline-start:2px;line-height:1.25}
+.spd-ic{color:var(--ctl-fg);opacity:.85;width:1em;height:1em}
+.spd-drop{position:relative;padding:0 7px;gap:3px;display:inline-flex;align-items:center;justify-content:center;
+  border-inline-start:1px solid var(--ctl-line);color:var(--ctl-fg);cursor:pointer;transition:background .12s}
+.spd-drop:hover{background:var(--ctl-bg-hi);color:var(--fg)}
+.spd-drop select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;
+  margin:0;padding:0;border:0;min-height:0}
+.dashfoot{margin-top:18px;padding:4px 2px;text-align:end;font-size:var(--fs-sm);color:var(--dim)}
+.dashfoot .v{cursor:pointer;user-select:text;-webkit-user-select:text}
+.dashfoot .v:hover{color:var(--fg)}
+/* The icon inside a header select is chrome, not text, and at --dim on a
+   tinted fill it read as a smudge. Same tint as the label it labels. */
+header .selwrap .selic,header .selwrap .selcaret{color:var(--ctl-fg)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body.paused .hero .num,body.paused #speed,body.paused #speedChart{opacity:.5}
+/* The pause control itself changes colour while the queue is held, not
+   only its label: a header reading "Resume" in the same grey as every
+   other ghost button went unnoticed for 13 hours once, after a stray
+   keystroke paused the queue on a freshly relaunched window (Space is
+   the pause-all hotkey). Filled amber rather than the outline-only
+   `button.warn` look, so it reads as a STATE the page is in and not as
+   one more warning action. */
+body.paused #pauseBtn,body.paused .qsplit #statusPill,body.paused .qsplit .qsplit-btn{color:var(--warn);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,transparent);font-weight:600}
+body.paused #pauseBtn:hover,body.paused .qsplit #statusPill:hover,body.paused .qsplit .qsplit-btn:hover{background:color-mix(in srgb,var(--warn) 30%,transparent)}
+#tip{position:fixed;pointer-events:none;background:var(--surface-2);border:1px solid var(--line);
+  border-radius:var(--radius-sm);padding:5px 9px;font-size:var(--fs-sm);font-variant-numeric:tabular-nums;
+  box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;transition:opacity .1s;z-index:9}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px;font-size:var(--fs-xs);color:var(--dim)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:8px;height:8px;border-radius:var(--radius-sm);display:inline-block}
+button{background:var(--acc);color:#fff;border:none;border-radius:var(--radius-sm);padding:7px 14px;
+  cursor:pointer;font-size:var(--fs-md);font-weight:550;transition:filter .15s}
+button:hover{filter:brightness(1.08)}button:disabled{opacity:.4;cursor:default}
+/* Button levels, strongest to quietest. One primary per view.
+     primary    button, button.primary   filled accent: THE action here
+     secondary  button.secondary         tinted + outlined: a real action
+     ghost      button.ghost             outline only: everything else
+     danger     button.danger            red; outline with .ghost, filled
+                                         on its own for a destructive confirm */
+button.primary{background:var(--acc);color:#fff;border:none}
+button.secondary{background:var(--ctl-bg);color:var(--ctl-fg);border:1px solid var(--ctl-line)}
+button.secondary:hover{background:var(--ctl-bg-hi);border-color:var(--ctl-line-hi);filter:none}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+/* Press acknowledgment: the press itself must land instantly even when
+   the action's round-trip takes a moment. */
+button,select{transition:transform .06s,filter .1s}
+button:active:not(:disabled){transform:scale(.94);filter:brightness(1.35)}
+select:active{filter:brightness(1.3)}
+button.mini{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:22px;min-width:24px;padding:0 6px;font-size:var(--fs-sm);line-height:1.2;margin-inline-start:4px;vertical-align:middle}
+button.mini .ic{vertical-align:0}
+/* Demoted, never removed: an action the daemon says is unlikely to help
+   still has to be reachable (a takedown can be reversed, a pre-flight can
+   have run during an outage). Opacity only - it keeps full contrast on
+   hover/focus, so this is a hint and not a disabled control. */
+button.dimbtn{opacity:.55}
+button.dimbtn:hover,button.dimbtn:focus-visible{opacity:1}
+/* §186c The row's own facts, on hover. A native title cannot lay out a
+   grid, waits about a second, and shows one string - this is the
+   drawer's headline set without the click, for the pointer that is
+   already resting on the name. pointer-events:none so it can never take
+   a click meant for the row under it, and it sits UNDER #ctxmenu: a
+   menu the user opened outranks a card that opened itself. */
+#histhov{position:fixed;z-index:68;max-width:min(460px,92vw);pointer-events:none;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:0 14px 40px rgba(0,0,0,.45);padding:9px 11px;font-size:var(--fs-sm);line-height:1.45}
+#histhov .hn{font-weight:600;word-break:break-all;margin-bottom:6px}
+#histhov dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0}
+#histhov dt{color:var(--dim);font-size:var(--fs-xs);text-transform:uppercase;
+  letter-spacing:.04em;padding-top:2px;white-space:nowrap}
+#histhov dd{margin:0;min-width:0;overflow-wrap:anywhere}
+#histhov .foot{color:var(--dim);margin-top:7px;font-size:var(--fs-sm)}
+#ctxmenu{position:fixed;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:5px;z-index:99;min-width:220px;box-shadow:0 10px 34px rgba(0,0,0,.5);
+  max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto}
+/* The height cap is not decoration. Every menu here was ~7 rows until
+   the busy strip's "+N" chip started inlining every folded subsystem's
+   actions under its own heading - eight of them is 24 rows and seven
+   separators, ~720px, and ~1050px once the coarse-pointer rule below
+   puts a 44px floor on each row. placeMenu clamps the TOP against
+   offsetHeight, so without a cap a menu taller than the window pins to
+   y=8 and runs off the bottom edge with no way to reach what is down
+   there. Capped, offsetHeight is bounded, that same clamp lands it
+   correctly, and the overflow scrolls. */
+/* The clipboard-refused fallback for a generated report. Centred rather
+   than cursor-anchored: it is a block of text to read and select, not a
+   menu to click through. */
+#textbox{position:fixed;inset:5vh 5vw;z-index:100;display:flex;flex-direction:column;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 16px;box-shadow:0 10px 34px rgba(0,0,0,.5)}
+#textbox pre{flex:1;min-height:0;overflow:auto;white-space:pre-wrap;user-select:text;margin:8px 0}
+#ctxmenu button{display:block;width:100%;text-align:start;background:none;color:var(--fg);
+  border:none;padding:7px 12px;border-radius:var(--radius-sm);font-size:var(--fs-sm);cursor:pointer;margin:0}
+#ctxmenu button:hover{background:var(--surface-2)}
+#ctxmenu button[disabled]{opacity:.4;cursor:default}
+#ctxmenu button[disabled]:hover{background:none}
+#ctxmenu button.danger{color:var(--bad)}
+button.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+button.danger:hover{background:color-mix(in srgb,var(--bad) 12%,transparent)}
+button.danger:not(.ghost):not(.secondary){background:var(--bad);color:#fff;border:none}
+button.danger:not(.ghost):not(.secondary):hover{background:var(--bad);filter:brightness(1.1)}
+/* The amber counterpart, for a badge that became the button it always
+   looked like (the queue's 🔑 "needs a password"). Needs the element
+   selector: bare .warn loses to button.ghost's own colour. */
+button.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
+/* Shown when the engine has been stopped or is restarting: the page is
+   still open but nothing behind it is answering, so say so plainly
+   instead of letting every poll fail in silence. */
+#stopped{position:fixed;inset:0;z-index:90;display:none;place-items:center;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(3px);padding:20px}
+#stopped.on{display:grid}
+#stopped .box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:22px 26px;max-width:560px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+#stopped h2{margin:0 0 8px;font-size:var(--fs-lg)}
+#stopped p{margin:0 0 10px;color:var(--dim);font-size:var(--fs-md);line-height:1.6}
+#stopped code{background:var(--surface-2);padding:2px 6px;border-radius:var(--radius-sm);font-size:var(--fs-sm)}
+#ctxmenu hr{border:none;border-top:1px solid var(--line);margin:4px 6px}
+.clickflash{animation:clickflash .3s ease-out}

@@ -15,14 +15,14 @@ use super::*;
 #[cfg(feature = "dashboard")]
 use std::borrow::Cow;
 
-/// The dashboard (web/dashboard.html), embedded at compile time so the
-/// daemon binary stays a single self-contained file. Edit the html -
-/// cargo tracks the include and rebuilds.
+/// The dashboard, embedded at compile time so the daemon binary stays a
+/// single self-contained file. Its source is split - the shell in
+/// `web/dashboard.html`, the stylesheet and script in
+/// `web/dashboard/{css,js}/` - and build.rs joins the parts back into
+/// one page (`dashinclude.rs`), so this is the exact single-file page
+/// the browser gets. Edit any part - build.rs tracks them and rebuilds.
 #[cfg(feature = "dashboard")]
-pub(super) const DASHBOARD_HTML: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../web/dashboard.html"
-));
+pub(super) const DASHBOARD_HTML: &str = include_str!(concat!(env!("OUT_DIR"), "/dashboard.html"));
 
 /// The one file in this module that is deliberately NOT embedded: the
 /// user's own stylesheet, read from the config folder at request time
@@ -427,6 +427,52 @@ pub(super) const LOGIN_HTML: &str =
 #[cfg(all(test, feature = "dashboard"))]
 mod tests {
     use super::{DASHBOARD_HTML, USER_CSS_FILE, user_css, web_icon};
+
+    /// The embedded page IS the split source assembled: build.rs and a
+    /// fresh assembly of `web/` agree, the shell left no marker behind,
+    /// and the Node and Python twins (`web/dashboard/assemble.{js,py}`,
+    /// which the page tests and the i18n tools read through) produce the
+    /// same bytes. Each twin is checked when its interpreter is on PATH
+    /// and named on stderr when it is not, so a CI image without node
+    /// still holds the Rust half.
+    #[test]
+    fn assembled_page_is_identical_in_every_language() {
+        let web = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web");
+        let disk = crate::dashinclude::assemble_dir(&web).expect("assemble web/");
+        assert!(
+            DASHBOARD_HTML == disk,
+            "the embedded dashboard differs from web/ assembled - build.rs is stale"
+        );
+        assert!(!DASHBOARD_HTML.contains(crate::dashinclude::INCLUDE_OPEN));
+        let parts = crate::dashinclude::include_parts(
+            &std::fs::read_to_string(web.join("dashboard.html")).unwrap(),
+        )
+        .unwrap()
+        .len();
+        assert!(parts >= 2, "the shell names only {parts} part(s)");
+        for (bin, script) in [
+            ("node", "dashboard/assemble.js"),
+            ("python3", "dashboard/assemble.py"),
+        ] {
+            match std::process::Command::new(bin)
+                .arg(web.join(script))
+                .output()
+            {
+                Ok(out) => {
+                    assert!(
+                        out.status.success(),
+                        "{script}: {}",
+                        String::from_utf8_lossy(&out.stderr)
+                    );
+                    assert!(
+                        out.stdout == disk.as_bytes(),
+                        "{script} assembles different bytes"
+                    );
+                }
+                Err(e) => eprintln!("NOT CHECKED: {script} ({bin}: {e})"),
+            }
+        }
+    }
 
     /// The web manifest, read the way a browser reads it.
     const MANIFEST: &str = include_str!(concat!(

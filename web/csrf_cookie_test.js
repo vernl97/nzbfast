@@ -68,7 +68,9 @@ function load(src, stamp) {
 const viaKey = k => ({['X-Api' + '-Key']: k});
 const KEY = viaKey('key-6790');
 for (const name of ['dashboard.html', 'wall.html']) {
-  const src = fs.readFileSync(__dirname + '/' + name, 'utf8');
+  const src = name === 'dashboard.html'
+    ? require('./dashboard/assemble.js').assemble()
+    : fs.readFileSync(__dirname + '/' + name, 'utf8');
   const fn = lift(src, 'csrfToken');
   eq(fn.split(STAMP).length - 1, 1, name + ': csrfToken reads the stamped name exactly once');
   eq(/nzbfast_csrf_\\d\+=/.test(fn), false, name + ': the first-match prefix read is gone');

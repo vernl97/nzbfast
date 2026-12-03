@@ -133,3 +133,14 @@ mod watchlist_instant;
 mod watchlist_packs;
 mod watchlist_regressions;
 mod webasset;
+
+/// The dashboard as the browser gets it. Its source is split -
+/// `web/dashboard.html` is the shell, the stylesheet and script live in
+/// `web/dashboard/{css,js}/` - so a test that reads "the page" reads it
+/// assembled, the same way build.rs embeds it.
+pub(crate) fn dashboard_page() -> String {
+    nzbfast_api::dashinclude::assemble_dir(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),
+    )
+    .expect("web/dashboard.html and its parts")
+}

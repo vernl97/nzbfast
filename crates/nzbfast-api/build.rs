@@ -50,8 +50,34 @@ fn main() {
     // that read these keys carry the SAME cfg - so a build that skips
     // this cannot reach a missing file.
     if std::env::var_os("CARGO_FEATURE_DASHBOARD").is_some() {
+        assemble_dashboard(&root, &out);
         precompress_pages(&root, &out);
     }
+}
+
+// The one assembler, shared with `devweb` and the tests that read the
+// page (see its module doc).
+#[path = "src/dashinclude.rs"]
+#[allow(dead_code)]
+mod dashinclude;
+
+/// Join `web/dashboard.html` and its `web/dashboard/**` parts into
+/// `OUT_DIR/dashboard.html`, which `assets::DASHBOARD_HTML` embeds. A
+/// broken include is a build failure naming the part, never a page that
+/// ships without its script.
+fn assemble_dashboard(root: &std::path::Path, out: &std::path::Path) {
+    let web = root.join("web");
+    println!(
+        "cargo:rerun-if-changed={}",
+        web.join("dashboard.html").display()
+    );
+    // A directory: cargo rescans it, so a part added or renamed reruns
+    // this as well as one edited.
+    println!("cargo:rerun-if-changed={}", web.join("dashboard").display());
+    println!("cargo:rerun-if-changed=src/dashinclude.rs");
+    let page =
+        dashinclude::assemble_dir(&web).unwrap_or_else(|e| panic!("web/dashboard.html: {e}"));
+    std::fs::write(out.join("dashboard.html"), page).expect("write OUT_DIR/dashboard.html");
 }
 
 /// Compress the embedded pages that CANNOT change between builds, and
