@@ -497,7 +497,10 @@ button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
 .qstats button.ghost{margin:0;height:26px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center}
 .qstats #qSearch{margin:0;height:26px;padding:2px 8px;font-size:12px;font-weight:400;
   text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
+#dashview[data-dashtab="overview"] #rescard,
+#dashview[data-dashtab="overview"] #provcard,
 #dashview[data-dashtab="overview"] #usageCard,
+#dashview[data-dashtab="overview"] #qualCard,
 #dashview[data-dashtab="overview"] #setupCard,
 #dashview[data-dashtab="overview"] #benchCard{display:none!important}
 #dashview[data-dashtab="system"] #heroTiles,
@@ -507,19 +510,29 @@ button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
 #dashview[data-dashtab="system"] #browseCard,
 #dashview[data-dashtab="system"] #watchCard,
 #dashview[data-dashtab="system"] #sysBar,
-#dashview[data-dashtab="system"] #rescard,
-#dashview[data-dashtab="system"] #provcard,
 #dashview[data-dashtab="system"] #layoutTip,
 #dashview[data-dashtab="system"] #layoutBar,
 #dashview[data-dashtab="system"] #hiddenBar{display:none!important}
 /* The layout door lives in the header now, so scope it by page, not by parent. */
 body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
+#dashview[data-dashtab="system"] #setupCard{display:block!important}
 #dashview[data-dashtab="system"] #usageCard,
-#dashview[data-dashtab="system"] #setupCard,
-#dashview[data-dashtab="system"] #benchCard{display:block!important}
+#dashview[data-dashtab="system"] #benchCard{display:flex!important;flex-direction:column}
+/* Usage & System reads by topic, whatever order the cards sit in the DOM
+   (Resources and Providers carry a saved Downloads-era position):
+   your providers and what they cost, how well they deliver, this machine
+   and what it can do, then the configuration summary. */
+#dashview[data-dashtab="system"] #provcard{order:1}
+#dashview[data-dashtab="system"] #usageCard{order:2}
+#dashview[data-dashtab="system"] #qualCard{order:3}
+#dashview[data-dashtab="system"] #rescard{order:4}
+#dashview[data-dashtab="system"] #benchCard{order:5}
+#dashview[data-dashtab="system"] #setupCard{order:6}
 #dashview[data-dashtab="system"] #usageCard.capped,
 #dashview[data-dashtab="system"] #benchCard.capped{display:flex!important}
-/* Collapsible Resources & Providers bar (Option A). */
+/* Resources & Providers live on Usage & System. On Downloads this bar is
+   their one-line summary and a link there - it used to unfold the two
+   cards in place, which split the provider story across both pages. */
 .sysbar{display:flex;align-items:center;gap:10px;width:100%;text-align:start;
   background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
   padding:10px 18px;color:var(--fg);font-size:14px;font-weight:650;cursor:pointer;
@@ -527,16 +540,10 @@ body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
 .sysbar:hover{border-color:color-mix(in srgb,var(--fg) 26%,var(--line));filter:none}
 button.sysbar:active:not(:disabled){transform:none;filter:none;background:var(--surface-2)}
 .sysbar:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
-.sysbar .syschev{transition:transform .16s ease;color:var(--dim)}
-.sysbar[aria-expanded="true"] .syschev{transform:rotate(90deg)}
+.sysbar .syschev{flex:none;margin-inline-start:auto;color:var(--dim)}
+[dir=rtl] .sysbar .syschev{transform:scaleX(-1)}
 .sysbar .systitle{white-space:nowrap}
 .sysbar .syssum{font-weight:400;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-/* The summary stands in for the two cards while they are folded away;
-   open, the cards say it all directly under the bar. */
-#dashview:not(.syscollapsed) .sysbar .syssum{display:none}
-body:not(.layoutedit):not(.dense) #dashview.syscollapsed #rescard,
-body:not(.layoutedit):not(.dense) #dashview.syscollapsed #provcard{display:none!important}
-body.dense #sysBar{display:none!important}
 /* §6a resizable charts: the wrapper owns the height (native corner
    grabber via resize:vertical); the canvas just fills it - fit() reads
    clientWidth/Height every frame, so contents rescale for free. */
@@ -2605,7 +2612,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <button class="ghost mini" onclick="dismissAppNotice()" data-i18n="app.wrap.got">Got it</button>
 </div>
 
-<div id="dashview" data-dashtab="overview" class="syscollapsed">
+<div id="dashview" data-dashtab="overview">
 
 <div class="card" id="welcomeCard" style="display:none">
   <h3 data-i18n="welcome.title">Welcome to nzbfast</h3>
@@ -2894,10 +2901,10 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
 </div>
 
 <div id="sysBar" style="display:none">
-  <button type="button" id="sysToggle" class="sysbar" aria-expanded="false" onclick="toggleSysDrawer()">
-    <svg class="ic syschev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  <button type="button" id="sysToggle" class="sysbar" onclick="goDash('system')">
     <span class="systitle"><span data-i18n="res.title">Resources</span> &amp; <span data-i18n="prov.title">Providers</span></span>
     <span class="syssum dim" id="sysSummary"></span>
+    <svg class="ic syschev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </button>
 </div>
 
@@ -2924,7 +2931,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div class="cardgrip" data-card="provcard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
 
-<div class="card" id="usageCard">
+<div class="card half" id="usageCard">
   <h3 data-i18n="usage.title">Data usage <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400" data-i18n="usage.sub">· per provider</span></h3>
   <div class="chartwrap" style="height:64px;margin:2px 0 10px;display:none"><canvas id="usageChart"></canvas></div>
 <!-- One row per provider plus a total, so this card is as tall as the
@@ -2940,16 +2947,19 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
      (that design's section 3). Empty and hidden unless a block is
      configured, which is the normal install. -->
     <div id="usageBlocks" style="display:none;margin-top:8px"></div>
+</div>
+  <div class="cardgrip" data-card="usageCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
+</div>
+
 <!-- Provider quality: the same providers, judged on what they DELIVERED
-     rather than on what they cost. It sits in this card and not on a
-     page of its own because it is the other half of one question - the
-     rows above say what each account was worth in gigabytes, these say
-     whether the gigabytes arrived - and because a section nobody
-     navigates to is a section nobody reads. Fed by the same
+     rather than on what they cost. Its own card, beside the usage it
+     answers to: the usage rows say what each account was worth in
+     gigabytes, this says whether the gigabytes arrived. Fed by the same
      mode=usage poll, so it costs no extra request; hidden until the
      ledger has a finished download in it. -->
-    <div id="usageQuality" style="display:none;margin-top:10px"></div></div>
-  <div class="cardgrip" data-card="usageCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
+<div class="card" id="qualCard" style="display:none" data-fixedh="1">
+  <h3 data-i18n="pq.title">Provider quality <span class="dim" id="qualWindow"></span></h3>
+  <div id="usageQuality"></div>
 </div>
 
 <div class="card" id="setupCard" data-fixedh="1">
@@ -2957,7 +2967,7 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div id="setupGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 22px;font-size:13px;margin-top:8px"></div>
 </div>
 
-<div class="card" id="benchCard">
+<div class="card half" id="benchCard">
   <h3 data-i18n="bench.title">System benchmark
     <span class="h3tools">
       <select class="ctl" id="benchSched" data-i18n-title="bench.sched.title" title="run the benchmark automatically when the queue is idle" aria-label="run the benchmark automatically when the queue is idle"
@@ -5015,7 +5025,7 @@ function injectHelp(){
     // dashboard cards → manual anchor
     heroCard:'dashboard', rescard:'dash-resources', pipecard:'dash-pipeline',
     provcard:'dash-providers', queueCard:'dash-queue', browseCard:'dash-browse',
-    watchCard:'automation', histCard:'dash-history', usageCard:'dash-usage',
+    watchCard:'automation', histCard:'dash-history', usageCard:'dash-usage', qualCard:'dash-usage',
     logCard:'performance', benchCard:'perf-benchmark', ladderCard:'perf-tuning',
     divCard:'perf-diversity',
     // settings sections, keyed by their h3's data-i18n title key
@@ -7453,9 +7463,7 @@ function busyCfg(name,val){ setCfg(name,val); }
 // this whole change exists to remove.
 function busyGoCard(id){
   setView('dash');
-  if(id==='usageCard'||id==='setupCard'||id==='benchCard') setDashTab('system');
-  else setDashTab('overview');
-  if(id==='rescard'||id==='provcard') setSysOpen(true, false);
+  setDashTab(isSysCardId(id)?'system':'overview');
   const c=document.getElementById(id); if(!c) return;
   c.scrollIntoView({block:'start',behavior:MOTION_OFF?'auto':'smooth'});
   c.classList.remove('clickflash'); void c.offsetWidth; c.classList.add('clickflash');
@@ -10463,7 +10471,7 @@ function pipeline(s,mbps,queued,done,failed){
       push(provHist[k], r);
     });
     const agg=Object.values(rates).reduce((a,b)=>a+b,0);
-    document.getElementById('provsum').textContent=tn('prov.backbones',servers.length,'{n} backbone','{n} backbones')+' · '+fmtRate(agg);
+    document.getElementById('provsum').textContent='· '+tn('prov.backbones',servers.length,'{n} backbone','{n} backbones')+' · '+fmtRate(agg);
     updateSysSummary(s.host, servers, srefs, agg);
     drawStacked(document.getElementById('provChart'), rowOrder);
     // Display order: re-sorted by performance every provSortSecs (0 =
@@ -10668,7 +10676,7 @@ function pipeline(s,mbps,queued,done,failed){
     // actually reach for when nothing is downloading (review sweep 6,
     // N5).
     provc.style.display='';
-    document.getElementById('provsum').textContent=t('prov.idle','not downloading right now');
+    document.getElementById('provsum').textContent='· '+t('prov.idle','not downloading right now');
     updateSysSummary(s.host, servers, srefs, 0);
     setHtml('servers', srefs.map(r=>`<div class="srv" data-host="${escA(r.host)}">
       <span class="host" title="${escA(r.host)}">${esc(r.host.replace(/^(news|reader)\./,''))}</span>
@@ -15723,12 +15731,14 @@ function ageLabel(key, fallback){
   return AGE_EN[key]?t('pq.age.b'+key, AGE_EN[key]):(fallback||key);
 }
 function renderQuality(q){
-  const el=document.getElementById('usageQuality');
-  if(!el) return;
+  const el=document.getElementById('usageQuality'), card=document.getElementById('qualCard');
+  if(!el||!card) return;
   const rows=(q&&q.providers)||[], adv=(q&&q.advice)||[];
   const jobs=(q&&q.jobs)||{};
-  if(!rows.length && !jobs.total){ el.style.display='none'; setHtml(el,''); return; }
-  el.style.display='';
+  if(!rows.length && !jobs.total){ card.style.display='none'; setHtml(el,''); return; }
+  card.style.display='';
+  const win=document.getElementById('qualWindow');
+  if(win) win.textContent=t('pq.window','· last {n} days',{n:q.days});
   const pct=v=>v==null?'-':num(v,v<10?2:1)+'%';
   // The age ladder as a strip: each bucket's miss rate is a bar scaled
   // to the worst bucket, so the shape - flat, or climbing with age - is
@@ -15787,9 +15797,7 @@ function renderQuality(q){
   // colour once failures pass a tenth of the window: "205 failed" in
   // 11px grey under a usage chart was where a broken account hid.
   const failShare=(jobs.total||0)?(jobs.failed||0)/jobs.total:0;
-  setHtml(el, `<div class="pqtitle">${esc(t('pq.title','Provider quality'))} `+
-    `<span class="dim">${esc(t('pq.window','· last {n} days',{n:q.days}))}</span></div>`+
-    `<div class="pqhead${failShare>=0.1?' bad':''}">${esc(head)}</div>`+body+lines);
+  setHtml(el, `<div class="pqhead${failShare>=0.1?' bad':''}">${esc(head)}</div>`+body+lines);
 }
 async function refreshUsage(){
   try{
@@ -22619,7 +22627,21 @@ if(location.hash.startsWith('#settings')){
   if(sub.startsWith('g/')) setGoGroup(sub.slice(2), true);
   else if(sub) { if(!setGoCard(sub)) setGoGroup('start', true); }
   else setGoGroup('start', true);
-} else { setView('dash'); if(location.hash==='#usage') setDashTab('system'); }
+} else {
+  // #usage (the manual's Usage & System link) never landed: setView
+  // rewrites the hash to match the page on screen, so it was wiped before
+  // anything read it. Mark the page first so the right cards paint and
+  // setView keeps the address; the rest of setDashTab (usage fetch,
+  // hidden bar) waits for the end of this script, whose later
+  // declarations (LAYOUT_EDIT) it reads.
+  const wantSys=location.hash==='#usage';
+  if(wantSys){
+    document.getElementById('dashview').dataset.dashtab='system';
+    document.body.classList.add('tab-system');
+  }
+  setView('dash');
+  if(wantSys) setTimeout(()=>setDashTab('system'));
+}
 checkWelcome();
 // Silky charts: data arrives once per PERIOD, but a requestAnimationFrame
 // loop redraws with a fractional scroll offset so the graphs glide at the
@@ -22940,22 +22962,9 @@ function hdrSpeedMenu(e){
     [null, 'Show as separate card', "setSpeedPos('card')"],
   ]);
 }
-// Collapsible Resources & Providers drawer + Overview / Data usage & Setup sub-tab.
-function setSysOpen(open, persist){
-  const dash=document.getElementById('dashview'), btn=document.getElementById('sysToggle');
-  if(!dash) return;
-  dash.classList.toggle('syscollapsed', !open);
-  if(btn) btn.setAttribute('aria-expanded', open?'true':'false');
-  if(persist){
-    try{ localStorage.nzbfastSysOpen=open?'1':'0'; }catch(_){}
-  }
-  if(open) requestAnimationFrame(()=>{ redrawCanvases(); applyDenseMasonry(); });
-  else applyDenseMasonry();
-}
-function toggleSysDrawer(){
-  const dash=document.getElementById('dashview');
-  if(!dash) return;
-  setSysOpen(dash.classList.contains('syscollapsed'), true);
+// The cards that live on the Usage & System page rather than Downloads.
+function isSysCardId(id){
+  return id==='rescard'||id==='provcard'||id==='usageCard'||id==='qualCard'||id==='setupCard'||id==='benchCard';
 }
 function effectiveServerMax(sv){
   const cfgN=srvMax[sv.host]||sv.budget||0;
@@ -22991,7 +23000,6 @@ function updateSysSummary(H, servers, srefs, agg){
   }
   if(srefs && srefs.length){
     parts.push(`<span class="bad">${esc(t('prov.stat.rejected','sign-in rejected'))}</span>`);
-    setSysOpen(true, false);
   }
   setHtml(sum, parts.map((p,i)=>i===0?p:` · ${p}`).join(''));
 }
@@ -23017,9 +23025,8 @@ function setDashTab(tab){
     requestAnimationFrame(()=>{ redrawCanvases(); applyDenseMasonry(); });
   }
 }
-try{
-  if(localStorage.nzbfastSysOpen==='1') setSysOpen(true, false);
-}catch(_){}
+// The bar used to remember whether it was unfolded; nothing reads that now.
+try{ localStorage.removeItem('nzbfastSysOpen'); }catch(_){}
 
 function saveLayoutPrefs(p){ localStorage.layoutPrefs=JSON.stringify(p); }
 function resetLayout(){ delete localStorage.layoutPrefs; try{ localStorage.removeItem('nzbfastSysOpen'); }catch(_){} toast(t('toast.layoutReset','Layout reset.')); setTimeout(()=>location.reload(), 300); }
@@ -23644,12 +23651,9 @@ function systemHidden(c){
   if(!c) return true;
   const b=document.body.classList;
   const tab=(document.getElementById('dashview')?.dataset.dashtab)||'overview';
-  const isSysCard=c.id==='usageCard'||c.id==='setupCard'||c.id==='benchCard';
+  const isSysCard=isSysCardId(c.id);
   if(tab==='overview' && isSysCard) return true;
   if(tab==='system' && !isSysCard) return true;
-  if(tab==='overview' && !b.contains('layoutedit') && !b.contains('dense')
-     && document.getElementById('dashview')?.classList.contains('syscollapsed')
-     && (c.id==='rescard'||c.id==='provcard')) return true;
   // Indexer off: Browse is a view onto an index this install does not have.
   if(c.id==='browseCard' && b.contains('noidx')) return true;
   // No indexer of either kind - EXCEPT while the card carries the give-up
@@ -23730,7 +23734,7 @@ function barLink(text, title, fn){
 function renderHiddenBar(){
   const bar=document.getElementById('hiddenBar'), p=layoutPrefs();
   const tab=(document.getElementById('dashview')?.dataset.dashtab)||'overview';
-  const isSysCard=id=>id==='usageCard'||id==='setupCard'||id==='benchCard';
+  const isSysCard=isSysCardId;
   const hid=p.hidden.filter(id=>document.getElementById(id)&&(tab==='system'?isSysCard(id):!isSysCard(id)));
   bar.classList.toggle('empty', !hid.length);
   // Nothing hidden. Three outcomes, and which one you get turns on
