@@ -2105,6 +2105,14 @@ input.txt.sm{max-width:120px}
 .saveall{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:8px 14px;margin:0 0 10px;
   background:var(--card,var(--bg));border:1px solid var(--warn);border-radius:10px;font-size:13px;font-weight:600;color:var(--warn)}
 .saveall .grow{flex:1}
+/* Layout and mute live behind the "..." menu; the buttons stay in the DOM
+   because the code that paints their state reads them by id. */
+.hdr-moved{display:none!important}
+#navMenuBtn{display:none}
+@media(max-width:640px){
+  #navMenuBtn{display:inline-flex;align-items:center;justify-content:center}
+  header .nav{display:none}
+}
 /* Long help: one line stays visible, the rest sits behind a "?". */
 .set .hint.hclamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
 .set .hint.hclamp.open{display:block;-webkit-line-clamp:unset;overflow:visible}
@@ -2532,6 +2540,8 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        removed: a nav that changes shape as you use it is why "go to the
        dashboard" used to be a different control depending on where you
        stood. -->
+  <button type="button" class="ghost iconbtn" id="navMenuBtn" aria-haspopup="menu" onclick="return navMenu(event)"
+    data-i18n-title="hdr.navmenu" title="Menu" aria-label="Menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg></button>
   <nav class="nav">
   <a href="#" class="pill" id="navDash" style="text-decoration:none" data-i18n-title="hdr.dash.title" title="Downloads and status" onclick="return goDash('overview')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg> <span data-i18n="dash.tab.downloads">Downloads</span></a>
   <!-- Was a second tab bar under the header (Downloads | Usage & System)
@@ -2624,13 +2634,15 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <!-- Customise layout: the dashboard's own door, so it shows only there
        (not in Settings, not on Usage & System). Icon-only; the label stays
        in the DOM because renderLayoutTip reads the door's name off it. -->
-  <button type="button" class="ghost iconbtn" id="layoutOpen" style="display:none" onclick="setLayoutEdit(true)" aria-pressed="false"
+  <button type="button" class="ghost iconbtn hdr-moved" id="layoutOpen" style="display:none" onclick="setLayoutEdit(true)" aria-pressed="false"
     data-i18n-title="layout.mode.open.title"
     title="Show the controls for moving, resizing, compacting and hiding dashboard cards"
     aria-label="Show the controls for moving, resizing, compacting and hiding dashboard cards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-grid"/></svg>
     <span class="sr-only" data-i18n="layout.mode.open">Customise layout</span></button>
-  <button class="ghost iconbtn" id="sndBtn" data-noblip onclick="toggleSounds()" aria-pressed="true"
+  <button class="ghost iconbtn hdr-moved" id="sndBtn" data-noblip onclick="toggleSounds()" aria-pressed="true"
     data-i18n-title="set.snd.master" title="Sounds" aria-label="Sounds"><svg class="ic" id="sndIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-vol-on"/></svg></button>
+  <button type="button" class="ghost iconbtn" id="moreBtn" aria-haspopup="menu" onclick="return moreMenu(event)"
+    data-i18n-title="hdr.more" title="More" aria-label="More"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-more"/></svg></button>
   <!-- Offline badge only shown in the header while disconnected so the
        user has an obvious one-click way to reconnect; disconnecting is in
        the queue dropdown menu. -->
@@ -3198,8 +3210,8 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <div id="srvlist"></div>
   <div style="margin-top:10px;display:flex;gap:8px">
     <button class="ghost" onclick="editServer(-1)" data-i18n="set.srv.add">+ Add server</button>
-    <button class="ghost" onclick="importServers(this)" data-i18n-title="set.srv.import.title" title="Scan this machine for SABnzbd / NZBGet configs and import their servers" data-i18n="set.srv.import">⤵ Import from SABnzbd / NZBGet…</button>
-  <button class="ghost" onclick="testAllServers(this)" data-i18n-title="set.srv.testall.title" title="Connect and authenticate to every server at once" data-i18n="set.srv.testall">✓ Test all</button>
+    <button class="ghost" onclick="importServers(this)" data-i18n-title="set.srv.import.title" title="Scan this machine for SABnzbd / NZBGet configs and import their servers" ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg> <span data-i18n="set.srv.import">Import from SABnzbd / NZBGet…</span></button>
+  <button class="ghost" onclick="testAllServers(this)" data-i18n-title="set.srv.testall.title" title="Connect and authenticate to every server at once"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-circle"/></svg> <span data-i18n="set.srv.testall">Test all</span></button>
   </div>
   <div id="srvform" style="display:none;border-top:1px solid var(--line);margin-top:12px;padding-top:10px">
     <!-- The form runs past the bottom of a laptop window, so its actions
@@ -4779,6 +4791,9 @@ const SPOT_ON=(/** @type {string} */('__NZBFAST_SPOTS__'))==='1';
 // The watchlist survives the built-in indexer being off as long as some
 // indexer account remains for it to ask.
 const WATCH_OK = IDX_ON || IDX_COUNT>0 || SPOT_ON;
+// The manual is a static page and cannot ask the daemon; it reads this to
+// leave the wall out of its nav exactly when the app does.
+try{ localStorage.setItem('nzbfast.wallNav', (IDX_ON||IDX_COUNT>0||SPOT_ON)?'1':'0'); }catch(_){}
 if(!IDX_ON){
   document.body.classList.add('noidx');
   if(!IDX_COUNT&&!SPOT_ON){
@@ -5139,8 +5154,8 @@ function injectHelp(){
   }
   injectCardLinks();
   // The header 📖 pill opens the drawer at the manual's top, too.
-  const man=document.querySelector('a[data-i18n="hdr.manual"]')?.closest('a');
-  if(man){ man.href=manualUrl(''); man.removeAttribute('target');
+  const man=document.querySelector('header a[href="/manual"], header a[data-manual]');
+  if(man){ man.setAttribute('data-manual','1'); man.href=manualUrl(''); man.removeAttribute('target');
     man.onclick=e=>{ if(e.metaKey||e.ctrlKey||e.shiftKey||e.button) return;
       e.preventDefault(); openHelp(''); }; }
 }
@@ -6042,7 +6057,7 @@ function reportRefusal(j){
 // its (often multi-second) action runs, then restore it - so a click always
 // visibly "does something", even before results arrive.
 async function busy(btn, label, fn){
-  if(btn){ btn.dataset.lbl = btn.textContent; btn.disabled = true; btn.textContent = label; }
+  if(btn){ btn.dataset.lbl = btn.textContent; btn._lblHtml = btn.querySelector('svg')?btn.innerHTML:null; btn.disabled = true; btn.textContent = label; }
   try { return await fn(); }
   catch(e){
     // A refusal from mustOk() has already said everything there is to
@@ -6061,7 +6076,7 @@ async function busy(btn, label, fn){
     toast(e&&e.message?e.message:tErr('unknown'), true);
     throw e;
   }
-  finally { if(btn){ btn.disabled = false; btn.textContent = btn.dataset.lbl; } }
+  finally { if(btn){ btn.disabled = false; if(btn._lblHtml!=null) btn.innerHTML = btn._lblHtml; else btn.textContent = btn.dataset.lbl; } }
 }
 // Single place that paints the header Pause control and the page's paused
 // class from the `paused` global, so the optimistic flips below and the
@@ -7573,6 +7588,31 @@ function openPillMenu(e,label,rows){
 // is the daemon's own value, overwritten by every poll, so this cannot
 // disagree with the pill it hangs off. An unreachable daemon gets no
 // menu at all: every item would be a request that cannot be made.
+// The header's "..." menu: the two controls that are not about the
+// download in front of you. Items are read from the live buttons, so the
+// menu can never disagree with them.
+function moreMenu(e){
+  const rows=[];
+  const lo=document.getElementById('layoutOpen');
+  if(lo && lo.style.display!=='none') rows.push(['layout.mode.open','Customise layout',"setLayoutEdit(true)"]);
+  rows.push(sndOn?['hdr.menu.mute','Mute sounds',"toggleSounds()"]:['hdr.menu.unmute','Unmute sounds',"toggleSounds()"]);
+  return openPillMenu(e,t('hdr.more','More'),rows);
+}
+// Phones: the nav collapses into this menu, same destinations and order.
+function navMenu(e){
+  const rows=[['dash.tab.downloads','Downloads',"goDash('overview')"],['dash.tab.system','Usage & System',"goDash('system')"]];
+  const w=document.getElementById('navWall');
+  if(w && w.style.display!=='none'){
+    const l=document.getElementById('navWallLbl'), k=l&&l.getAttribute('data-i18n');
+    rows.push([k||'hdr.find',k?'Wall':'Find',"location.href='/wall'"]);
+  }
+  rows.push(['hdr.settings','Settings',"setView('settings')"],['hdr.manual','Manual',"openHelp('')"]);
+  const so=document.getElementById('navSignout');
+  if(so && so.style.display!=='none') rows.push(['hdr.signout','Sign out',"signOut()"]);
+  const r=openPillMenu(e,t('hdr.navmenu','Menu'),rows);
+  document.querySelectorAll('#ctxmenu button').forEach(b=>b.style.textTransform='capitalize');
+  return r;
+}
 function queueMenu(e){
   const pill=document.getElementById('statusPill');
   if(pill && pill.classList.contains('down')) return false;
