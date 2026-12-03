@@ -193,7 +193,11 @@ window.nzbfastSyncThemeColor();
    theme rather than a replacement for it, so switching theme keeps your
    shape, density and palette, and a custom colour keeps overriding until
    you clear it. All applied before first paint by the script above. */
-:root{--radius:13px;--radius-sm:7px}
+:root{--radius:13px;--radius-sm:7px;--radius-pill:99px}
+/* Type scale: six steps, nothing between them. 11 labels and badges,
+   12 secondary text, 13 body, 15 emphasis, 19 titles, 28 display. A page
+   that wants another size is asking for a seventh step, not a literal. */
+:root{--fs-xs:11px;--fs-sm:12px;--fs-md:13px;--fs-lg:15px;--fs-xl:19px;--fs-xxl:28px;--tap:40px}
 :root[data-corners="square"]{--radius:3px;--radius-sm:3px}
 :root[data-corners="round"]{--radius:20px;--radius-sm:12px}
 /* Border strength. Composed from --fg so one rule covers light and dark:

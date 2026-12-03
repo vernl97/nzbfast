@@ -1,5 +1,6 @@
 {
  "a11y.error": "Fehler:",
+ "a11y.skip": "Zum Inhalt springen",
  "add.cat": "Kategorie",
  "add.check.busy": "Verfügbarkeit nicht geprüft - Ihre Verbindungen sind mit einem Download beschäftigt.",
  "add.check.doubt": "Noch unklar: {absent} von {sampled} geprüften Artikeln fehlen. Ein Beitrag, der sich noch verbreitet, sieht genau so aus - nzbfast prüft nach dem Hinzufügen weiter.",

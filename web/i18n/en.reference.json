@@ -1,5 +1,6 @@
 {
  "a11y.error": "Error:",
+ "a11y.skip": "Skip to content",
  "add.cat": "Category",
  "add.check.busy": "Availability not checked - your connections are busy with a download.",
  "add.check.doubt": "Not sure yet: {absent} of {sampled} sampled articles are missing. A post still settling in looks like this - nzbfast keeps checking after you add it.",
