@@ -431,6 +431,12 @@ pub struct ProviderRow {
     pub cap_hours: u32,
     pub cap_jobs: u64,
     pub refused_jobs: u64,
+    /// Newest day ("YYYY-MM-DD") in the window on which this provider
+    /// refused the account, empty if it never did. The count alone
+    /// reads as a live fault for thirty days after the password was
+    /// fixed; the date is what lets the dashboard say "most recently
+    /// on 25 Nov" instead.
+    pub refused_last: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -491,7 +497,6 @@ pub fn report(s: &Stored, now: i64) -> Report {
     let mut rows: BTreeMap<String, ProviderRow> = BTreeMap::new();
     let mut jobs = Jobs::default();
     for (day, d) in s.days.range(since.clone()..) {
-        let _ = day;
         jobs.total += d.jobs.total;
         jobs.completed += d.jobs.completed;
         jobs.repaired += d.jobs.repaired;
@@ -513,6 +518,10 @@ pub fn report(s: &Stored, now: i64) -> Report {
             // stops three jobs in one hour counting three times.
             row.cap_hours += hd.cap_hours.count_ones();
             row.refused_jobs += hd.refused_jobs;
+            // Days iterate oldest first, so the last write is the newest.
+            if hd.refused_jobs > 0 {
+                row.refused_last = day.clone();
+            }
             for (k, c) in &hd.age {
                 row.tried += c.tried;
                 row.missing += c.missing;
@@ -727,6 +736,7 @@ pub(super) fn json_of(r: &Report) -> serde_json::Value {
             "cap_hours": p.cap_hours,
             "cap_jobs": p.cap_jobs,
             "refused_jobs": p.refused_jobs,
+            "refused_last": p.refused_last,
             "age": p.age.iter().map(|a| serde_json::json!({
                 "key": a.key,
                 "label": a.label,

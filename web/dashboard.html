@@ -271,6 +271,13 @@ header a.pill.on{background:var(--ctl-bg-on);border-color:var(--acc);color:var(-
 #sndBtn.muted{opacity:.58}
 /* Inline throughput + sparkline + speed limit pill in the top header bar. */
 .hdr-add{height:28px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center;white-space:nowrap;flex:none}
+/* Adding a download is the page's main action, and it was dressed like
+   the nav pills beside it. It is the one filled control in the header:
+   the page's own primary button style (accent ground, white ink), at
+   the header's height. Same specificity as the `header button.ghost`
+   ramp above and later in the sheet, so it wins without !important. */
+header button.hdr-add,header button.hdr-add:hover{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+header button.hdr-add:hover{filter:brightness(1.08)}
 .hdr-sep{width:1px;height:18px;background:var(--line);flex:none;margin:0 2px}
 .hdr-speed{display:none;align-items:stretch;gap:0;height:28px;border:1px solid var(--ctl-line);
   border-radius:var(--radius-sm);background:var(--ctl-bg);overflow:hidden;flex:0 1 auto;min-width:0}
@@ -295,7 +302,7 @@ body.speed-in-bar #heroCard .hero{gap:12px}
 .qsplit #statusPill.stale::before{content:"\23F8\FE0E";font-size:11px;margin-inline-end:5px;display:inline-block;width:auto;height:auto;background:none;border-radius:0;animation:none;color:inherit;vertical-align:baseline}
 .qsplit #statusPill:hover{filter:brightness(1.15)}
 /* Title Case for top-level nav pills (labels are lowercase in i18n). */
-#navDash,#navWall,#setPill,header a[href="/manual"]{text-transform:capitalize}
+#navDash,#navSystem,#navWall,#setPill,header a[href="/manual"]{text-transform:capitalize}
 .spd-pill{display:inline-flex;align-items:stretch;height:100%;border:0;
   border-radius:0;background:transparent;color:var(--fg);overflow:hidden;flex:none}
 .spd-pill.is-paused .spd-slot{color:var(--dim)}
@@ -468,8 +475,6 @@ body:not(.dense) #provcard .cardscroll{flex:1 1 auto}
 #heroCard.idlecompact #evLegend{display:none!important}
 #evLegend{opacity:.55;transition:opacity .15s}
 #heroCard:hover #evLegend{opacity:1}
-/* Sub-navigation bar for Overview vs System & Usage + Customise layout trigger. */
-#dashSubbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:-2px 0 -2px}
 body.speed-in-bar #heroCard .hero,
 body.speed-in-bar #evLegend{display:none!important}
 body.speed-in-bar #heroCard #active{margin-top:0}
@@ -489,13 +494,6 @@ button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
 .qstats button.ghost{margin:0;height:26px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center}
 .qstats #qSearch{margin:0;height:26px;padding:2px 8px;font-size:12px;font-weight:400;
   text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
-#dashSubbar .seg{display:inline-flex;gap:3px;padding:3px;border-radius:10px;
-  background:var(--surface);border:1px solid var(--line)}
-#dashSubbar .seg button{background:none;border:0;color:var(--dim);font-size:12.5px;
-  font-weight:550;padding:4px 12px;border-radius:7px;cursor:pointer}
-#dashSubbar .seg button:hover{color:var(--fg)}
-#dashSubbar .seg button.on{background:var(--surface-2);color:var(--fg)}
-#dashSubbar .seg button:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
 #dashview[data-dashtab="overview"] #usageCard,
 #dashview[data-dashtab="overview"] #setupCard,
 #dashview[data-dashtab="overview"] #benchCard{display:none!important}
@@ -511,7 +509,8 @@ button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
 #dashview[data-dashtab="system"] #layoutTip,
 #dashview[data-dashtab="system"] #layoutBar,
 #dashview[data-dashtab="system"] #hiddenBar{display:none!important}
-#dashview[data-dashtab="system"] #layoutOpen{display:none!important}
+/* The layout door lives in the header now, so scope it by page, not by parent. */
+body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
 #dashview[data-dashtab="system"] #usageCard,
 #dashview[data-dashtab="system"] #setupCard,
 #dashview[data-dashtab="system"] #benchCard{display:block!important}
@@ -529,6 +528,9 @@ button.sysbar:active:not(:disabled){transform:none;filter:none;background:var(--
 .sysbar[aria-expanded="true"] .syschev{transform:rotate(90deg)}
 .sysbar .systitle{white-space:nowrap}
 .sysbar .syssum{font-weight:400;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* The summary stands in for the two cards while they are folded away;
+   open, the cards say it all directly under the bar. */
+#dashview:not(.syscollapsed) .sysbar .syssum{display:none}
 body:not(.layoutedit):not(.dense) #dashview.syscollapsed #rescard,
 body:not(.layoutedit):not(.dense) #dashview.syscollapsed #provcard{display:none!important}
 body.dense #sysBar{display:none!important}
@@ -609,12 +611,7 @@ body.dense #sysBar{display:none!important}
    hand Reset layout a mode to forget. */
 #layoutBar{display:none;flex-wrap:wrap;align-items:center;gap:8px;justify-content:stretch;
   margin:0 4px 2px;font-size:12.5px}
-/* At rest: one dim right-aligned link in #dashSubbar. */
-#layoutOpen{background:none;border:1px solid transparent;color:var(--dim);font-size:12px;cursor:pointer;
-  display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:6px;
-  opacity:.9;transition:opacity .15s,color .15s,background .15s,border-color .15s}
-#layoutOpen:hover{color:var(--fg);opacity:1;background:var(--surface-2);border-color:var(--line)}
-#layoutOpen:focus-visible{outline:1px solid var(--acc);outline-offset:1px;opacity:1;color:var(--fg)}
+/* At rest: an icon button in the header, styled like the sound toggle. */
 #layoutPanel{display:none}
 body.layoutedit #layoutOpen{display:none}
 body.firstrun:not(.layoutedit) #layoutOpen,
@@ -691,7 +688,7 @@ body.layoutedit .cardfixed{display:block;margin:8px 0 0;padding-top:6px;
    them through .userhidden would have written a first-run state into the
    user's saved card layout and left it there forever. */
 body.firstrun #dashview>.card:not(#welcomeCard),
-body.firstrun #heroTiles,body.firstrun #dashSubbar,body.firstrun #sysBar,
+body.firstrun #heroTiles,body.firstrun #sysBar,
 body.firstrun #tiles,body.firstrun #layoutTip,
 body.firstrun #hiddenBar{display:none}
 /* §129 4c: the SECOND empty state. A configured server is not a working
@@ -932,7 +929,7 @@ body.compact #dashview th,body.compact #dashview td,
    real height - vertical spacing is the cards' own bottom margin. */
 body.dense #dashview{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));grid-auto-rows:8px;grid-auto-flow:row dense;gap:0 10px;align-items:start}
 body.dense #dashview>*{margin:0 0 10px}
-body.dense #dashview>#welcomeCard,body.dense #dashview>#dashSubbar,body.dense #dashview>#heroTiles,
+body.dense #dashview>#welcomeCard,body.dense #dashview>#heroTiles,
 body.dense #dashview>#queueCard,
 body.dense #dashview>#sysBar,
 body.dense #dashview>#layoutTip,body.dense #dashview>#layoutBar,
@@ -1096,10 +1093,18 @@ body.dense #dashview .chgrip{display:none}
 .progrow{display:flex;align-items:center;gap:8px}
 .progrow .bar{flex:1;min-width:0}
 .progrow .pct{flex:none;font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:3.2em;text-align:end}
-.bar.subbar{height:4px;margin-top:3px;border-radius:3px}
-.bar.subbar.verify i{background:var(--ok)}
-.bar.subbar.extract i{background:var(--acc2)}
-.pipemeta{font-size:11px;margin-top:2px;display:flex;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+/* Verify and unpack as bands along the bottom of the download's own
+   bar (pipeInlineHtml): the stages run at the same time, so they share
+   one track. Unpack sits on the bottom edge, verify just above it; both
+   are capped at the fill, so a band ending short of the fill's edge is
+   exactly the lag. The bar grows 2px to give them room. */
+.bar.has-stg{height:11px;position:relative}
+.bar .stg{position:absolute;inset-inline-start:0;height:2px;transition:width .5s ease}
+.bar .stg.verify{bottom:2px;background:var(--ok)}
+.bar .stg.extract{bottom:0;background:var(--acc2)}
+.pipemeta{font-size:11px;margin-top:3px;font-variant-numeric:tabular-nums}
+.pipemeta.lag{color:var(--warn)}
+@media (prefers-reduced-motion:reduce){.bar .stg{transition:none}}
 /* One line, ellipsized to the cell it sits in. width:0 keeps the nowrap
    sentence out of the auto-layout width algorithm (a 60-char whyslow
    clause would otherwise widen the Progress column to fit itself);
@@ -1224,7 +1229,7 @@ tr.drawer:hover{background:transparent}
 .dfoot-note{font-size:11.5px;color:var(--dim)}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{padding:7px 8px;text-align:start;vertical-align:middle;border-top:1px solid var(--line)}
-th{color:var(--dim);font-weight:500;border-top:none;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+th{color:var(--dim);font-weight:500;border-top:none;font-size:12px}
 /* Movable columns (queue / history / browse): the heading itself is the
    move handle, the strip on its trailing edge is the resize handle.
    Desktop-only - initCols runs under the same LAYOUT_EDIT gate as the
@@ -1304,6 +1309,12 @@ select.ctl:focus{outline:1px solid var(--acc)}
 #histCard.is-empty h3{margin:0;flex:none}
 #histCard.is-empty .cardscroll{flex:1;min-width:0;overflow:visible}
 #histCard.is-empty .cardgrip{display:none}
+/* Nothing in it to click, so nothing answers the pointer: the row-hover
+   tint turned the one line of text into a grey box that read as a search
+   field, and the card's hover lift gave it an accent outline no other
+   resting card has. */
+#histCard.is-empty tbody tr:hover{background:none}
+#histCard.is-empty:hover{transform:none;border-color:var(--line)}
 /* ...and the ? goes to the far right, vertically centred, not beside the title. */
 #histCard.is-empty{position:relative}
 #histCard.is-empty h3 .hlp{position:absolute;float:none;margin:0;inset-inline-end:16px;top:50%;transform:translateY(-50%)}
@@ -1812,6 +1823,27 @@ body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
 #finishbar{display:none;padding:8px 16px;border-bottom:1px solid var(--line);
   font-size:12px;color:var(--fg);background:color-mix(in srgb,var(--bad) 15%,transparent)}
 #finishbar.on{display:block}
+#provnotice{display:none;padding:8px 16px;border-bottom:1px solid var(--line);
+  font-size:12.5px;color:var(--fg);background:color-mix(in srgb,var(--bad) 13%,transparent)}
+#provnotice.on{display:block}
+/* The one link in the Setup strip took the browser's own (visited:
+   purple) colour; links on this page are the accent. */
+#setupGrid a{color:var(--acc);text-underline-offset:2px}
+/* Provider quality, under the usage table (renderQuality). A sub-heading
+   in sentence case rather than a tracked caps eyebrow, the outcome line
+   as the lead, and the age ladder as a strip of small bars. */
+.pqtitle{font-size:13px;font-weight:600;margin:14px 0 2px}
+.pqtitle .dim{font-weight:400}
+.pqhead{font-size:12.5px;font-variant-numeric:tabular-nums}
+.pqages{display:flex;flex-wrap:wrap;gap:6px 16px;margin:4px 0 2px;font-size:11px;color:var(--dim)}
+.pqage{display:flex;flex-direction:column;min-width:50px}
+.pqage .v{color:var(--fg);font-variant-numeric:tabular-nums}
+.pqage i{display:block;height:3px;border-radius:2px;margin-top:2px;background:var(--warn)}
+.pqage.z{opacity:.55}.pqage.z .v{color:var(--dim)}
+.pqadv{margin-top:6px}
+.pqadv.bad{color:var(--bad)}
+.pqadv a{color:var(--acc);margin-inline-start:4px}
+#provnotice button{margin-inline-start:8px}
 #finishbar button{margin-inline-start:6px}
 #finishbar .cd{font-variant-numeric:tabular-nums;font-weight:600}
 /* Wrapper strip. Same shape as the three notices above it, and the same
@@ -2427,7 +2459,11 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
        dashboard" used to be a different control depending on where you
        stood. -->
   <nav class="nav">
-  <a href="#" class="pill" id="navDash" style="text-decoration:none" data-i18n-title="hdr.dash.title" title="Downloads and status" onclick="return setView('dash')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dash"/></svg> <span data-i18n="hdr.dash">dashboard</span></a>
+  <a href="#" class="pill" id="navDash" style="text-decoration:none" data-i18n-title="hdr.dash.title" title="Downloads and status" onclick="return goDash('overview')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg> <span data-i18n="dash.tab.downloads">Downloads</span></a>
+  <!-- Was a second tab bar under the header (Downloads | Usage & System)
+       inside a "Dashboard" pill. One row of destinations now: each of the
+       dashboard's two pages is its own pill, deep-linkable as #usage. -->
+  <a href="#usage" class="pill" id="navSystem" style="text-decoration:none" data-i18n-title="hdr.system.title" title="Data usage, provider quality, setup and benchmark" onclick="return goDash('system')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dash"/></svg> <span data-i18n="dash.tab.system">Usage &amp; System</span></a>
   <!-- Hidden with the indexer off UNLESS third-party indexers are
        configured: /wall is the pull-search surface too, and taking the
        pill away would take the commercial-indexer search with it. The
@@ -2509,6 +2545,14 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
       onclick="queueMenu(event)" data-i18n-title="chip.q.label" title="Queue controls"
       aria-label="Queue controls"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg></button>
   </span>
+  <!-- Customise layout: the dashboard's own door, so it shows only there
+       (not in Settings, not on Usage & System). Icon-only; the label stays
+       in the DOM because renderLayoutTip reads the door's name off it. -->
+  <button type="button" class="ghost iconbtn" id="layoutOpen" style="display:none" onclick="setLayoutEdit(true)" aria-pressed="false"
+    data-i18n-title="layout.mode.open.title"
+    title="Show the controls for moving, resizing, compacting and hiding dashboard cards"
+    aria-label="Show the controls for moving, resizing, compacting and hiding dashboard cards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-grid"/></svg>
+    <span class="sr-only" data-i18n="layout.mode.open">Customise layout</span></button>
   <button class="ghost iconbtn" id="sndBtn" data-noblip onclick="toggleSounds()" aria-pressed="true"
     data-i18n-title="set.snd.master" title="Sounds" aria-label="Sounds"><svg class="ic" id="sndIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-vol-on"/></svg></button>
   <!-- Offline badge only shown in the header while disconnected so the
@@ -2518,6 +2562,11 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
     <span class="dot" id="netDot" aria-hidden="true"></span><span id="netTxt" data-i18n="hdr.online">Online · disconnect</span></button>
 </header>
 <div id="finishbar"></div>
+<!-- A provider rejecting the sign-in right now (paintProvNotice). Live
+     state only: the 30-day ledger's "refused on N downloads" is history
+     and lives in Provider quality with its date, because a count that
+     outlives the fix by a month would make this strip lie. -->
+<div id="provnotice" role="status"></div>
 <div id="keynotice"></div>
 <div id="opennotice"></div>
 <div id="durnotice"></div>
@@ -2577,17 +2626,6 @@ html.macapp .setrail{top:calc(14px + var(--tbh,32px))}
   <button id="showAll" onclick="showAllCards()" data-i18n="setup.showall">Show the full dashboard anyway</button>
 </div>
 
-<div id="dashSubbar">
-  <div class="seg" role="tablist" aria-label="Dashboard view">
-    <button type="button" role="tab" id="tabOverview" class="on" aria-selected="true" onclick="setDashTab('overview')" data-i18n="dash.tab.downloads">Downloads</button>
-    <button type="button" role="tab" id="tabSystem" aria-selected="false" onclick="setDashTab('system')" data-i18n="dash.tab.system">Usage &amp; System</button>
-  </div>
-  <button id="layoutOpen" style="display:none" onclick="setLayoutEdit(true)" aria-pressed="false"
-    data-i18n-title="layout.mode.open.title"
-    title="Show the controls for moving, resizing, compacting and hiding dashboard cards"
-    aria-label="Show the controls for moving, resizing, compacting and hiding dashboard cards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-grid"/></svg>
-    <span data-i18n="layout.mode.open">Customise layout</span></button>
-</div>
 
 <!-- Dense-only pairing shell: display:contents everywhere else, so in
      Full/Classic the hero and tiles stay direct flex items of #dashview
@@ -5318,6 +5356,15 @@ const N = 180;                        // minimum VISIBLE samples (~3 min)
 // shows a longer time period instead of stretching the same 3 minutes.
 const NMAX = 3600, PXS = 1200/(N-1);
 function visN(w){ return Math.max(N, Math.min(NMAX, Math.floor(w/PXS)+1)); }
+// How many samples a chart SPANS right now: its full window once the
+// ring has filled it, and until then only what the ring holds (never
+// under a minute, so the first seconds are not stretched into a ramp).
+// Without it a freshly opened page drew two and a half minutes of empty
+// axis with the whole trace jammed against "now". Every chart and every
+// hover mapping uses this one function, so a tooltip lands on the sample
+// drawn under the cursor.
+const FIT_MIN = 60;
+function visFit(w, n){ return Math.min(visN(w), Math.max(FIT_MIN, n)); }
 const speedHist = [];                 // MB/s aggregate
 // The idle-server early start's OWN rate (MB/s), pushed in lockstep with
 // speedHist so one index means one moment in both. A second pipeline is
@@ -6348,6 +6395,20 @@ function fmtEta(sec){
 // {kind:'eta',secs} | {kind:'stalled'} | {kind:'unknown'}. `unknown` is a
 // row with no honest number yet: a job still connecting, a payload from a
 // daemon that predates `job_bps`, or no line rate to divide by.
+// The heading's "N items · X left". With one job running and nothing
+// queued behind it, that IS the row's ETA, and it is read off the same
+// function so the two can never disagree; past that it is the runnable
+// backlog over the line rate, in the same units jobEta uses.
+function queueEtaSecs(q,runLeftMb,lineMbps){
+  const slots=(q&&q.slots)||[];
+  const dl=slots.filter(s=>s.status==='Downloading');
+  if(dl.length===1){
+    const e=jobEta(dl[0],lineMbps,null);
+    const own=parseFloat(dl[0].mbleft)||0;
+    if(e.kind==='eta' && Math.abs(own-runLeftMb)<1) return e.secs;
+  }
+  return runLeftMb*1048576/(lineMbps*1e6);
+}
 function jobEta(s,lineMbps,aheadMb){
   if(s&&s.status==='Downloading'){
     const bps=s.job_bps;
@@ -6359,7 +6420,10 @@ function jobEta(s,lineMbps,aheadMb){
     return ['preflight','connecting','reconnecting'].includes(s.activity)
       ?{kind:'unknown'}:{kind:'stalled'};
   }
-  return lineMbps>0&&aheadMb!=null?{kind:'eta',secs:aheadMb/lineMbps}:{kind:'unknown'};
+  // aheadMb is the API's MB, which is MiB; the line rate is decimal MB/s.
+  // Dividing one by the other read ~5% short, which is why the queue
+  // heading said "4m 15s left" over a row saying "4m 25s".
+  return lineMbps>0&&aheadMb!=null?{kind:'eta',secs:aheadMb*1048576/(lineMbps*1e6)}:{kind:'unknown'};
 }
 // A unix stamp as a wall clock in the reader's own locale - 12- or
 // 24-hour is the locale's call, not ours. Used where the daemon has
@@ -6450,7 +6514,7 @@ function drawArea(cv, data, color, frac=0, floorMax=0){
     }
     return null;
   }
-  const vis=visN(w), s0=Math.max(0,n-vis);        // draw the last `vis` samples
+  const vis=visFit(w,n), s0=Math.max(0,n-vis);    // draw the last `vis` samples
   const target=Math.max(...data.slice(s0),floorMax,0.001);
   let max=target;
   if(!MOTION_OFF){
@@ -6761,7 +6825,7 @@ function drawStacked(cv, rows, frac=0){
   const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
   const len=Math.max(...rows.map(k=>provHist[k]?.length||0),0);
   if(len<2) return;
-  const vis=visN(w), s0=Math.max(0,len-vis);
+  const vis=visFit(w,len), s0=Math.max(0,len-vis);
   const totals=Array.from({length:len},(_, i)=>rows.reduce((a,k)=>a+((provHist[k]||[])[i]||0),0));
   const max=Math.max(...totals.slice(s0),0.001), pad=3, step=w/(vis-1);
   // Same furniture as the Resources chart beside it: a floor, a mid rule,
@@ -6809,7 +6873,7 @@ function drawLines(cv, series, frac=0){
   // grid instead of a 25% one.
   const det=chartDetail(cv);
   const padT=6, padB=det==='summary'?2:15, plotH=h-padT-padB;
-  const vis=visN(w);
+  const vis=visFit(w,n);
   const pxSec=w/((vis-1)*PERIOD);                // fixed px/second: chart fills right→left
   const xAt=(i,len)=>w-(((len-1-i)+frac)*PERIOD)*pxSec;
   const y=v=>padT+plotH-(Math.max(0,Math.min(100,v))/100)*plotH;
@@ -7908,7 +7972,7 @@ async function tick(){
     syncHeroActive();
 
     document.getElementById('qcount').textContent=qCount(q)
-      ?`${tn('queue.count',qCount(q),'{n} item','{n} items')}${runLeft>0&&mbps>0?` · ${t('queue.timeleft','{t} left',{t:fmtEta(runLeft/mbps)})}`:''}`:'';
+      ?`${tn('queue.count',qCount(q),'{n} item','{n} items')}${runLeft>0&&mbps>0?` · ${t('queue.timeleft','{t} left',{t:fmtEta(queueEtaSecs(q,runLeft,mbps))})}`:''}`:'';
     lastQ=q; lastStats=st; lastMbps=mbps;
     // Per-job server contribution baseline: snapshot the cumulative
     // per-server byte counters when a job goes active; the drawer shows
@@ -9013,7 +9077,7 @@ function renderHistory(slots){
     }).join('')
       ||`<tr><td colspan="4" class="dim">${(count('all')||histSearch||cur!=='all')
           ? t('hist.noneFilter','nothing with this status')
-          : t('hist.none.new','Finished downloads are listed here, newest first.')}</td></tr>`);
+          : t('hist.none.empty','Nothing has finished yet. Completed downloads show up here, newest first.')}</td></tr>`);
   updateSelBar('h');
   fitHistActs(actSamples);
   histTitles();
@@ -10319,6 +10383,7 @@ function pipeline(s,mbps,queued,done,failed){
 
   // Providers: live rate, utilization, share.
   const provc=document.getElementById('provcard'), servers=s.servers||[];
+  paintProvNotice(servers);
   // The daemon's event list (its own ring merged with the running
   // pool's). Replaced wholesale rather than merged client-side: it IS
   // the daemon's window, so a run that ends and clears the pool half
@@ -10458,7 +10523,9 @@ function pipeline(s,mbps,queued,done,failed){
       // Lifetime article completion (reliability ledger), dim; colored
       // only once it drops below the warn/bad thresholds.
       const c=sv.completion_pct;
-      const comp=c!=null?` · <span class="${c<95?'bad':c<98?'warn':''}" title="${escA(t('prov.completion.title','lifetime article completion'))}">${c>=99.95?'100':num(c,1)}%</span>`:'';
+      // Named on the row, not only in the tooltip: a bare "98.7%" beside
+      // "using 50 of 100" read as a share of the connections.
+      const comp=c!=null?` · <span class="${c<95?'bad':c<98?'warn':''}" title="${escA(t('prov.completion.title','lifetime article completion'))}">${esc(t('prov.completion','{pct} complete',{pct:(c>=99.95?'100':num(c,1))+'%'}))}</span>`:'';
       // The two dip causes, on the row of the provider they belong to.
       // Shown only when non-zero: a healthy run must stay quiet, or the
       // numbers become furniture and stop being read. Both were
@@ -10626,6 +10693,26 @@ function refusalDetailHtml(host, line, permanent, sourceIps){
 // Put one server's settings row on screen, highlighted. Matched by host
 // against the loaded list; if Settings has not been opened yet there is
 // no list to search, so open it and try again once it has loaded.
+// The strip across the top of the page while a provider is refusing the
+// account. The row in the Providers card already says so, but that card
+// sits below the queue and folds away; a dead login costs every download
+// until it is fixed, so it is said where the eye lands first. Keyed on
+// the host list so the 1 Hz poll does not rebuild a focused button.
+let provNoticeKey='';
+function paintProvNotice(servers){
+  const el=document.getElementById('provnotice'); if(!el) return;
+  const bad=(servers||[]).filter(sv=>sv&&sv.refused&&sv.refused.permanent);
+  const k=bad.map(sv=>sv.host).join('\n');
+  if(k===provNoticeKey) return;
+  provNoticeKey=k;
+  if(!bad.length){ el.classList.remove('on'); el.innerHTML=''; return; }
+  // {host} inside the sentence, not bolded in front of it: word order is
+  // the catalogue's to choose.
+  el.innerHTML=bad.map(sv=>`<div>${esc(t('prov.notice.rejected',
+    '{host} is rejecting the username and password, so nothing downloads from it until they are fixed.',{host:sv.host}))}`+
+    `<button class="ghost mini" onclick="landOnServer(${jsArg(sv.host)})">${esc(t('prov.notice.fix','Fix sign-in'))}</button></div>`).join('');
+  el.classList.add('on');
+}
 function landOnServer(host){
   const go=()=>{
     const i=(srvList||[]).findIndex(s=>s.host===host);
@@ -10926,32 +11013,64 @@ function actLine(s){
   }
   return '';
 }
-function pipeInlineHtml(s){
-  const st=lastStats;
-  if(!st||!st.active) return {bars:'',tip:''};
-  const parts=[`${t('lane.download','downloading')} ${gb(st.downloaded)} / ${gb(st.total)} ${unit('GB')}`];
-  let bars='', meta=[];
+// Download, verify and unpack run AT THE SAME TIME on the active job, so
+// the row draws one bar - the download - with the other two as thin bands
+// along its bottom edge. A band that keeps pace with the fill is the
+// healthy case; a gap between the fill's edge and a band's is lag.
+//
+// The three figures have different denominators: download is bytes over
+// the job's total, verify is par2 blocks over the set, unpack is bytes
+// written over the extracted size. A screenshot read "35%" downloaded
+// beside "verifying 36%", which is not a contradiction but looked like
+// one. So a band is capped at the fill (it can never run ahead of it),
+// the exact counts stay in the cell's tooltip, and a stage is only
+// called "behind" past PIPE_LAG points - inside that the denominators
+// alone explain the difference.
+const PIPE_LAG=10;
+function pipeStages(dlPct, st){
+  const out={bands:[],behind:[],bad:0,active:[]};
+  if(!st||!st.active) return out;
   const v=st.verify;
-  if(v && v.blocks_total>0){
-    const vpct=Math.min(100, v.blocks_done*100/v.blocks_total);
-    parts.push(`${t('lane.verify','verifying')} ${v.blocks_done}/${v.blocks_total} ${t('lane.blk','blk')}${v.blocks_bad?` · ${t('lane.bad','{n} bad',{n:v.blocks_bad})}`:''}`);
-    if(v.blocks_done>0){
-      bars+=`<div class="bar subbar verify"><i style="width:${vpct}%"></i></div>`;
-      meta.push(`<span>${esc(t('lane.verify','verifying'))} ${Math.round(vpct)}%${v.blocks_bad?` · <span class="bad">${esc(t('lane.bad','{n} bad',{n:v.blocks_bad}))}</span>`:''}</span>`);
-    }
+  if(v && v.blocks_total>0 && v.blocks_done>0){
+    const p=Math.min(100, v.blocks_done*100/v.blocks_total);
+    out.bands.push({k:'verify',pct:Math.min(p,dlPct)});
+    out.active.push('verify');
+    if(dlPct-p>PIPE_LAG) out.behind.push({k:'verify',n:Math.round(dlPct-p)});
+    out.bad=v.blocks_bad||0;
   }
   const ew=(st.files||[]).reduce((a,f)=>a+(f.written||0),0);
   const es=(st.files||[]).reduce((a,f)=>a+(f.size||0),0);
-  if(es>0){
-    const epct=Math.min(100, ew*100/es);
-    parts.push(`${t('lane.extract','unpacking')} ${gb(ew)} / ${gb(es)} ${unit('GB')}`);
-    if(ew>0){
-      bars+=`<div class="bar subbar extract"><i style="width:${epct}%"></i></div>`;
-      meta.push(`<span>${esc(t('lane.extract','unpacking'))} ${Math.round(epct)}%</span>`);
-    }
+  if(es>0 && ew>0){
+    const p=Math.min(100, ew*100/es);
+    out.bands.push({k:'extract',pct:Math.min(p,dlPct)});
+    out.active.push('extract');
+    if(dlPct-p>PIPE_LAG) out.behind.push({k:'extract',n:Math.round(dlPct-p)});
   }
-  if(meta.length) bars+=`<div class="dim pipemeta">${meta.join('')}</div>`;
-  return {bars, tip:parts.join(' · ')};
+  return out;
+}
+function pipeInlineHtml(s, dlPct){
+  const st=lastStats;
+  if(!st||!st.active) return {bands:'',meta:'',tip:''};
+  const parts=[`${t('lane.download','downloading')} ${gb(st.downloaded)} / ${gb(st.total)} ${unit('GB')}`];
+  const v=st.verify;
+  if(v && v.blocks_total>0)
+    parts.push(`${t('lane.verify','verifying')} ${v.blocks_done}/${v.blocks_total} ${t('lane.blk','blk')}${v.blocks_bad?` · ${t('lane.bad','{n} bad',{n:v.blocks_bad})}`:''}`);
+  const ew=(st.files||[]).reduce((a,f)=>a+(f.written||0),0);
+  const es=(st.files||[]).reduce((a,f)=>a+(f.size||0),0);
+  if(es>0) parts.push(`${t('lane.extract','unpacking')} ${gb(ew)} / ${gb(es)} ${unit('GB')}`);
+  const g=pipeStages(dlPct, st);
+  const bands=g.bands.map(b=>`<b class="stg ${b.k}" style="width:${b.pct}%"></b>`).join('');
+  let words=[];
+  if(g.behind.length){
+    for(const b of g.behind) words.push(esc(b.k==='verify'
+      ?t('lane.behind.verify','verify {n}% behind',{n:b.n})
+      :t('lane.behind.extract','unpack {n}% behind',{n:b.n})));
+  }else if(g.active.length===2) words.push(esc(t('lane.keepup.both','verify and unpack keeping up')));
+  else if(g.active[0]==='verify') words.push(esc(t('lane.keepup.verify','verify keeping up')));
+  else if(g.active[0]==='extract') words.push(esc(t('lane.keepup.extract','unpack keeping up')));
+  if(g.bad) words.push(`<span class="bad">${esc(t('lane.bad','{n} bad',{n:g.bad}))}</span>`);
+  const meta=words.length?`<div class="dim pipemeta${g.behind.length?' lag':''}">${words.join(' · ')}</div>`:'';
+  return {bands, meta, tip:parts.join(' · ')};
 }
 function actSub(s){
   const txt=actLine(s);
@@ -11582,13 +11701,14 @@ function renderQueue(){
     // §129 2f: the checkbox renders its state straight from the Set, so
     // selection survives every setHtml tbody re-render by construction.
     const selBox=`<td class="selcol" onclick="selCellClick(event,'q',this)" ondblclick="event.stopPropagation()"><input type="checkbox" class="rowsel" data-sel="${s.nzo_id}"${qSel.has(s.nzo_id)?' checked':''} onclick="selClick(event,'q',this)" aria-label="${escA(t('sel.row','Select {name}',{name:s.filename||s.name}))}"></td>`;
-    const pipe=dl?pipeInlineHtml(s):{bars:'',tip:''};
+    const pipe0={bands:'',meta:'',tip:''};
     const isPaused = pz || (paused && !dl && !tail && !isForced(s));
     const pct = Math.max(0, Math.min(100, Math.round(+s.percentage || 0)));
+    const pipe=dl?pipeInlineHtml(s,pct):pipe0;
     const pstate=(!dl&&!tail&&!dupHeld(s))?`<div class="pstate">${esc(isPaused?t('status.Paused','Paused'):t('status.Queued','Queued'))}</div>`:'';
     return `<tr class="qrow${open?' open':''}" data-id="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}">${selBox}<td>${esc(s.filename||s.name)}${tail?'':forceChip(s)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.cat)}${ruleBadge(s)}${pz?' '+pzLabel:''}${tail?` <span class="dim">· ${tailWord}</span>`:''}${defer}</td><td class="nowrap numcol">${fmtMB(s.mb)}</td>
       <td class="nowrap dim numcol"${tail?` title="${escA(t('queue.left.done','nothing left to download - every byte is in; this row is finishing'))}"`:''}>${tail?'-':fmtMB(s.mbleft)}</td><td class="nowrap mono numcol" title="${escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):isPaused?t('status.Paused','Paused'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'))}">${tail?`<span class="dim">${tailWord}</span>`:actWord?`<span class="dim">${actWord}</span>`:isPaused?`<span class="dim">${esc(t('status.Paused','Paused'))}</span>`:est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity)}</td>
-      <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="progrow"><div class="bar${isPaused?' is-paused':''}"><i style="width:${pct}%"></i></div><span class="pct">${pct}%</span></div>${pipe.bars}${pstate}${actSub(s)}</td>
+      <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="progrow"><div class="bar${isPaused?' is-paused':''}${pipe.bands?' has-stg':''}"><i style="width:${pct}%"></i>${pipe.bands}</div><span class="pct">${pct}%</span></div>${pipe.meta}${pstate}${actSub(s)}</td>
       <td class="nowrap" style="text-align:end">${ctl}</td></tr>`+
       (open?`<tr class="drawer"><td colspan="7">${drawerHtml(s)}</td></tr>`:'');
   }).join('')||(qSearch?`<tr><td colspan="7" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
@@ -15536,7 +15656,7 @@ function renderBlocks(blocks){
   const rows=(blocks||[]).filter(b=>b && b.block_bytes>0);
   el.style.display=rows.length?'':'none';
   if(!rows.length){ setHtml(el,''); return; }
-  setHtml(el, `<div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px">${esc(t('usage.blocks','Prepaid blocks'))}</div>`+
+  setHtml(el, `<div class="pqtitle">${esc(t('usage.blocks','Prepaid blocks'))}</div>`+
     rows.map(b=>{
       const spent=b.band==='spent', cls=spent?'bad':b.band==='low'?'warn':'dim';
       const used=t('set.srv.blockused','block {used} of {total} GB used',
@@ -15592,27 +15712,51 @@ function renderQuality(q){
   if(!rows.length && !jobs.total){ el.style.display='none'; setHtml(el,''); return; }
   el.style.display='';
   const pct=v=>v==null?'-':num(v,v<10?2:1)+'%';
+  // The age ladder as a strip: each bucket's miss rate is a bar scaled
+  // to the worst bucket, so the shape - flat, or climbing with age - is
+  // read before any figure is. A bucket with nothing missing is faded
+  // and says "0%", not "0.00%": seven of those in a row were the noise
+  // that hid the one bucket that mattered.
   const body=rows.map(p=>{
-    const ages=(p.age||[]).filter(a=>a.tried>0).map(a=>
-      `<span style="white-space:nowrap;margin-inline-end:9px">${esc(ageLabel(a.key,a.label))} <span class="mono">${esc(pct(a.miss_pct))}</span></span>`).join('');
+    const seen=(p.age||[]).filter(a=>a.tried>0);
+    const worst=Math.max(0,...seen.map(a=>+a.miss_pct||0));
+    const ages=seen.length?`<div class="pqages">${seen.map(a=>{
+      const v=+a.miss_pct||0, zero=v===0;
+      return `<span class="pqage${zero?' z':''}"><span>${esc(ageLabel(a.key,a.label))}</span>`+
+        `<span class="v">${zero?'0%':esc(pct(v))}</span><i style="width:${worst>0?Math.round(100*v/worst):0}%"></i></span>`;
+    }).join('')}</div>`:'';
     const caps=p.cap_hours?` <span class="warn">· ${esc(tn('pq.caphours',p.cap_hours,
       'connection limit reached in {n} hour','connection limit reached in {n} hours'))}</span>`:'';
     return `<div style="font-size:12px;margin-top:4px">${esc(p.host)} <span class="dim">· `+
       `${esc(t('pq.missrate','{pct} of articles missing',{pct:pct(p.miss_pct)}))}`+
-      `</span>${caps}<div class="dim" style="font-size:11px;margin-top:1px">${ages||esc(t('pq.noage','no post dates recorded'))}</div></div>`;
+      `</span>${caps}${ages||`<div class="dim" style="font-size:11px;margin-top:1px">${esc(t('pq.noage','no post dates recorded'))}</div>`}</div>`;
   }).join('');
   // Every sentence is spelled at its own `t()` / `tn()` call with its
   // English inline, and never through a helper that takes the key as an
   // argument: `web/i18n/extract.js` scrapes the literal, so a key
   // reached through a variable is one no catalogue ever learns about and
   // one that renders English in all 27 locales with every gate green.
+  // A refusal is the one sentence here that can describe a fault that is
+  // still live, and it is in the window for thirty days after the fix.
+  // So it carries its date, and it is coloured as a fault only while it
+  // is recent (today or yesterday, UTC - the ledger's own day keys).
+  const yest=new Date(Date.now()-86400e3).toISOString().slice(0,10);
+  const refusedLine=(a,x)=>{
+    const row=rows.find(p=>p.host===a.host)||{}, last=row.refused_last||'';
+    const live=last && last>=yest;
+    const when=last?` <span class="dim">${esc(t('pq.adv.refused.last','Last refused on {date}.',
+      {date:new Date(last+'T12:00:00').toLocaleDateString(LOCALE,{day:'numeric',month:'short'})}))}</span>`:'';
+    const open=live?` <a href="#settings/servers" onclick="landOnServer(${jsArg(a.host)});return false">${
+      esc(t('prov.refused.open','Open this server’s settings'))}</a>`:'';
+    return `<div class="hint pqadv${live?' bad':''}">${esc(x)}${when}${open}</div>`;
+  };
   const lines=adv.map(a=>{
-    const wrap=x=>`<div class="hint" style="margin-top:4px">${esc(x)}</div>`;
+    const wrap=x=>`<div class="hint pqadv">${esc(x)}</div>`;
     switch(a.code){
       case 'miss_high': return wrap(t('pq.adv.misshigh','{host} did not have {pct} of the articles it was asked for. A provider on a different network is what fills a gap like that.',{host:a.host,pct:pct(a.pct)}));
       case 'miss_old': return wrap(t('pq.adv.missold','{host} is much shorter on older posts: {pct} of what it was asked for at {bucket} old was not there. That is its real retention, whatever the plan says.',{host:a.host,pct:pct(a.pct),bucket:ageLabel(a.bucket,a.bucket_label)}));
       case 'capped': return wrap(tn('pq.adv.capped',a.n,'{host} turned down extra connections for {n} hour in this window. Lower its connection count so nothing is wasted asking, or move to a plan that grants more.','{host} turned down extra connections for {n} hours in this window. Lower its connection count so nothing is wasted asking, or move to a plan that grants more.',{host:a.host}));
-      case 'refused': return wrap(tn('pq.adv.refused',a.n,'{host} refused the account outright on {n} download. Check its username and password in Settings.','{host} refused the account outright on {n} downloads. Check its username and password in Settings.',{host:a.host}));
+      case 'refused': return refusedLine(a, tn('pq.adv.refused',a.n,'{host} refused the account outright on {n} download. Check its username and password in Settings.','{host} refused the account outright on {n} downloads. Check its username and password in Settings.',{host:a.host}));
       case 'one_backbone': return wrap(tn('pq.adv.onebackbone',a.n,'{n} download needed repair or failed while every provider you use was on one network. A post that network has dropped is gone from all of them at once, so a second, unrelated provider is what rescues it.','{n} downloads needed repair or failed while every provider you use was on one network. A post that network has dropped is gone from all of them at once, so a second, unrelated provider is what rescues it.'));
       case 'second_earned': return wrap(tn('pq.adv.secondearned',a.n,'On {n} download one of your providers was missing articles and another, on a different network, had them. That is the second account paying for itself.','On {n} downloads one of your providers was missing articles and another, on a different network, had them. That is the second account paying for itself.'));
       default: return '';
@@ -15621,9 +15765,13 @@ function renderQuality(q){
   const done=(jobs.completed||0)+(jobs.rescued||0)+(jobs.repaired||0);
   const head=t('pq.jobs','{done} of {total} downloads finished, {repaired} needed repair, {failed} failed',
     {done, total:jobs.total||0, repaired:jobs.repaired||0, failed:jobs.failed||0});
-  setHtml(el, `<div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px">`+
-    `${esc(t('pq.title','Provider quality'))} <span style="text-transform:none;letter-spacing:0">${esc(t('pq.window','· last {n} days',{n:q.days}))}</span></div>`+
-    `<div class="dim" style="font-size:11.5px">${esc(head)}</div>`+body+lines);
+  // The outcome line is the lead, in full colour, and turns to the fault
+  // colour once failures pass a tenth of the window: "205 failed" in
+  // 11px grey under a usage chart was where a broken account hid.
+  const failShare=(jobs.total||0)?(jobs.failed||0)/jobs.total:0;
+  setHtml(el, `<div class="pqtitle">${esc(t('pq.title','Provider quality'))} `+
+    `<span class="dim">${esc(t('pq.window','· last {n} days',{n:q.days}))}</span></div>`+
+    `<div class="pqhead${failShare>=0.1?' bad':''}">${esc(head)}</div>`+body+lines);
 }
 async function refreshUsage(){
   try{
@@ -15651,9 +15799,10 @@ async function refreshUsage(){
       setHtml(document.querySelector('#usageTbl tbody'), rows.map(([h,p],i)=>
         `<tr><td><span class="sw" aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:3px;margin-inline-end:7px;background:${PC[i%PC.length]}"></span>${esc(h)}</td><td class="mono">${p.t?fmtGB(p.t):'-'}</td>
           <td class="mono">${fmtGB(p.w)}</td><td class="mono">${fmtGB(p.m)}</td></tr>`).join('')+
-        `<tr style="font-weight:600"><td>${t('usage.total','total')}</td><td class="mono">${fmtGB(rows.reduce((a,[,p])=>a+p.t,0))}</td>
+        // A total over one provider is that provider's row again.
+        (rows.length<2?'':`<tr style="font-weight:600"><td>${t('usage.total','total')}</td><td class="mono">${fmtGB(rows.reduce((a,[,p])=>a+p.t,0))}</td>
           <td class="mono">${fmtGB(rows.reduce((a,[,p])=>a+p.w,0))}</td>
-          <td class="mono">${fmtGB(rows.reduce((a,[,p])=>a+p.m,0))}</td></tr>`);
+          <td class="mono">${fmtGB(rows.reduce((a,[,p])=>a+p.m,0))}</td></tr>`));
       drawUsageBars(days, rows.map(([h])=>h));
     }
   }catch(e){}
@@ -15677,18 +15826,27 @@ function drawUsageBars(days, hosts){
   const keys=[...Array(14)].map((_,i)=>new Date(Date.now()-(13-i)*86400e3).toISOString().slice(0,10));
   const totals=keys.map(k=>hosts.reduce((a,hn)=>a+((days[k]||{})[hn]||0),0));
   const max=Math.max(...totals,1), bw=w/14;
+  // Room permitting, every day gets its date and every bar its amount.
+  // Dates on alternate days only made a bar on an unlabelled day look
+  // as if it sat between two labels, and with no axis the bars' heights
+  // were the only reading of how much - the tallest had no figure at all.
+  const roomy=bw>=44, topPad=roomy?13:4;
   ctx.font='8.5px -apple-system,system-ui,sans-serif'; ctx.textAlign='center';
   keys.forEach((k,i)=>{
     let y=h-11;
     hosts.forEach((hn,hi)=>{
       const b=(days[k]||{})[hn]||0; if(!b) return;
-      const bh=Math.max(1,(b/max)*(h-15));
+      const bh=Math.max(1,(b/max)*(h-11-topPad));
       ctx.fillStyle=PC[hi%PC.length];
       ctx.fillRect(i*bw+2, y-bh, Math.max(2,bw-4), bh);
       y-=bh;
     });
     ctx.fillStyle=css('--dim');
-    if(i%2===1) ctx.fillText(k.slice(5).replace('-','/'), i*bw+bw/2, h-2);
+    if(roomy && totals[i]>0){
+      const v=totals[i];
+      ctx.fillText(v>=1e12?num(v/1e12,1)+' '+unit('TB'):v>=1e9?num(v/1e9,v>=100e9?0:1)+' '+unit('GB'):num(v/1e6,0)+' '+unit('MB'), i*bw+bw/2, y-3);
+    }
+    if(roomy||i%2===1) ctx.fillText(k.slice(5).replace('-','/'), i*bw+bw/2, h-2);
   });
   ctx.textAlign='left';
 }
@@ -16385,7 +16543,7 @@ function eventsNearSample(i){
     if(speedHist.length<2){ tip.style.opacity='0'; return; }
     const r=cv.getBoundingClientRect();
     // Mirror drawArea's right-anchored mapping (last visN samples).
-    const n=speedHist.length, step=r.width/(visN(r.width)-1);
+    const n=speedHist.length, step=r.width/(visFit(r.width,n)-1);
     const i=Math.round((n-1)-(r.width-(e.clientX-r.left))/step);
     if(i<0||i>=n){ tip.style.opacity='0'; return; }
     const v=speedHist[i];
@@ -16422,7 +16580,7 @@ function eventsNearSample(i){
     const n=resHist.cpu.length;
     if(n<2){ tip.style.opacity='0'; return; }
     const r=cv.getBoundingClientRect();
-    const ago=Math.round((r.width-(e.clientX-r.left))/(r.width/((visN(r.width)-1)*PERIOD)));
+    const ago=Math.round((r.width-(e.clientX-r.left))/(r.width/((visFit(r.width,n)-1)*PERIOD)));
     const i=n-1-Math.round(ago/PERIOD);
     if(i<0||i>=n){ tip.style.opacity='0'; return; }
     tip.innerHTML=`CPU ${(resHist.cpu[i]||0).toFixed(0)}% · RAM ${fmtBytes(resHist.ram[i]||0)}<br>`+
@@ -18078,13 +18236,14 @@ function setView(which){
   document.getElementById('dashview').style.display=want?'none':'';
   document.getElementById('settingsview').style.display=want?'':'none';
   // Mark where you are; never rename or remove a nav item.
-  document.getElementById('setPill').classList.toggle('on',want);
-  document.getElementById('navDash').classList.toggle('on',!want);
+  document.body.classList.toggle('in-settings',want);
+  syncNavPills();
   // Deep-linkable, which is what lets the wall link straight to settings.
   // A sub-path (#settings/g/<group> or #settings/<card>) is preserved:
   // setGoGroup owns it from here.
   const sub = want && location.hash.startsWith('#settings/');
-  const hash = want?(sub?location.hash:'#settings'):'';
+  const sysTab = document.getElementById('dashview').dataset.dashtab==='system';
+  const hash = want?(sub?location.hash:'#settings'):(sysTab?'#usage':'');
   if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash);
   // Arriving from a nav pill (no sub-path) lands on the first group.
   if(want){ initSetShell(); if(!setGroup) setGoGroup('start', true); }
@@ -18095,6 +18254,22 @@ function setView(which){
   }
   if(want){ loadSettings(); loadRemote(); idxLeftoverLine(); }
   else checkWelcome(); // back to dashboard - a server may have been added
+  return false;
+}
+// One nav, three places: the dashboard's two pages and Settings. The
+// pill marked .on is the page you are looking at (aria-current too).
+function syncNavPills(){
+  const sys=document.getElementById('dashview').dataset.dashtab==='system';
+  const mark=(id,on)=>{ const el=document.getElementById(id); if(!el) return;
+    el.classList.toggle('on',on); if(on) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); };
+  mark('setPill', inSettings);
+  mark('navDash', !inSettings && !sys);
+  mark('navSystem', !inSettings && sys);
+}
+// Nav pill for either dashboard page: leave Settings if needed, then pick the page.
+function goDash(tab){
+  if(inSettings) setView('dash');
+  setDashTab(tab);
   return false;
 }
 // Kept because other call sites (and the welcome banner) say "show me
@@ -20234,7 +20409,7 @@ async function loadRemote(){
 // you don't have to open Settings to see how things are set.
 function renderSetup(c){
   const g=document.getElementById('setupGrid'); if(!g||!c) return;
-  const cell=(k,v)=>`<div><div style="color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.03em">${k}</div><div style="margin-top:3px;word-break:break-word">${v}</div></div>`;
+  const cell=(k,v)=>`<div><div style="color:var(--dim);font-size:12px">${k}</div><div style="margin-top:3px;word-break:break-word">${v}</div></div>`;
   const conns=c.auto_connections
     ? t('setup.conns.auto','Auto-tuned per provider')
     : t('setup.conns.manual','Manual · up to {n}/provider',{n:c.connections||'-'});
@@ -22426,7 +22601,7 @@ if(location.hash.startsWith('#settings')){
   if(sub.startsWith('g/')) setGoGroup(sub.slice(2), true);
   else if(sub) { if(!setGoCard(sub)) setGoGroup('start', true); }
   else setGoGroup('start', true);
-} else setView('dash');
+} else { setView('dash'); if(location.hash==='#usage') setDashTab('system'); }
 checkWelcome();
 // Silky charts: data arrives once per PERIOD, but a requestAnimationFrame
 // loop redraws with a fractional scroll offset so the graphs glide at the
@@ -22460,20 +22635,29 @@ function paintQueueFree(){
   const ql=document.getElementById('qleft'), qlt=document.getElementById('qleftTxt');
   if(ql && qlt){
     const totLeft=parseFloat(lastQ&&lastQ.mbleft)||0;
-    qlt.textContent=lastQ?(totLeft>0?fmtGB(totLeft*1048576):'0 '+unit('GB'))+' '+t('col.left','Left'):'';
+    // GiB, like the Size and Left columns under it: the header used to
+    // print the same bytes as "10.09 GB" above a row reading "9.40 GiB".
+    qlt.textContent=lastQ?(totLeft>0?fmtMB(totLeft):'0 '+unit('GiB'))+' '+t('queue.left.sfx','left'):'';
   }
   const qf=document.getElementById('qfree'), qft=document.getElementById('qfreeTxt');
   if(!qf||!qft) return;
   const H=lastDiskHost;
   if(H && H.disk_total_bytes){
     const fb=H.disk_free_bytes||0, pct=100*fb/H.disk_total_bytes;
-    // bad only when the disk cannot hold what is still queued (or is
-    // under 25 GB); a low percentage alone on a big array is a warn.
+    // bad when the disk cannot hold what is still queued (or is under
+    // 25 GB). warn when it could not hold it twice over - room for the
+    // archive and what unpacks out of it - or is under 50 GB. A low
+    // PERCENTAGE alone says nothing: 70 GB free on a big array read
+    // "low space" over a 10 GB queue it holds seven times. The tooltip
+    // still gives the percentage.
     const leftBytes=(parseFloat(lastQ&&lastQ.mbleft)||0)*1048576;
-    const dcls=(fb<25e9||(leftBytes>0&&fb<leftBytes))?'bad':((pct<5||pct<15)?'warn':'');
+    const dcls=(fb<25e9||(leftBytes>0&&fb<leftBytes))?'bad':(fb<Math.max(50e9,2*leftBytes)?'warn':'');
     qf.className='qstat '+(dcls||'dim')+' mono';
-    qft.textContent=fmtGB(fb)+' '+t('queue.free.sfx','free')+(dcls?' · '+t('res.lowspace','low space'):'');
-    qf.title=fmtGB(fb)+' '+t('queue.free.of','free of')+' '+fmtGB(H.disk_total_bytes)+' ('+pct.toFixed(1)+'%)'+(H.disk_path?' '+t('queue.free.on','on')+' '+H.disk_path:'');
+    // GiB, the unit of every size in this card, so "left" and "free"
+    // compare at a glance.
+    const gib=b=>fmtMB(b/1048576);
+    qft.textContent=gib(fb)+' '+t('queue.free.sfx','free')+(dcls?' · '+t('res.lowspace','low space'):'');
+    qf.title=gib(fb)+' '+t('queue.free.of','free of')+' '+gib(H.disk_total_bytes)+' ('+pct.toFixed(1)+'%)'+(H.disk_path?' '+t('queue.free.on','on')+' '+H.disk_path:'');
   } else if(lastQ && lastQ.diskspace1!=null){
     const freeGB=parseFloat(lastQ.diskspace1)||0;
     const dcls=freeGB<25?'bad':'';
@@ -22779,7 +22963,7 @@ function updateSysSummary(H, servers, srefs, agg){
     if(servers.length===1){
       const sv=servers[0];
       const host=sv.host.replace(/^(news|reader)\./,'');
-      const pct=sv.completion_pct!=null?` · ${sv.completion_pct>=99.95?'100':num(sv.completion_pct,1)}%`:'';
+      const pct=sv.completion_pct!=null?` · ${esc(t('prov.completion','{pct} complete',{pct:(sv.completion_pct>=99.95?'100':num(sv.completion_pct,1))+'%'}))}`:'';
       const mx=effectiveServerMax(sv);
       const detail=sv.idle?`0/${mx}`:`${sv.connected}/${mx}`;
       parts.push(`${host} (${detail}${pct})`);
@@ -22798,9 +22982,13 @@ function setDashTab(tab){
   if(!dash) return;
   const next=tab==='system'?'system':'overview';
   dash.dataset.dashtab=next;
-  const o=document.getElementById('tabOverview'), s=document.getElementById('tabSystem');
-  if(o){ o.classList.toggle('on', next==='overview'); o.setAttribute('aria-selected', next==='overview'?'true':'false'); }
-  if(s){ s.classList.toggle('on', next==='system'); s.setAttribute('aria-selected', next==='system'?'true':'false'); }
+  document.body.classList.toggle('tab-system', next==='system');
+  syncNavPills();
+  // #usage is the system page's address; the queue page has none.
+  if(!inSettings){
+    const hash=next==='system'?'#usage':'';
+    if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash);
+  }
   if(typeof renderHiddenBar==='function') renderHiddenBar();
   if(next==='system'){
     if(LAYOUT_MODE) setLayoutEdit(false);
@@ -23184,7 +23372,7 @@ function denseSpan(c){
 // of the code below runs - the default view cannot drift from what
 // shipped. Both live in layoutPrefs, so Reset layout clears them and the
 // appearance export carries them with the card order.
-const DENSE_FULL=['welcomeCard','dashSubbar','heroTiles','queueCard','sysBar','layoutTip','layoutBar','hiddenBar'];
+const DENSE_FULL=['welcomeCard','heroTiles','queueCard','sysBar','layoutTip','layoutBar','hiddenBar'];
 function denseFull(el){ return DENSE_FULL.includes(el.id) || !el.classList.contains('card'); }
 // The saved pins, sanitised per read. A pin whose anchor is hidden stays
 // SAVED (the pack pass ignores it until the anchor returns), but a pin
@@ -24405,7 +24593,7 @@ function initLayout(){
     if(denseCustom) scheduleDensePack();
   });
   dash.addEventListener('drop', e=>{ if(dragCard) e.preventDefault(); });
-  // Reveal the Customise layout trigger in #dashSubbar once layout tools exist;
+  // Reveal the Customise layout trigger in the header once layout tools exist;
   // #layoutBar itself stays hidden until body.layoutedit is active.
   const lopen=document.getElementById('layoutOpen');
   if(lopen) lopen.style.display='';

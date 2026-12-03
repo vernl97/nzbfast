@@ -69,7 +69,7 @@ is(jobEta({ ...A, job_bps: null }, line, 33), { kind: 'unknown' },
 const Q = { status: 'Queued', mbleft: '100.00' };
 const q = jobEta(Q, 100, 6000);
 is(q.kind, 'eta', 'a queued row is estimated from the backlog ahead of it');
-is(Math.round(q.secs), 60, '...over the whole line rate');
+is(Math.round(q.secs), 63, '...over the whole line rate, MiB over decimal MB/s (6000 MiB at 100 MB/s)');
 is(jobEta(Q, 0, 6000), { kind: 'unknown' }, 'a queued row with no line rate has no estimate');
 is(jobEta(Q, 100, null), { kind: 'unknown' }, '...nor without a backlog figure');
 
