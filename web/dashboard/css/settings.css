@@ -15,13 +15,24 @@
 .setrail button:hover{background:var(--surface-2);color:var(--fg)}
 .setrail button.on{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--fg)}
 .setrail button:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
-.setrail button .n{margin-inline-start:auto;font-size:var(--fs-xs);opacity:.7;font-variant-numeric:tabular-nums}
+.setrail button .ic{width:15px;height:15px;flex:none;opacity:.72}
+.setrail button.on .ic{opacity:1;color:var(--acc)}
+.setrail button.has-unsaved::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--warn);margin-inline-start:auto;flex:none}
 .setrail hr{border:none;border-top:1px solid var(--line);margin:6px 4px;width:100%}
+.setjumps{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
+.setjumps button{background:var(--surface-2);border:1px solid var(--line);color:var(--dim);
+  font-size:var(--fs-xs);padding:4px 10px;border-radius:var(--radius-pill);cursor:pointer;margin:0}
+.setjumps button:hover{color:var(--fg);border-color:var(--acc)}
 .ccol{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--dim);cursor:pointer}
 .ccol input[type=color]{width:34px;height:26px;padding:2px;border-radius:var(--radius-sm);
   border:1px solid var(--line);background:var(--surface-2);cursor:pointer}
 .setsearchbar{display:flex;gap:12px;align-items:center;margin:0 0 14px;flex-wrap:wrap}
-.setsearchbar .search{flex:1 1 240px;min-width:0}
+.setsearchwrap{position:relative;flex:1 1 240px;min-width:0;display:flex;align-items:center}
+.setsearchwrap .search{width:100%;padding-inline-end:30px}
+.setclear{position:absolute;inset-inline-end:6px;background:none;border:none;color:var(--dim);
+  font-size:16px;line-height:1;padding:4px 6px;cursor:pointer;margin:0}
+.setclear:hover{color:var(--fg)}
+.setcount{font-size:var(--fs-sm);white-space:nowrap}
 .setadv{display:flex;align-items:center;gap:7px;font-size:var(--fs-sm);color:var(--dim);
   cursor:pointer;white-space:nowrap;user-select:none}
 .setadv input{accent-color:var(--acc);margin:0}
@@ -63,7 +74,6 @@ body.setsearching .setmore{display:none}
   .setrail{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:thin;
     padding:6px;gap:4px}
   .setrail button{width:auto;white-space:nowrap}
-  .setrail button .n{display:none}
   .setrail hr{display:none}
 }
 /* Two columns: [name over explanation] | [control]. The explanation used
@@ -99,7 +109,8 @@ body.setsearching .setmore{display:none}
 .set .row>label,.set .row>.hint{max-width:700px}
 /* Anything that is not prose is the control: the right-hand gutter,
    centred against the whole block however many lines the hint runs to. */
-.set .row>*:not(label):not(.hint){grid-area:1/2/span 2/3;justify-self:end;max-width:100%}
+.set .row>*:not(label):not(.hint):not(.hq){grid-area:1/2/span 2/3;justify-self:end;max-width:100%}
+.set .row.dep-off{opacity:.48}
 /* A row that states its own columns is a full-width block - a list
    editor's heading, or a report that wants the card. Hand its children
    back to normal flow rather than pinning them to a gutter that row
@@ -474,3 +485,27 @@ input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--war
    a file the wall shares; the down arrow turned over IS the up arrow. */
 .cardmgr .cmup .ic{transform:rotate(180deg)}
 .cardmgr button[disabled]{opacity:.35;cursor:default}
+/* Toggle switches for direct-child boolean settings rows. Scoped to
+   `.set .row > input[type=checkbox]` so list-editor, card-manager and
+   toolbar checkboxes keep their standard box. */
+.set .row>input[type=checkbox]{-webkit-appearance:none;appearance:none;width:36px;height:20px;margin:0;
+  border-radius:999px;background:var(--surface-2);border:1px solid var(--line);
+  position:relative;cursor:pointer;flex:none;transition:background .15s,border-color .15s}
+.set .row>input[type=checkbox]::after{content:"";position:absolute;top:2px;inset-inline-start:2px;
+  width:14px;height:14px;border-radius:50%;background:var(--dim);
+  transition:transform .15s,background .15s}
+.set .row>input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc)}
+.set .row>input[type=checkbox]:checked::after{transform:translateX(16px);background:#fff}
+[dir=rtl] .set .row>input[type=checkbox]:checked::after{transform:translateX(-16px)}
+.set .row>input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.set .row>input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){
+  .set .row>input[type=checkbox],.set .row>input[type=checkbox]::after{transition:none}
+}
+/* Per-row undo for staged settings edits. */
+.row-undo{display:inline-flex;align-items:center;justify-content:center;margin-inline-start:6px;
+  padding:1px 5px;min-height:0;min-width:0;font-size:var(--fs-xs);line-height:1.2;
+  border-radius:var(--radius-sm);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);
+  color:var(--warn);background:none;cursor:pointer;vertical-align:1px}
+.row-undo:hover{background:color-mix(in srgb,var(--warn) 14%,transparent);border-color:var(--warn)}
+

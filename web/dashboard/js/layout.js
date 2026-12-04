@@ -105,8 +105,9 @@ function applySpeedPos(){
   if(spd && spdDst && spd.parentElement!==spdDst) spdDst.appendChild(spd);
   const cvDst=document.getElementById(inBar?'hdrSpark':'heroChartWrap');
   if(cv && cvDst && cv.parentElement!==cvDst) cvDst.insertBefore(cv, cvDst.firstChild);
-  const lsDst=document.getElementById(inBar?'spdDrop':'hdrLimitWrap');
+  const lsDst=document.getElementById(inBar?'spdPill':'hdrLimitWrap');
   if(ls && lsDst && ls.parentElement!==lsDst) lsDst.appendChild(ls);
+  if(ls && !inBar) ls.title=t('hdr.limit.title','Speed limit');
   syncHeroActive();
   if(lastSysArgs) updateSysSummary(...lastSysArgs);
   const sel=document.getElementById('s_speedpos');

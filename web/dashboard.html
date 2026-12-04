@@ -162,14 +162,11 @@ __NZBFAST_UI_SIGNOUT__
   <span class="pill live" id="statusPill" role="status" data-i18n="status.connecting">connecting</span>
   <span class="hdr-speed" id="hdrSpeed" oncontextmenu="return hdrSpeedMenu(event)">
     <span class="hdr-spark" id="hdrSpark"></span>
-    <span class="spd-pill" id="spdPill">
+    <span class="spd-pill" id="spdPill" data-i18n-title="hdr.limit.title" title="Speed limit">
       <span class="spd-main" id="spdMain">
         <span class="spd-slot" id="hdrSpeedSlot"></span>
         <span class="spd-cap" id="spdCap" style="display:none"></span>
-      </span>
-      <span class="spd-drop" id="spdDrop" data-i18n-title="hdr.limit.title" title="Speed limit">
-        <svg class="ic spd-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gauge"/></svg>
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg>
+        <svg class="ic spd-caret" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg>
       </span>
     </span>
   </span>
@@ -203,9 +200,9 @@ __NZBFAST_UI_SIGNOUT__
        where a primary action is looked for. It used to sit mid-row,
        between the speed-limit select and the speed meter, belonging to
        neither. On phones CSS lifts it onto the logo row. -->
-  <button type="button" class="ghost hdr-add" id="addNzbBtn" data-i18n-title="queue.add.title"
+  <button type="button" class="ghost iconbtn hdr-add" id="addNzbBtn" data-i18n-title="queue.add.title"
     title="Choose an .nzb file to download - dropping one anywhere on this page works too"
-    data-i18n="queue.add">+ Add NZB</button>
+    aria-label="Add NZB"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg><span class="sr-only" data-i18n="queue.add">+ Add NZB</span></button>
 </header>
 <div id="finishbar"></div>
 <!-- A provider rejecting the sign-in right now (paintProvNotice). Live
@@ -625,16 +622,23 @@ __NZBFAST_UI_SIGNOUT__
   <aside class="setrail" id="setRail" data-i18n-aria="hdr.settings.title" aria-label="Settings"></aside>
   <div class="setmain" id="setMain">
   <div class="setsearchbar">
-    <input class="search" id="setQ" type="search" autocomplete="off"
-      data-i18n-placeholder="set.search.ph" placeholder="Search settings…"
-      aria-label="Search settings"
-      oninput="setSearch(this.value)"
-      onkeydown="if(event.key==='Escape'){this.value='';setSearch('')}">
+    <div class="setsearchwrap">
+      <input class="search" id="setQ" type="search" autocomplete="off"
+        data-i18n-placeholder="set.search.ph" placeholder="Search settings…"
+        aria-label="Search settings"
+        oninput="setSearch(this.value)"
+        onkeydown="if(event.key==='Escape'){this.value='';setSearch('')}">
+      <button type="button" id="setQClear" class="setclear" style="display:none"
+        aria-label="Clear search" data-i18n-aria="set.search.clear"
+        onclick="const q=document.getElementById('setQ');q.value='';setSearch('');q.focus()">×</button>
+    </div>
+    <span id="setQCount" class="setcount dim" aria-live="polite" style="display:none"></span>
     <label class="setadv" data-i18n-title="set.adv.title"
       title="Essential hides the advanced settings in every section; nothing is lost and the count tells you what is hidden">
       <input type="checkbox" id="setEssential" onchange="setEssentialMode(this.checked)">
       <span data-i18n="set.adv.essential">Essential only</span></label>
   </div>
+  <div id="setJumps" class="setjumps" style="display:none" data-i18n-aria="set.jumps.aria" aria-label="Jump to section"></div>
   <div id="setNoHits" class="dim" style="display:none;padding:18px 4px;font-size:var(--fs-md)"></div>
 
 <div class="card set" data-sg="look" data-sk="appearance">
@@ -763,7 +767,7 @@ __NZBFAST_UI_SIGNOUT__
          the form, never the button that called them. -->
     <div class="savebar top">
       <button class="ghost" onclick="testServer(this)" data-i18n="set.srv.testconn">Test connection</button>
-      <button class="ghost" onclick="document.getElementById('srvform').style.display='none'" data-i18n="btn.cancel">Cancel</button>
+      <button class="ghost" onclick="document.getElementById('srvform').style.display='none';SRV_DIRTY=false;renderSaveBar()" data-i18n="btn.cancel">Cancel</button>
     </div>
     <div class="setsub" data-i18n="set.sub.srv.conn">Connection &amp; account</div>
     <div class="row"><label data-i18n="set.srv.host">Server address</label><input class="txt" id="sv_host" placeholder="news.provider.com" onchange="groupSuggest()"></div>
@@ -834,9 +838,47 @@ __NZBFAST_UI_SIGNOUT__
       <span class="hint" id="sv_sockspasshint"></span></span></div>
     <div class="savebar">
       <button class="ghost" onclick="testServer(this)" data-i18n="set.srv.testconn">Test connection</button>
-      <button class="ghost" onclick="document.getElementById('srvform').style.display='none'" data-i18n="btn.cancel">Cancel</button>
+      <button class="ghost" onclick="document.getElementById('srvform').style.display='none';SRV_DIRTY=false;renderSaveBar()" data-i18n="btn.cancel">Cancel</button>
     </div>
   </div>
+</div>
+
+<!-- Measurement tools, not first-run setup: both spend real traffic (the
+     ladder runs paid block bytes through a provider) and their copy talks
+     backbones and saturation. Deep links still land here: goSetting resolves
+     by data-sk, not group. -->
+<div class="card set" data-sg="start" data-sk="tuning" id="ladderCard">
+  <h3 data-i18n="ladder.title">Connection tuning
+    <span class="h3tools">
+      <select class="sel" id="ladderSrv" style="min-width:200px"
+        data-i18n-title="ladder.srv.title" title="Which server to test" aria-label="Which server to test"></select>
+      <input class="txt" id="ladderN" type="number" min="1" max="150" data-i18n-placeholder="ladder.n.ph" placeholder="auto" data-i18n-title="ladder.n.title" title="test exactly this many connections (leave blank to try a range for you)" style="width:74px">
+      <button class="ghost" onclick="runLadder(this)" data-i18n="ladder.test">Test</button>
+      <button class="ghost" onclick="runLadderAll(this)" data-i18n="ladder.testall">Test all</button>
+      <!-- Only while a run is in flight: a Cancel that is always there
+           invites the question "cancel what?". -->
+      <button class="ghost" id="ladderCancel" style="display:none" onclick="cancelLadder(this)" data-i18n="ladder.cancel">Cancel</button>
+    </span>
+  </h3>
+  <div id="ladderOut" class="dim u-fs-md" data-i18n-html="ladder.blurb">Tries a provider at more and more connections (about 30 s each) and
+    tells you which number to use - more connections help until the provider or your line runs out of room. <b>Test all</b>
+    compares every provider (about 30 s each), then runs them all TOGETHER to see whether they fill your line.</div>
+  <div id="tuneState" class="dim u-fs-sm_mt-6px"></div>
+  <!-- Live ladder: the phase line says what is happening RIGHT NOW, the
+       chart draws the curve as it is discovered. Hidden until a run
+       starts, and it stays up afterwards holding the finished curve. -->
+  <div id="ladderLive" style="display:none;margin-top:10px">
+    <div class="lphase"><span class="lspin" aria-hidden="true"></span><span id="lphaseTxt"></span><span id="lphaseEl" class="dim"></span></div>
+    <div class="lchartwrap"><canvas id="ladderChart" height="150"></canvas>
+      <div id="ladderTip" class="ltip" hidden></div></div>
+  </div>
+  <table id="ladderTbl" style="margin-top:8px;display:none"><tbody></tbody></table>
+</div>
+
+<div class="card set" data-sg="start" data-sk="diversity" id="divCard">
+  <h3 data-i18n="div.title">Server diversity <span class="h3tools"><button class="ghost" onclick="runDiv(this)" data-i18n="div.analyse">Analyze</button></span></h3>
+  <div id="divOut" class="dim u-fs-md" data-i18n="div.blurb">Checks whether your providers are really the same network under
+    different brands, or genuinely different sources. Different sources are what rescue a post one of them is missing.</div>
 </div>
 
 <div class="card set" data-sg="download" data-sk="speed">
@@ -854,6 +896,55 @@ __NZBFAST_UI_SIGNOUT__
     <input type="checkbox" id="s_race_stragglers" onchange="setCfg('race_stragglers',this.checked?1:0)"></div>
   <div class="row" data-adv="1"><label data-i18n="set.speed.adaptive">Adaptive connection timeouts</label>
     <input type="checkbox" id="s_adaptive_timeouts" onchange="setCfg('adaptive_timeouts',this.checked?1:0)"></div>
+  <div class="row" data-adv="1"><label data-i18n="set.speed.line">Line speed<span class="hint" data-i18n="set.speed.line.hint">e.g. 900Mbps, 1Gbps, or 112M</span></label>
+    <input class="txt sm" id="s_line_speed" onchange="setCfg('line_speed',this.value)"></div>
+  <div class="row" id="tuneHintRow" style="display:none;grid-template-columns:1fr"><div id="tuneHint" class="warn u-fs-sm"></div></div>
+  <div class="setsub" data-i18n="set.sub.speed.sched">Schedule</div>
+  <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.speed.sched">Weekly schedule<span class="hint" data-i18n="set.speed.sched.hint">local time</span></label></div>
+  <div id="schedrows"></div>
+  <div class="savebar">
+    <button class="ghost" onclick="addSchedRow()" data-i18n="set.speed.addrule">+ Add rule</button>
+  </div>
+</div>
+
+<div class="card set" data-sg="download" data-sk="connections">
+  <h3 data-i18n="set.perf.title">Connections &amp; performance <span class="badge next" data-i18n="badge.next">applies from the next download</span></h3>
+  <div class="row"><label data-i18n="set.perf.conns">Connections<span class="hint" data-i18n="set.perf.conns.hint">per server (capped by each server's own limit)</span></label>
+    <input class="txt sm" type="number" min="1" max="999" id="s_connections" onchange="setCfg('connections',this.value)"></div>
+  <!-- TODO 312 item 1: the fleet cap, as a number. It has shipped as
+       NZBFAST_LINE_CAP since 23 Aug 2026 and needed a daemon restart
+       and a reading of the source to find; GH #62's reporter found only
+       the =0 form. Empty is the automatic curve, which is what almost
+       everyone should leave it on. -->
+  <div class="row" data-adv="1"><label data-i18n="set.perf.fleet">Total connections across all servers<span class="hint" data-i18n="set.perf.fleet.hint">blank = auto; 0 = per-server limits</span></label>
+    <input class="txt sm" type="number" min="0" max="9999" id="s_line_cap_fleet" data-i18n-placeholder="set.perf.fleet.ph" placeholder="automatic" onchange="setCfg('line_cap_fleet',this.value)"></div>
+  <!-- §275 item 3: the toggle is read at fleet build, so flipping it
+       changes nothing about the job already running - which reads as
+       "the toggle is broken" to anyone watching the live rate. Same
+       badge (and same already-translated key) the Connections card
+       carries for the same reason. -->
+  <div class="row" data-adv="1"><label data-i18n="set.speed.autoconn">Auto-tune connections<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
+    <input type="checkbox" id="s_auto_conn" onchange="setCfg('auto_connections',this.checked?1:0)"></div>
+  <div class="row" data-adv="1"><label data-i18n="set.perf.window">Pipeline window<span class="hint" data-i18n="set.perf.window.hint">commands in flight per connection</span></label>
+    <input class="txt sm" type="number" min="1" max="64" id="s_window" onchange="setCfg('window',this.value)"></div>
+  <div class="row" data-adv="1"><label data-i18n="set.perf.decoders">Decoder threads</label>
+    <input class="txt sm" type="number" min="1" max="128" id="s_decoders" onchange="setCfg('decoders',this.value)"></div>
+  <div class="row" data-adv="1"><label data-i18n="set.perf.verifymode">Checking while downloading<span class="hint" data-i18n="set.perf.verifymode.hint">Full = MD5/block; Fast = CRC32 (2–3× faster); Lean = skip article CRCs with PAR2</span></label>
+    <select class="sel u-mw-300px" id="s_verify_mode" onchange="setCfg('verify_mode',this.value)">
+      <option value="full" data-i18n="set.perf.verifymode.full">full: MD5 every block</option>
+      <option value="fast" data-i18n="set.perf.verifymode.fast">fast: CRC32 blocks (default)</option>
+      <option value="lean" data-i18n="set.perf.verifymode.lean">lean: CRC32 blocks, no article CRCs</option></select></div>
+  <div class="row" data-adv="1"><label data-i18n="set.perf.finalcheck">Fast final check</label>
+    <input type="checkbox" id="s_fast_final_check" onchange="setCfg('fast_final_check',this.checked?1:0)"></div>
+  <div class="row"><label data-i18n="set.perf.fastpar">Fast PAR mode<span class="hint" data-i18n="set.perf.fastpar.hint">faster heavy PAR2 repairs; falls back automatically if verification fails</span></label>
+    <input type="checkbox" id="s_fast_par" onchange="setCfg('fast_par',this.checked?1:0)"></div>
+  <div class="row" data-adv="1"><label data-i18n="set.perf.mem">Memory budget<span class="badge restart" data-i18n="badge.restart">applies after restart</span><span class="hint" data-i18n="set.perf.mem.hint">e.g. 8G; 0 = automatic</span></label>
+    <span><input class="txt sm" id="s_mem_limit" onchange="setCfg('mem_limit',this.value)">
+      <span class="dim u-fs-sm_mis-8px" id="s_mem_inforce"></span></span></div>
+</div>
+
+<div class="card set" data-sg="download" data-sk="reliability">
+  <h3 data-i18n="set.rel.title">Reliability &amp; recovery</h3>
   <div class="setsub" data-i18n="set.sub.speed.health">Post health checks</div>
   <div class="row"><label data-i18n="set.speed.posthealth">Check posts before downloading</label>
     <input type="checkbox" id="s_post_health" onchange="setCfg('post_health',this.checked?1:0)"></div>
@@ -877,65 +968,61 @@ __NZBFAST_UI_SIGNOUT__
     <input class="txt sm" type="number" min="1" max="10" id="s_alt_max_copies" onchange="setCfg('alt_max_copies',this.value)"></div>
   <div class="row" data-adv="1"><label data-i18n="set.alt.maxbytes">Most extra traffic to spend<span class="hint" data-i18n="set.alt.maxbytes.hint">e.g. 20G; 0 = unlimited</span></label>
     <input class="txt sm" id="s_alt_max_extra_bytes" data-i18n-placeholder="set.alt.maxbytes.ph" placeholder="0" onchange="setCfg('alt_max_extra_bytes',this.value)"></div>
-  <div class="setsub" data-i18n="set.sub.speed.oracle">Availability &amp; auto-tuning</div>
+  <div class="setsub" data-i18n="set.sub.rel.dupes">Duplicate handling</div>
+  <div class="row"><label data-i18n="set.rss.dupe">When a duplicate is added</label>
+    <select class="sel u-mw-280px" id="s_dupe_action" onchange="setCfg('dupe_action',this.value)">
+      <option value="pause" data-i18n="set.rss.dupe.pause">hold it paused as a backup</option>
+      <option value="discard" data-i18n="set.rss.dupe.discard">refuse it</option>
+      <option value="fail" data-i18n="set.rss.dupe.fail">fail it into History</option></select></div>
+  <div class="row"><label data-i18n="set.rss.dupescope">What counts as a duplicate</label>
+    <select class="sel u-mw-280px" id="s_dupe_scope" onchange="setCfg('dupe_scope',this.value)">
+      <option value="smart" data-i18n="set.rss.dupescope.smart">same show or film</option>
+      <option value="exact" data-i18n="set.rss.dupescope.exact">same release only</option></select></div>
+  <div class="setsub" data-i18n="set.sub.watch.recovery">Failure recovery</div>
+  <div class="row"><label data-i18n="set.watchdir.faillink">When a download fails</label>
+    <select class="sel" id="s_failure_link" style="max-width:260px" onchange="setCfg('failure_link',this.value)">
+      <option value="off" data-i18n="set.watchdir.faillink.off">do nothing</option>
+      <option value="report" data-i18n="set.watchdir.faillink.report">report it to the indexer</option>
+      <option value="regrab" data-i18n="set.watchdir.faillink.regrab">report it and queue another copy</option></select></div>
+  <div class="row" data-adv="1"><label data-i18n="set.watchdir.autoretry">Try a failed download again after<span class="hint" data-i18n="set.watchdir.autoretry.hint">minutes; default 20; 0 = off</span></label>
+    <input class="txt sm" type="number" min="0" max="10080" id="s_auto_retry_mins" onchange="setCfg('auto_retry_mins',this.value)"></div>
+  <div class="row" data-adv="1"><label data-i18n="set.watchdir.outage">Give up on a server that is not answering after<span class="hint" data-i18n="set.watchdir.outage.hint">minutes; default 15; 0 = wait indefinitely</span></label>
+    <input class="txt sm" type="number" min="0" max="10080" id="s_server_outage_mins" onchange="setCfg('server_outage_mins',this.value)"></div>
+  <div class="setsub" data-i18n="set.sub.speed.oracle">Availability routing</div>
   <div class="row" data-adv="1"><label data-i18n="set.speed.oracleroute">Providers the oracle says are gone go last</label>
     <input type="checkbox" id="s_oracle_route" onchange="setCfg('oracle_route',this.checked?1:0)"></div>
   <div class="row" data-adv="1"><label data-i18n="set.speed.oraclesample">Availability checks while idle<span class="hint" data-i18n="set.speed.oraclesample.hint">articles/server/hour; default 300; 0 = off</span></label>
     <input class="txt sm" type="number" min="0" max="3600" id="s_oracle_sample" onchange="setCfg('oracle_sample',this.value)"></div>
-  <!-- §275 item 3: the toggle is read at fleet build, so flipping it
-       changes nothing about the job already running - which reads as
-       "the toggle is broken" to anyone watching the live rate. Same
-       badge (and same already-translated key) the Connections card
-       carries for the same reason. -->
-  <div class="row" data-adv="1"><label data-i18n="set.speed.autoconn">Auto-tune connections<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
-    <input type="checkbox" id="s_auto_conn" onchange="setCfg('auto_connections',this.checked?1:0)"></div>
-  <div class="setsub" data-i18n="set.sub.speed.updates">Updates &amp; schedule</div>
-  <div class="row"><label data-i18n="set.speed.updchecks">Check for updates</label>
-    <input type="checkbox" id="s_update_checks" onchange="setCfg('update_checks',this.checked?1:0)"></div>
-  <div class="row" data-adv="1" id="updRow"><label data-i18n="set.speed.updurl">Update check URL</label>
-    <span style="display:flex;gap:6px"><input class="txt" id="s_update_url" onchange="setCfg('update_url',this.value)">
-    <button class="ghost" onclick="checkUpdateNow(this)" data-i18n="set.speed.check">Check</button></span></div>
-  <div class="row" data-adv="1"><label data-i18n="set.speed.line">Line speed<span class="hint" data-i18n="set.speed.line.hint">e.g. 900Mbps, 1Gbps, or 112M</span></label>
-    <input class="txt sm" id="s_line_speed" onchange="setCfg('line_speed',this.value)"></div>
-  <div class="row" id="tuneHintRow" style="display:none;grid-template-columns:1fr"><div id="tuneHint" class="warn u-fs-sm"></div></div>
-  <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.speed.sched">Weekly schedule<span class="hint" data-i18n="set.speed.sched.hint">local time</span></label></div>
-  <div id="schedrows"></div>
+</div>
+
+<div class="card set" data-sg="download" data-sk="giveup">
+  <h3 data-i18n="set.giveup.title">Give up on dead content</h3>
+  <div class="row"><label data-i18n="set.giveup.threshold">Give up after this many failed releases<span class="hint" data-i18n="set.giveup.threshold.hint">0 = off</span></label>
+    <input class="txt sm" type="number" min="0" max="64" step="1" id="s_arr_giveup_threshold" onchange="setCfg('arr_giveup_threshold',this.value)"></div>
+  <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.giveup.instances">Sonarr and Radarr it may act on</label></div>
+  <div id="arrrows"></div>
   <div class="savebar">
-    <button class="ghost" onclick="addSchedRow()" data-i18n="set.speed.addrule">+ Add rule</button>
+    <button class="ghost" onclick="addArrRow()" data-i18n="set.giveup.add">+ Add instance</button>
+    <button onclick="saveArr(this)" data-i18n="set.giveup.apply">Apply instances</button>
   </div>
 </div>
 
-<div class="card set" data-sg="download" data-sk="connections">
-  <h3 data-i18n="set.perf.title">Connections &amp; performance <span class="badge next" data-i18n="badge.next">applies from the next download</span></h3>
-  <div class="row"><label data-i18n="set.perf.conns">Connections<span class="hint" data-i18n="set.perf.conns.hint">per server (capped by each server's own limit)</span></label>
-    <input class="txt sm" type="number" min="1" max="999" id="s_connections" onchange="setCfg('connections',this.value)"></div>
-  <!-- TODO 312 item 1: the fleet cap, as a number. It has shipped as
-       NZBFAST_LINE_CAP since 23 Aug 2026 and needed a daemon restart
-       and a reading of the source to find; GH #62's reporter found only
-       the =0 form. Empty is the automatic curve, which is what almost
-       everyone should leave it on. -->
-  <div class="row" data-adv="1"><label data-i18n="set.perf.fleet">Total connections across all servers<span class="hint" data-i18n="set.perf.fleet.hint">blank = auto; 0 = per-server limits</span></label>
-    <input class="txt sm" type="number" min="0" max="9999" id="s_line_cap_fleet" data-i18n-placeholder="set.perf.fleet.ph" placeholder="automatic" onchange="setCfg('line_cap_fleet',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.perf.window">Pipeline window<span class="hint" data-i18n="set.perf.window.hint">commands in flight per connection</span></label>
-    <input class="txt sm" type="number" min="1" max="64" id="s_window" onchange="setCfg('window',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.perf.decoders">Decoder threads</label>
-    <input class="txt sm" type="number" min="1" max="128" id="s_decoders" onchange="setCfg('decoders',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.perf.verifymode">Checking while downloading<span class="hint" data-i18n="set.perf.verifymode.hint">Full = MD5/block; Fast = CRC32 (2–3× faster); Lean = skip article CRCs with PAR2</span></label>
-    <select class="sel u-mw-300px" id="s_verify_mode" onchange="setCfg('verify_mode',this.value)">
-      <option value="full" data-i18n="set.perf.verifymode.full">full: MD5 every block</option>
-      <option value="fast" data-i18n="set.perf.verifymode.fast">fast: CRC32 blocks (default)</option>
-      <option value="lean" data-i18n="set.perf.verifymode.lean">lean: CRC32 blocks, no article CRCs</option></select></div>
-  <div class="row" data-adv="1"><label data-i18n="set.perf.finalcheck">Fast final check</label>
-    <input type="checkbox" id="s_fast_final_check" onchange="setCfg('fast_final_check',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.perf.fastpar">Fast PAR mode<span class="hint" data-i18n="set.perf.fastpar.hint">faster heavy PAR2 repairs; falls back automatically if verification fails</span></label>
-    <input type="checkbox" id="s_fast_par" onchange="setCfg('fast_par',this.checked?1:0)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.perf.mem">Memory budget<span class="badge restart" data-i18n="badge.restart">applies after restart</span><span class="hint" data-i18n="set.perf.mem.hint">e.g. 8G; 0 = automatic</span></label>
-    <span><input class="txt sm" id="s_mem_limit" onchange="setCfg('mem_limit',this.value)">
-      <span class="dim u-fs-sm_mis-8px" id="s_mem_inforce"></span></span></div>
+<!-- TODO 304 stage 2. Its own card rather than two rows inside Disk &
+     quota: the budget and the watchlist toggle are one feature and are
+     unreadable apart - a GB figure with no explanation of what spends it
+     reads as another cache setting, and "add watchlist finds paused"
+     reads as a way to make the watchlist do less. A card joins the rail
+     by being written (see SETGROUPS). -->
+<div class="card set" data-sg="download" data-sk="insurance">
+  <h3 data-i18n="set.ins.title">Save paused downloads while you can</h3>
+  <div class="row"><label data-i18n="set.ins.cap">Disk to use for this<span class="hint" data-i18n="set.ins.cap.hint">GB; 0 = off</span></label>
+    <input class="txt sm" type="number" min="0" max="1000000" id="s_insurance_cap_gb" onchange="setCfg('insurance_cap_gb',this.value)"></div>
+  <div class="row"><label data-i18n="set.ins.wl">Add watchlist finds paused</label>
+    <input type="checkbox" id="s_watchlist_deferred" onchange="setCfg('watchlist_deferred',this.checked?1:0)"></div>
 </div>
 
-<div class="card set" data-sg="download" data-sk="disk">
-  <h3 data-i18n="set.disk.title">Disk &amp; quota</h3>
+<div class="card set" data-sg="organise" data-sk="disk">
+  <h3 data-i18n="set.disk.title">Folders &amp; quota</h3>
   <div class="row"><label data-i18n="set.disk.out">Download folder</label>
     <div class="pathrow"><input class="txt" id="s_out_dir" onchange="setCfg('out_dir',this.value)"><button class="mini" onclick="browseDir('out_dir','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button></div></div>
   <div class="row"><label data-i18n="set.disk.move">Move completed to</label>
@@ -963,57 +1050,8 @@ __NZBFAST_UI_SIGNOUT__
     <input class="txt sm" type="number" min="1" max="64" id="s_nested_max_depth" onchange="setCfg('nested_max_depth',this.value)"></div>
 </div>
 
-<!-- TODO 310 stage 2. The on-switch for the whole feature and the
-     surface that uses it, in ONE card, because they are unreadable
-     apart: the check file is the only thing a later check can read, so
-     a folder that finished while the box was off can be neither checked
-     nor repaired, and a "check this folder" button with no explanation
-     of where the answer comes from reads as magic. A card joins the
-     rail by being written (see SETGROUPS). -->
-<div class="card set" data-sg="download" data-sk="integrity">
-  <h3 data-i18n="set.chk.title">Checking downloads later</h3>
-  <div class="row"><label data-i18n="set.chk.keep">Keep a check file in each finished folder<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
-    <input type="checkbox" id="s_write_manifest" onchange="setCfg('write_manifest',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.chk.dir">Check a finished folder</label>
-    <div class="pathrow"><input class="txt" id="healDir" data-i18n-placeholder="set.chk.dir.ph" placeholder="the folder a finished download went into"><button class="mini" onclick="browseDir(document.getElementById('healDir'),'dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button><button class="ghost u-ws-nowrap" onclick="healCheck(this)" data-i18n="set.chk.dir.btn">Check it</button></div></div>
-  <div id="healOut" style="display:none;font-size:var(--fs-sm);line-height:1.55;margin:2px 0 8px"></div>
-  <!-- TODO 310 stage 2, the SCHEDULED sweep. In this card rather than a
-       card of its own, because nothing sweeps until the tick at the top
-       is on as well: the check file is the only thing a sweep can read,
-       so the two are one control panel. It sits BELOW the manual box on
-       purpose - a reader meets "what a check is, and it spends nothing"
-       before "do that to the whole library unasked".
-       The three limits are deliberately NOT data-adv. healauto.rs's
-       header argues that an automatic road's ceilings ARE the feature,
-       and a switch that offers to keep a library healthy while its cost
-       bounds are hidden behind the advanced toggle is describing a
-       different product. -->
-  <div class="row"><label data-i18n="set.chk.auto">Check finished folders on a schedule</label>
-    <input type="checkbox" id="s_heal_auto" onchange="setCfg('heal_auto',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.chk.auto.every">Hours between checks<span class="hint" data-i18n="set.chk.auto.every.hint">hours, 1–8760; default 168</span></label>
-    <input class="txt sm" type="number" min="1" max="8760" id="s_heal_auto_interval_h" onchange="setCfg('heal_auto_interval_h',this.value)"></div>
-  <div class="row"><label data-i18n="set.chk.auto.jobs">Most repairs to start each time<span class="hint" data-i18n="set.chk.auto.jobs.hint">default 4, max 16; 0 = scan only</span></label>
-    <input class="txt sm" type="number" min="0" max="16" id="s_heal_auto_max_jobs" onchange="setCfg('heal_auto_max_jobs',this.value)"></div>
-  <div class="row"><label data-i18n="set.chk.auto.bytes">Most to download each time<span class="hint" data-i18n="set.chk.auto.bytes.hint">e.g. 20G; 0 = scan only</span></label>
-    <input class="txt sm" id="s_heal_auto_max_bytes" data-i18n-placeholder="set.chk.auto.bytes.ph" placeholder="e.g. 20G" onchange="setCfg('heal_auto_max_bytes',this.value)"></div>
-</div>
-
-<!-- TODO 304 stage 2. Its own card rather than two rows inside Disk &
-     quota: the budget and the watchlist toggle are one feature and are
-     unreadable apart - a GB figure with no explanation of what spends it
-     reads as another cache setting, and "add watchlist finds paused"
-     reads as a way to make the watchlist do less. A card joins the rail
-     by being written (see SETGROUPS). -->
-<div class="card set" data-sg="download" data-sk="insurance">
-  <h3 data-i18n="set.ins.title">Save paused downloads while you can</h3>
-  <div class="row"><label data-i18n="set.ins.cap">Disk to use for this<span class="hint" data-i18n="set.ins.cap.hint">GB; 0 = off</span></label>
-    <input class="txt sm" type="number" min="0" max="1000000" id="s_insurance_cap_gb" onchange="setCfg('insurance_cap_gb',this.value)"></div>
-  <div class="row"><label data-i18n="set.ins.wl">Add watchlist finds paused</label>
-    <input type="checkbox" id="s_watchlist_deferred" onchange="setCfg('watchlist_deferred',this.checked?1:0)"></div>
-</div>
-
-<div class="card set" data-sg="download" data-sk="watch">
-  <h3 data-i18n="set.watchdir.title">Watch folder &amp; post-processing</h3>
+<div class="card set" data-sg="organise" data-sk="watch">
+  <h3 data-i18n="set.watchdir.title">Watch folder &amp; scripts</h3>
   <div class="setsub" data-i18n="set.sub.watch.folder">Watch folder</div>
   <div class="row"><label data-i18n="set.watchdir.dir">Watch folder</label>
     <div class="pathrow"><input class="txt" id="s_watch" onchange="setCfg('watch',this.value)"><button class="mini" onclick="browseDir('watch','dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button></div></div>
@@ -1051,13 +1089,22 @@ __NZBFAST_UI_SIGNOUT__
     <div class="pathrow"><input class="txt" id="s_queue_finished_script" onchange="setCfg('queue_finished_script',this.value)"><button class="mini" onclick="browseDir('queue_finished_script','file')" data-i18n-title="btn.browsefile.title" title="Browse for a script file" data-i18n="btn.browse">Browse…</button></div></div>
   <div class="row" data-adv="1"><label data-i18n="set.watchdir.finishdelay">Warn before sleeping or shutting down for<span class="hint" data-i18n="set.watchdir.finishdelay.hint">seconds, 0–3600; default 60</span></label>
     <input class="txt sm" type="number" min="0" max="3600" id="s_queue_finished_delay_secs" onchange="setCfg('queue_finished_delay_secs',this.value)"></div>
-  <div class="setsub" data-i18n="set.sub.watch.unpack">Unpack, repair &amp; cleanup</div>
+</div>
+
+<div class="card set" data-sg="organise" data-sk="unpack">
+  <h3 data-i18n="set.unpack.title">Unpack, repair &amp; cleanup</h3>
   <div class="row"><label data-i18n="set.watchdir.parclean">Delete recovery files</label>
     <input type="checkbox" id="s_par_cleanup" onchange="setCfg('par_cleanup',this.checked?1:0)"></div>
   <div class="row"><label data-i18n="set.watchdir.repairdefer">Wait before a long repair<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
     <input type="checkbox" id="s_repair_defer_long" onchange="setCfg('repair_defer_long',this.checked?1:0)"></div>
   <div class="row"><label data-i18n="set.watchdir.faileddelete">Delete files of failed downloads</label>
     <input type="checkbox" id="s_failed_delete_files" onchange="setCfg('failed_delete_files',this.checked?1:0)"></div>
+  <div class="row"><label data-i18n="set.skipsample">Skip sample files<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
+    <input type="checkbox" id="s_skip_samples" onchange="setCfg('skip_samples',this.checked?1:0)"></div>
+  <div class="row"><label data-i18n="set.rename.junk">Remove junk files</label>
+    <input type="checkbox" id="s_rename_junk" onchange="setCfg('rename_junk',this.checked?1:0)"></div>
+  <div class="row"><label data-i18n="set.rename.mediaonly">Keep only the media file<span class="hint" data-i18n="set.rename.mediaonly.hint">⚠ permanently deletes everything except videos and subtitles</span></label>
+    <input type="checkbox" id="s_rename_media_only" onchange="setCfg('rename_media_only',this.checked?1:0)"></div>
   <div class="row"><label data-i18n="set.watchdir.cleanup">Cleanup after download<span class="hint" data-i18n="set.watchdir.cleanup.hint">e.g. sfv, srr, url, *sample*, Subs/*; empty = off</span></label>
     <input class="txt" id="s_cleanup_exts" placeholder="sfv, srr, url" onchange="setCfg('cleanup_exts',this.value)"></div>
   <div class="row"><label data-i18n="set.watchdir.refuse">Refuse programs in media downloads<span class="hint" data-i18n="set.watchdir.refuse.hint">e.g. exe, bat; empty = off</span></label>
@@ -1084,83 +1131,10 @@ __NZBFAST_UI_SIGNOUT__
       <option value="off" data-i18n="set.watchdir.eatvols.off">keep every part until the unpack finishes</option>
       <option value="low_disk" data-i18n="set.watchdir.eatvols.lowdisk">when the disk is too full, ask me per download</option>
       <option value="always" data-i18n="set.watchdir.eatvols.always">always delete each part as it is used up</option></select></div>
-  <div class="setsub" data-i18n="set.sub.watch.recovery">Failure recovery</div>
-  <div class="row"><label data-i18n="set.watchdir.faillink">When a download fails</label>
-    <select class="sel" id="s_failure_link" style="max-width:260px" onchange="setCfg('failure_link',this.value)">
-      <option value="off" data-i18n="set.watchdir.faillink.off">do nothing</option>
-      <option value="report" data-i18n="set.watchdir.faillink.report">report it to the indexer</option>
-      <option value="regrab" data-i18n="set.watchdir.faillink.regrab">report it and queue another copy</option></select></div>
-  <div class="row" data-adv="1"><label data-i18n="set.watchdir.autoretry">Try a failed download again after<span class="hint" data-i18n="set.watchdir.autoretry.hint">minutes; default 20; 0 = off</span></label>
-    <input class="txt sm" type="number" min="0" max="10080" id="s_auto_retry_mins" onchange="setCfg('auto_retry_mins',this.value)"></div>
-  <div class="row" data-adv="1"><label data-i18n="set.watchdir.outage">Give up on a server that is not answering after<span class="hint" data-i18n="set.watchdir.outage.hint">minutes; default 15; 0 = wait indefinitely</span></label>
-    <input class="txt sm" type="number" min="0" max="10080" id="s_server_outage_mins" onchange="setCfg('server_outage_mins',this.value)"></div>
-</div>
-
-<!-- Measurement tools, not first-run setup: both spend real traffic (the
-     ladder runs paid block bytes through a provider) and their copy talks
-     backbones and saturation. They live with the download settings they
-     inform - Connections & performance above points at Connection tuning -
-     rather than in Getting started, which should only answer "will this
-     download start?". Deep links still land here: goSetting resolves by
-     data-sk, not group. -->
-<div class="card set" data-sg="download" data-sk="tuning" id="ladderCard">
-  <h3 data-i18n="ladder.title">Connection tuning
-    <span class="h3tools">
-      <select class="sel" id="ladderSrv" style="min-width:200px"
-        data-i18n-title="ladder.srv.title" title="Which server to test" aria-label="Which server to test"></select>
-      <input class="txt" id="ladderN" type="number" min="1" max="150" data-i18n-placeholder="ladder.n.ph" placeholder="auto" data-i18n-title="ladder.n.title" title="test exactly this many connections (leave blank to try a range for you)" style="width:74px">
-      <button class="ghost" onclick="runLadder(this)" data-i18n="ladder.test">Test</button>
-      <button class="ghost" onclick="runLadderAll(this)" data-i18n="ladder.testall">Test all</button>
-      <!-- Only while a run is in flight: a Cancel that is always there
-           invites the question "cancel what?". -->
-      <button class="ghost" id="ladderCancel" style="display:none" onclick="cancelLadder(this)" data-i18n="ladder.cancel">Cancel</button>
-    </span>
-  </h3>
-  <div id="ladderOut" class="dim u-fs-md" data-i18n-html="ladder.blurb">Tries a provider at more and more connections (about 30 s each) and
-    tells you which number to use - more connections help until the provider or your line runs out of room. <b>Test all</b>
-    compares every provider (about 30 s each), then runs them all TOGETHER to see whether they fill your line.</div>
-  <div id="tuneState" class="dim u-fs-sm_mt-6px"></div>
-  <!-- Live ladder: the phase line says what is happening RIGHT NOW, the
-       chart draws the curve as it is discovered. Hidden until a run
-       starts, and it stays up afterwards holding the finished curve. -->
-  <div id="ladderLive" style="display:none;margin-top:10px">
-    <div class="lphase"><span class="lspin" aria-hidden="true"></span><span id="lphaseTxt"></span><span id="lphaseEl" class="dim"></span></div>
-    <div class="lchartwrap"><canvas id="ladderChart" height="150"></canvas>
-      <div id="ladderTip" class="ltip" hidden></div></div>
-  </div>
-  <table id="ladderTbl" style="margin-top:8px;display:none"><tbody></tbody></table>
-</div>
-
-<div class="card set" data-sg="download" data-sk="diversity" id="divCard">
-  <h3 data-i18n="div.title">Server diversity <span class="h3tools"><button class="ghost" onclick="runDiv(this)" data-i18n="div.analyse">Analyze</button></span></h3>
-  <div id="divOut" class="dim u-fs-md" data-i18n="div.blurb">Checks whether your providers are really the same network under
-    different brands, or genuinely different sources. Different sources are what rescue a post one of them is missing.</div>
-</div>
-
-<div class="card set" data-sg="alerts" data-sk="notifications">
-  <h3 data-i18n="set.notify.title">Notifications</h3>
-  <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.notify.targets">Tell something a download finished<span class="hint" data-i18n="set.notify.targets.hint">Kodi/Plex/Jellyfin rescan or custom webhook (Discord, ntfy, Gotify, Home Assistant)</span></label></div>
-  <div id="notifyrows"></div>
-  <div class="savebar">
-    <button class="ghost" onclick="addNotifyRow()" data-i18n="set.notify.add">+ Add target</button>
-    <button onclick="saveNotify(this)" data-i18n="set.notify.apply">Apply targets</button>
-  </div>
-</div>
-
-<div class="card set" data-sg="alerts" data-sk="giveup">
-  <h3 data-i18n="set.giveup.title">Give up on dead content</h3>
-  <div class="row"><label data-i18n="set.giveup.threshold">Give up after this many failed releases<span class="hint" data-i18n="set.giveup.threshold.hint">0 = off</span></label>
-    <input class="txt sm" type="number" min="0" max="64" step="1" id="s_arr_giveup_threshold" onchange="setCfg('arr_giveup_threshold',this.value)"></div>
-  <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.giveup.instances">Sonarr and Radarr it may act on</label></div>
-  <div id="arrrows"></div>
-  <div class="savebar">
-    <button class="ghost" onclick="addArrRow()" data-i18n="set.giveup.add">+ Add instance</button>
-    <button onclick="saveArr(this)" data-i18n="set.giveup.apply">Apply instances</button>
-  </div>
 </div>
 
 <div class="card set" data-sg="organise" data-sk="rename">
-  <h3 data-i18n="set.rename.title">Auto-rename &amp; cleanup</h3>
+  <h3 data-i18n="set.rename.title">Auto-rename</h3>
   <div class="row"><label data-i18n="set.rename.on">Rename finished downloads</label>
     <input type="checkbox" id="s_auto_rename" onchange="setCfg('auto_rename',this.checked?1:0);renameToggles()"></div>
   <div class="row rename-sub u-pl-16px"><label data-i18n="set.rename.res">Include resolution</label>
@@ -1186,24 +1160,8 @@ __NZBFAST_UI_SIGNOUT__
   <div class="row" style="grid-template-columns:1fr"><span class="hint" id="renameExample" style="font-style:italic"></span></div>
   <div class="row" data-adv="1"><label data-i18n="set.rename.identity">Ask public databases what a finished download is</label>
     <input type="checkbox" id="s_identity_lookup" onchange="setCfg('identity_lookup',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.skipsample">Skip sample files<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
-    <input type="checkbox" id="s_skip_samples" onchange="setCfg('skip_samples',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.rename.junk">Remove junk files</label>
-    <input type="checkbox" id="s_rename_junk" onchange="setCfg('rename_junk',this.checked?1:0)"></div>
-  <div class="row"><label data-i18n="set.rename.mediaonly">Keep only the media file<span class="hint" data-i18n="set.rename.mediaonly.hint">⚠ permanently deletes everything except videos and subtitles</span></label>
-    <input type="checkbox" id="s_rename_media_only" onchange="setCfg('rename_media_only',this.checked?1:0)"></div>
   <div class="row"><label data-i18n="set.rename.fromnzb">Name downloads after the .nzb file</label>
     <input type="checkbox" id="s_rename_from_nzb" onchange="setCfg('rename_from_nzb',this.checked?1:0)"></div>
-</div>
-
-<div class="card set" data-sg="organise" data-sk="smart">
-  <h3 data-i18n="set.smart.title">Smart folders</h3>
-  <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.smart.rules">Rules<span class="hint" data-i18n="set.smart.rules.hint">regex, *wildcards*, or keywords; sizes like 200M, 4G</span></label></div>
-  <div id="smartrows"></div>
-  <div class="savebar">
-    <button class="ghost" onclick="addSmartRow()" data-i18n="set.speed.addrule">+ Add rule</button>
-    <button onclick="saveSmart(this)" data-i18n="set.smart.apply">Apply rules</button>
-  </div>
 </div>
 
 <!-- TODO 46: one Categories card, not two that both say "Categories".
@@ -1232,26 +1190,52 @@ __NZBFAST_UI_SIGNOUT__
   </div>
 </div>
 
-<div class="card set" data-sg="organise" data-sk="rss">
-  <h3 data-i18n="set.rss.title">RSS auto-grab</h3>
-  <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.rss.feeds">Feeds<span class="hint" data-i18n="set.rss.feeds.hint">Require: size>200M · Reject: age>30d · Accept(category=tv): *1080p*</span><span class="hint" data-i18n="set.rss.feeds.key.hint">saved API key is masked as ***; paste the full URL with key to change it</span></label></div>
-  <div id="feedrows"></div>
+<div class="card set" data-sg="organise" data-sk="smart">
+  <h3 data-i18n="set.smart.title">Smart folders</h3>
+  <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.smart.rules">Rules<span class="hint" data-i18n="set.smart.rules.hint">regex, *wildcards*, or keywords; sizes like 200M, 4G</span></label></div>
+  <div id="smartrows"></div>
   <div class="savebar">
-    <button class="ghost" onclick="addFeedRow()" data-i18n="set.rss.addfeed">+ Add feed</button>
-    <button onclick="saveFeeds(this)" data-i18n="set.rss.apply">Apply feeds</button>
+    <button class="ghost" onclick="addSmartRow()" data-i18n="set.speed.addrule">+ Add rule</button>
+    <button onclick="saveSmart(this)" data-i18n="set.smart.apply">Apply rules</button>
   </div>
-  <div class="row"><label data-i18n="set.rss.dupe">When a duplicate is added</label>
-    <select class="sel u-mw-280px" id="s_dupe_action" onchange="setCfg('dupe_action',this.value)">
-      <option value="pause" data-i18n="set.rss.dupe.pause">hold it paused as a backup</option>
-      <option value="discard" data-i18n="set.rss.dupe.discard">refuse it</option>
-      <option value="fail" data-i18n="set.rss.dupe.fail">fail it into History</option></select></div>
-  <div class="row"><label data-i18n="set.rss.dupescope">What counts as a duplicate</label>
-    <select class="sel u-mw-280px" id="s_dupe_scope" onchange="setCfg('dupe_scope',this.value)">
-      <option value="smart" data-i18n="set.rss.dupescope.smart">same show or film</option>
-      <option value="exact" data-i18n="set.rss.dupescope.exact">same release only</option></select></div>
 </div>
 
-<div class="card set" data-sg="organise" data-sk="pullsearch">
+<!-- TODO 310 stage 2. The on-switch for the whole feature and the
+     surface that uses it, in ONE card, because they are unreadable
+     apart: the check file is the only thing a later check can read, so
+     a folder that finished while the box was off can be neither checked
+     nor repaired, and a "check this folder" button with no explanation
+     of where the answer comes from reads as magic. A card joins the
+     rail by being written (see SETGROUPS). -->
+<div class="card set" data-sg="organise" data-sk="integrity">
+  <h3 data-i18n="set.chk.title">Checking downloads later</h3>
+  <div class="row"><label data-i18n="set.chk.keep">Keep a check file in each finished folder<span class="badge next" data-i18n="badge.next">applies from the next download</span></label>
+    <input type="checkbox" id="s_write_manifest" onchange="setCfg('write_manifest',this.checked?1:0)"></div>
+  <div class="row"><label data-i18n="set.chk.dir">Check a finished folder</label>
+    <div class="pathrow"><input class="txt" id="healDir" data-i18n-placeholder="set.chk.dir.ph" placeholder="the folder a finished download went into"><button class="mini" onclick="browseDir(document.getElementById('healDir'),'dir')" data-i18n-title="btn.browse.title" title="Browse for a folder - including other drives" data-i18n="btn.browse">Browse…</button><button class="ghost u-ws-nowrap" onclick="healCheck(this)" data-i18n="set.chk.dir.btn">Check it</button></div></div>
+  <div id="healOut" style="display:none;font-size:var(--fs-sm);line-height:1.55;margin:2px 0 8px"></div>
+  <!-- TODO 310 stage 2, the SCHEDULED sweep. In this card rather than a
+       card of its own, because nothing sweeps until the tick at the top
+       is on as well: the check file is the only thing a sweep can read,
+       so the two are one control panel. It sits BELOW the manual box on
+       purpose - a reader meets "what a check is, and it spends nothing"
+       before "do that to the whole library unasked".
+       The three limits are deliberately NOT data-adv. healauto.rs's
+       header argues that an automatic road's ceilings ARE the feature,
+       and a switch that offers to keep a library healthy while its cost
+       bounds are hidden behind the advanced toggle is describing a
+       different product. -->
+  <div class="row"><label data-i18n="set.chk.auto">Check finished folders on a schedule</label>
+    <input type="checkbox" id="s_heal_auto" onchange="setCfg('heal_auto',this.checked?1:0)"></div>
+  <div class="row"><label data-i18n="set.chk.auto.every">Hours between checks<span class="hint" data-i18n="set.chk.auto.every.hint">hours, 1–8760; default 168</span></label>
+    <input class="txt sm" type="number" min="1" max="8760" id="s_heal_auto_interval_h" onchange="setCfg('heal_auto_interval_h',this.value)"></div>
+  <div class="row"><label data-i18n="set.chk.auto.jobs">Most repairs to start each time<span class="hint" data-i18n="set.chk.auto.jobs.hint">default 4, max 16; 0 = scan only</span></label>
+    <input class="txt sm" type="number" min="0" max="16" id="s_heal_auto_max_jobs" onchange="setCfg('heal_auto_max_jobs',this.value)"></div>
+  <div class="row"><label data-i18n="set.chk.auto.bytes">Most to download each time<span class="hint" data-i18n="set.chk.auto.bytes.hint">e.g. 20G; 0 = scan only</span></label>
+    <input class="txt sm" id="s_heal_auto_max_bytes" data-i18n-placeholder="set.chk.auto.bytes.ph" placeholder="e.g. 20G" onchange="setCfg('heal_auto_max_bytes',this.value)"></div>
+</div>
+
+<div class="card set" data-sg="discover" data-sk="pullsearch">
   <h3 data-i18n="set.nnab.title">Search indexers</h3>
   <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.nnab.list">Indexer accounts</label></div>
   <!-- TODO 297 (issue #57). Its own line rather than an edit to the hint
@@ -1265,12 +1249,22 @@ __NZBFAST_UI_SIGNOUT__
   </div>
 </div>
 
+<div class="card set" data-sg="discover" data-sk="rss">
+  <h3 data-i18n="set.rss.title">RSS auto-grab</h3>
+  <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.rss.feeds">Feeds<span class="hint" data-i18n="set.rss.feeds.hint">Require: size>200M · Reject: age>30d · Accept(category=tv): *1080p*</span><span class="hint" data-i18n="set.rss.feeds.key.hint">saved API key is masked as ***; paste the full URL with key to change it</span></label></div>
+  <div id="feedrows"></div>
+  <div class="savebar">
+    <button class="ghost" onclick="addFeedRow()" data-i18n="set.rss.addfeed">+ Add feed</button>
+    <button onclick="saveFeeds(this)" data-i18n="set.rss.apply">Apply feeds</button>
+  </div>
+</div>
+
 <!-- The only settings card that stays visible with the indexer off, and
      the only place the switch lives. Everything below .idxon is hidden
      in that state (see body.noidx in the stylesheet), so the card
      collapses to: the switch, an honest account of what a header
      scanner can and cannot do, and a way to reclaim the disk. -->
-<div class="card set" data-sg="organise" data-sk="indexing">
+<div class="card set" data-sg="discover" data-sk="indexing">
   <h3 data-i18n="set.idx.title">Indexing</h3>
   <div class="setsub" data-i18n="set.sub.idx.scan">General &amp; scanning</div>
   <div class="row"><label data-i18n="set.idx.enabled">Built-in indexer</label>
@@ -1525,7 +1519,7 @@ __NZBFAST_UI_SIGNOUT__
      work with the built-in indexer switched off, which is most of the
      point of them. A header scan reads what usenet happens to say about
      a posting; a spot is somebody publishing what they posted. -->
-<div class="card set" data-sg="organise" data-sk="spots">
+<div class="card set" data-sg="discover" data-sk="spots">
   <h3 data-i18n="set.spot.title">Spotnet spots</h3>
   <div class="row"><label data-i18n="set.spot.enabled">Scan spots<span class="hint" data-i18n="set.spot.enabled.hint">off by default; scans signed Spotnet announcements (works with indexer off)</span></label>
     <input type="checkbox" id="s_spot_enabled" onchange="setCfg('spot_enabled',this.checked?1:0)"></div>
@@ -1558,7 +1552,7 @@ __NZBFAST_UI_SIGNOUT__
 <!-- .idxon: this whole card is about the index database, so it goes with
      the indexer. The off state keeps one button from it (delete the
      database) on the Indexing card, which stays visible. -->
-<div class="card set idxon" data-sg="organise" data-sk="database">
+<div class="card set idxon" data-sg="discover" data-sk="database">
   <h3 data-i18n="set.db.title">Database</h3>
   <div id="dbState" class="dim" style="font-size:var(--fs-sm);line-height:1.55;margin:2px 0 4px"></div>
   <div class="dim" style="font-size:var(--fs-sm);line-height:1.5;margin:0 0 12px" data-i18n="set.db.lag">Deleting releases frees space inside the database file, but the file itself only gets smaller once it is compacted, and a compact waits for a moment when nothing is downloading or scanning. So the size above can sit still for a while after a cleanup. The size limit is measured against what is actually stored, not against the space waiting to be reclaimed.</div>
@@ -1611,33 +1605,6 @@ __NZBFAST_UI_SIGNOUT__
     <input class="txt sm" type="number" min="60" id="s_library_recheck_secs" onchange="setCfg('library_recheck_secs',this.value)"></div>
 </div>
 
-<div class="card set" data-sg="system" data-sk="remote">
-  <h3 data-i18n="set.remote.title">Remote access <span class="dim u-tt-none_ls-0_fw-400" data-i18n="set.remote.sub">· phone &amp; away-from-home</span></h3>
-  <!-- The address of the page you are reading, which sounds too obvious
-       to state until you are reading it inside the mac app, where there
-       is no address bar to read it from. Permanent, and shown in every
-       browser: this is also the answer to "what do I bookmark?" and to
-       "what do I put in Sonarr?" for anyone on this machine. Keyless on
-       purpose - it is meant to be copied, pasted and screenshotted, and
-       the API key belongs in the Security card below rather than in a
-       string that travels. -->
-  <div class="row"><label data-i18n="set.remote.here">This dashboard's address</label>
-    <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-      <code id="dashAddr"></code>
-      <button class="ghost mini" onclick="copyStartUrl(this)" data-i18n="open.copy">Copy</button>
-    </span></div>
-  <div id="remoteUrls" style="display:flex;gap:22px;flex-wrap:wrap;margin:4px 0 10px"></div>
-  <div class="warn" id="remoteOpenNote" style="display:none;font-size:var(--fs-sm);margin:0 0 10px" data-i18n="set.remote.opennote">No API key is set: anyone on your network can control nzbfast at these addresses. Set one in Security below.</div>
-  <div class="dim" style="font-size:var(--fs-sm);line-height:1.55" data-i18n-html="set.remote.body">
-    Point your phone's camera at a code, or type the address - same Wi-Fi works immediately.
-    For access from anywhere, the painless answer is <b>Tailscale</b> (free, no router changes):
-    install it on this machine and your phone, and a "works from anywhere" code appears above
-    automatically. Remote-control apps work too: add nzbfast as a <b>SABnzbd</b> server (this
-    address + your API key) or an <b>NZBGet</b> server (any username, API key as the password).
-    Avoid raw port-forwarding - the dashboard is plain HTTP; if you must, always set an API key.
-  </div>
-</div>
-
 <div class="card set" data-sg="look" data-sk="interface">
   <h3 data-i18n="set.ui.title">Interface</h3>
   <div class="setsub" data-i18n="set.sub.ui.lang">Language &amp; units</div>
@@ -1688,8 +1655,6 @@ __NZBFAST_UI_SIGNOUT__
       <option value="metadata-only" data-i18n="set.ui.preview.meta">Details only</option>
       <option value="full" data-i18n="set.ui.preview.full">Details and a player</option>
     </select></div>
-  <div class="row"><label data-i18n="set.ui.notify">Desktop notifications</label>
-    <input type="checkbox" id="ui_notify" onchange="setNotify(this)"></div>
   <div class="row" data-adv="1"><label data-i18n="set.ui.provsort">Provider re-sort interval<span class="hint" data-i18n="set.ui.provsort.hint">seconds; default 10; 0 = fixed</span></label>
     <input class="txt sm" id="ui_prov_sort" onchange="localStorage.provSortSecs=this.value; lastProvSort=0; toast(t('toast.savedBrowser','Saved for this browser.'))"></div>
   <!-- §181. Per-browser, like the drop-zone layout beneath it: the
@@ -1749,8 +1714,21 @@ __NZBFAST_UI_SIGNOUT__
     <span class="dim mono" id="cssPath" style="font-size:var(--fs-sm);word-break:break-all"></span></div>
 </div>
 
+<div class="card set" data-sg="alerts" data-sk="notifications">
+  <h3 data-i18n="set.notify.title">Notifications</h3>
+  <div class="row"><label data-i18n="set.ui.notify">Desktop notifications</label>
+    <input type="checkbox" id="ui_notify" onchange="setNotify(this)"></div>
+  <div class="row" style="grid-template-columns:1fr"><label data-i18n="set.notify.targets">Tell something a download finished<span class="hint" data-i18n="set.notify.targets.hint">Kodi/Plex/Jellyfin rescan or custom webhook (Discord, ntfy, Gotify, Home Assistant)</span></label></div>
+  <div id="notifyrows"></div>
+  <div class="savebar">
+    <button class="ghost" onclick="addNotifyRow()" data-i18n="set.notify.add">+ Add target</button>
+    <button onclick="saveNotify(this)" data-i18n="set.notify.apply">Apply targets</button>
+  </div>
+</div>
+
 <div class="card set" data-sg="alerts" data-sk="sounds">
-  <h3 data-i18n="set.snd.title">Sounds</h3>
+  <h3 data-i18n="set.snd.title">Sounds
+    <span class="badge scope" data-i18n="badge.thisbrowser">this browser only</span></h3>
   <div class="dim" style="font-size:var(--fs-sm);margin:-4px 0 10px" data-i18n="set.snd.blurb">All synthesized right here in the browser: no audio files, nothing stored on the server. Preferences are per-browser.</div>
   <div class="row"><label data-i18n="set.snd.master">Sounds</label>
     <input type="checkbox" id="ui_sounds" onchange="setSounds(this.checked)"></div>
@@ -1819,12 +1797,34 @@ __NZBFAST_UI_SIGNOUT__
     </span></div>
   <div class="row"><label data-i18n="set.sec.cors">Browser extensions<span class="hint" data-i18n="set.sec.cors.hint">* = all; comma-separated URLs; empty = block extensions</span></label>
     <input class="txt" id="s_cors_origin" spellcheck="false" placeholder="*" onchange="setCfg('cors_origin',this.value)"></div>
-  <div class="row"><label data-i18n="set.sec.backup">Settings backup</label>
+</div>
+
+<div class="card set" data-sg="system" data-sk="remote">
+  <h3 data-i18n="set.remote.title">Network &amp; remote access <span class="dim u-tt-none_ls-0_fw-400" data-i18n="set.remote.sub">· phone &amp; away-from-home</span></h3>
+  <!-- The address of the page you are reading, which sounds too obvious
+       to state until you are reading it inside the mac app, where there
+       is no address bar to read it from. Permanent, and shown in every
+       browser: this is also the answer to "what do I bookmark?" and to
+       "what do I put in Sonarr?" for anyone on this machine. Keyless on
+       purpose - it is meant to be copied, pasted and screenshotted, and
+       the API key belongs in the Security card above rather than in a
+       string that travels. -->
+  <div class="row"><label data-i18n="set.remote.here">This dashboard's address</label>
     <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-      <button class="ghost mini" onclick="backupDownload()" data-i18n="set.sec.backup.dl">Download backup</button>
-      <button class="ghost mini" onclick="document.getElementById('backupFile').click()" data-i18n="set.sec.backup.restore">Restore from backup…</button>
-      <input type="file" id="backupFile" accept=".json,application/json" style="display:none" onchange="backupRestore(this)">
+      <code id="dashAddr"></code>
+      <button class="ghost mini" onclick="copyStartUrl(this)" data-i18n="open.copy">Copy</button>
     </span></div>
+  <div id="remoteUrls" style="display:flex;gap:22px;flex-wrap:wrap;margin:4px 0 10px"></div>
+  <div class="warn" id="remoteOpenNote" style="display:none;font-size:var(--fs-sm);margin:0 0 10px" data-i18n="set.remote.opennote">No API key is set: anyone on your network can control nzbfast at these addresses. Set one in Security above.</div>
+  <div class="dim" style="font-size:var(--fs-sm);line-height:1.55" data-i18n-html="set.remote.body">
+    Point your phone's camera at a code, or type the address - same Wi-Fi works immediately.
+    For access from anywhere, the painless answer is <b>Tailscale</b> (free, no router changes):
+    install it on this machine and your phone, and a "works from anywhere" code appears above
+    automatically. Remote-control apps work too: add nzbfast as a <b>SABnzbd</b> server (this
+    address + your API key) or an <b>NZBGet</b> server (any username, API key as the password).
+    Avoid raw port-forwarding - the dashboard is plain HTTP; if you must, always set an API key.
+  </div>
+  <div class="setsub" data-i18n="set.sub.remote.listen">Server listener</div>
   <div class="row"><label data-i18n="set.sec.port">Port<span class="badge restart" id="s_portbadge" data-i18n="badge.restart">applies after restart</span></label>
     <input class="txt sm" type="number" min="1" max="65535" id="s_port" onchange="setCfg('port',this.value)"></div>
   <!-- §193 c: the listener's own address. Honoured from settings.json
@@ -1841,6 +1841,15 @@ __NZBFAST_UI_SIGNOUT__
     <input class="txt" id="s_tls_key" spellcheck="false" onchange="setCfg('tls_key',this.value)"></div>
 </div>
 
+<div class="card set" data-sg="system" data-sk="updates">
+  <h3 data-i18n="set.upd.title">Updates</h3>
+  <div class="row"><label data-i18n="set.speed.updchecks">Check for updates</label>
+    <input type="checkbox" id="s_update_checks" onchange="setCfg('update_checks',this.checked?1:0)"></div>
+  <div class="row" data-adv="1" id="updRow"><label data-i18n="set.speed.updurl">Update check URL</label>
+    <span style="display:flex;gap:6px"><input class="txt" id="s_update_url" onchange="setCfg('update_url',this.value)">
+    <button class="ghost" onclick="checkUpdateNow(this)" data-i18n="set.speed.check">Check</button></span></div>
+</div>
+
 <!-- Issue #45: History cleanup. The two daemon rules have existed
      since §129 D5 and were settable only by hand-editing settings.json.
      They are INDEPENDENT - both apply when both are set, and an entry
@@ -1848,7 +1857,15 @@ __NZBFAST_UI_SIGNOUT__
      with a mode. The checkbox exists because "off" is 0 in both rules
      and a page that only showed two zeroes would not say so. -->
 <div class="card set" data-sg="system" data-sk="history">
-  <h3 data-i18n="set.hist.title">History cleanup</h3>
+  <h3 data-i18n="set.hist.title">Backup &amp; history</h3>
+  <div class="setsub" data-i18n="set.sec.backup">Settings backup</div>
+  <div class="row"><label data-i18n="set.sec.backup">Settings backup</label>
+    <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <button class="ghost mini" onclick="backupDownload()" data-i18n="set.sec.backup.dl">Download backup</button>
+      <button class="ghost mini" onclick="document.getElementById('backupFile').click()" data-i18n="set.sec.backup.restore">Restore from backup…</button>
+      <input type="file" id="backupFile" accept=".json,application/json" style="display:none" onchange="backupRestore(this)">
+    </span></div>
+  <div class="setsub" data-i18n="set.hist.title">History cleanup</div>
   <div class="row"><label data-i18n="set.hist.auto">Remove old History entries</label>
     <input type="checkbox" id="s_hist_clean" onchange="histCleanToggle(this.checked)"></div>
   <div class="row" id="histAgeRow"><label data-i18n="set.hist.age">Remove entries older than<span class="hint" data-i18n="set.hist.age.hint">hours; 0 = off; keeps files</span></label>

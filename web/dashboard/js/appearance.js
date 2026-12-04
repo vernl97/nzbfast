@@ -299,4 +299,5 @@ function initAppearanceControls(){
   // Opening Settings is the manager's cue to redraw: a card may have
   // been hidden or compacted from the dashboard since it was last built.
   renderCardMgr();
+  if(typeof syncDependentRows==='function') syncDependentRows();
 }

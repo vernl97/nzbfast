@@ -247,6 +247,7 @@ function applyPreset(which){
   }catch(e){}
   renderPresetState();
   renderWelcomeLook();
+  if(typeof syncDependentRows==='function') syncDependentRows();
   toast(classic?t('preset.classic.done','Classic look applied: light, compact, queue and history only.')
        :dense?t('preset.dense.done','Dense look applied: small cards, short graphs, the whole picture on one screen.')
              :t('preset.full.done','Full dashboard restored: graphs and extra cards are back.'));
@@ -714,7 +715,12 @@ function renderSpeedEquiv(){
     const parts=[t('hero.throughput','Throughput')];
     if(s) parts.push(s);
     parts.push(`${t('tile.downloaded','Downloaded')} ${gb(lastSessionBytes)} ${unit('GB')}`);
-    sm.title=parts.join(' · ');
+    const tip=parts.join(' · ');
+    sm.title=tip;
+    if(document.body.classList.contains('speed-in-bar')){
+      const ls=document.getElementById('limitSel');
+      if(ls) ls.title=tip+' · '+t('hdr.limit.title','Speed limit');
+    }
   }
 }
 // The early start's own live figure, and the key to its green trace on

@@ -242,7 +242,7 @@ header #statusPill::before{margin-inline-end:0}
 header .iconbtn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 9px}
 #sndBtn.muted{opacity:.58}
 /* Inline throughput + sparkline + speed limit pill in the top header bar. */
-.hdr-add{height:28px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center;white-space:nowrap;flex:none}
+header .hdr-add{width:28px;height:28px;padding:0;justify-content:center;display:inline-flex;align-items:center;flex:none}
 /* Adding a download is the page's main action, and it was dressed like
    the nav pills beside it. It is the one filled control in the header:
    the page's own primary button style (accent ground, white ink), at
@@ -265,15 +265,16 @@ body.speed-in-bar #heroCard .hero{gap:12px}
 /* Idle: no input-like box, no empty sparkline stub, and a framed speed-limit control. */
 .hdr-speed.idle{border-color:transparent;background:transparent;overflow:visible}
 .hdr-speed.idle .hdr-spark{display:none}
-.hdr-speed.idle .spd-main{padding:0 4px 0 0}
-.hdr-speed.idle .spd-drop{border:1px solid var(--ctl-line);border-radius:var(--radius-sm);background:var(--ctl-bg);margin-inline-start:4px}
-.hdr-speed.idle .spd-drop:hover{background:var(--ctl-bg-hi);border-color:var(--ctl-line-hi);color:var(--fg)}
+.hdr-speed.idle .spd-pill{border:1px solid var(--ctl-line);border-radius:var(--radius-sm);background:var(--ctl-bg)}
+.hdr-speed.idle .spd-pill:hover{background:var(--ctl-bg-hi);border-color:var(--ctl-line-hi)}
 /* Status pill is read-only status text. */
 #statusPill{cursor:default}
 /* Title Case for top-level nav pills (labels are lowercase in i18n). */
 #navDash,#navSystem,#navWall,#setPill{text-transform:capitalize}
-.spd-pill{display:inline-flex;align-items:stretch;height:100%;border:0;
-  border-radius:0;background:transparent;color:var(--fg);overflow:hidden;flex:none}
+.spd-pill{position:relative;display:inline-flex;align-items:stretch;height:100%;border:0;
+  border-radius:0;background:transparent;color:var(--fg);overflow:hidden;flex:none;cursor:pointer;transition:background .12s}
+.spd-pill:hover{background:var(--ctl-bg-hi)}
+.spd-pill:has(select:focus-visible){outline:2px solid var(--acc);outline-offset:-2px}
 .spd-pill.is-paused .spd-slot{color:var(--dim)}
 .spd-main{display:inline-flex;align-items:center;gap:6px;padding:0 9px;font-size:var(--fs-sm);
   font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -282,11 +283,9 @@ body.speed-in-bar #heroCard .hero{gap:12px}
 .spd-slot .num small{font-size:var(--fs-xs);color:var(--dim);font-weight:450}
 .spd-cap{font-size:var(--fs-xs);font-weight:600;color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent);
   padding:1px 5px;border-radius:var(--radius-sm);margin-inline-start:2px;line-height:1.25}
-.spd-ic{color:var(--ctl-fg);opacity:.85;width:1em;height:1em}
-.spd-drop{position:relative;padding:0 7px;gap:3px;display:inline-flex;align-items:center;justify-content:center;
-  border-inline-start:1px solid var(--ctl-line);color:var(--ctl-fg);cursor:pointer;transition:background .12s}
-.spd-drop:hover{background:var(--ctl-bg-hi);color:var(--fg)}
-.spd-drop select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;
+.spd-caret{color:var(--ctl-fg);opacity:.75;width:.9em;height:.9em;margin-inline-start:1px;transition:opacity .12s,color .12s}
+.spd-pill:hover .spd-caret{color:var(--fg);opacity:1}
+.spd-pill select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;
   margin:0;padding:0;border:0;min-height:0}
 .dashfoot{margin-top:18px;padding:4px 2px;text-align:end;font-size:var(--fs-sm);color:var(--dim)}
 .dashfoot .v{cursor:pointer;user-select:text;-webkit-user-select:text}

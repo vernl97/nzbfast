@@ -24,7 +24,7 @@
   /* Every tappable control is at least --tap (40px) on a phone or a
      touch screen; the small row buttons were about 24px. */
   button,button.mini,.iconbtn,.qsplit-btn,.hq,.hd-x,[role=button],summary,
-  select.ctl,select.sel,a.pill,.rail a,.setrail a,.cardtools button{min-height:var(--tap);min-width:var(--tap)}
+  select.ctl,select.sel,a.pill,.rail a,.setrail button,.setrail a,.cardtools button{min-height:var(--tap);min-width:var(--tap)}
   a.pill,select.ctl,select.sel{min-width:0}
   input[type=checkbox],input[type=radio]{width:24px;height:24px}
   label:has(>input[type=checkbox]),label:has(>input[type=radio]){min-height:var(--tap);display:inline-flex;align-items:center;gap:8px}

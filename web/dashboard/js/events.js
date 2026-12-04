@@ -653,6 +653,7 @@ function setSounds(on){
   const cb=document.getElementById('ui_sounds'); if(cb) cb.checked=sndOn;
   paintSndBtn();
   if(sndOn) actSnd('on');
+  if(typeof syncDependentRows==='function') syncDependentRows();
 }
 function toggleSounds(){ setSounds(!sndOn); }
 // ▶ preview: bypasses the master switch and per-event toggle (the click

@@ -76,6 +76,9 @@ function navWrite(hash, replace){
 // same place - the nav pills are destinations now, not a switch.
 function setView(which){
   const want = which==='settings';
+  if(!want && inSettings && hasPendingSettings()){
+    if(!confirm(t('save.leave.confirm','You have unsaved settings changes. Leave without saving?'))) return false;
+  }
   const changed = want!==inSettings;
   inSettings=want;
   document.getElementById('dashview').style.display=want?'none':'';
@@ -143,12 +146,13 @@ function logoCycle(){
 // new settings card joins the rail by being written, with no list to keep
 // in sync here.
 const SETGROUPS=[
-  {k:'start',   i:'set.g.start',    d:'Getting started'},
-  {k:'download',i:'set.g.download', d:'Downloading'},
-  {k:'organise',i:'set.g.organise', d:'Organising'},
-  {k:'alerts',  i:'set.g.alerts',   d:'Alerts'},
-  {k:'look',    i:'set.g.look',     d:'Look and feel'},
-  {k:'system',  i:'set.g.system',   d:'System'},
+  {k:'start',   i:'set.g.start',    d:'Servers',    ic:'i-bolt'},
+  {k:'download',i:'set.g.download', d:'Downloads',  ic:'i-dl'},
+  {k:'organise',i:'set.g.organise', d:'Files',      ic:'i-folder'},
+  {k:'discover',i:'set.g.discover', d:'Sources',    ic:'i-search'},
+  {k:'alerts',  i:'set.g.alerts',   d:'Alerts',     ic:'i-vol-on'},
+  {k:'look',    i:'set.g.look',     d:'Appearance', ic:'i-grid'},
+  {k:'system',  i:'set.g.system',   d:'System',     ic:'i-settings'},
 ];
 let setGroup=null;
 // Cards the rail can show. A card hidden by the indexer switch is
@@ -170,17 +174,46 @@ function buildSetRail(){
   const rail=document.getElementById('setRail');
   if(!rail) return;
   rail.innerHTML=SETGROUPS.map(g=>{
-    const n=setCards().filter(c=>c.dataset.sg===g.k).length;
     return `<button type="button" data-g="${g.k}" onclick="setGoGroup(${jsArg(g.k)})">`+
-      `<span>${esc(t(g.i,g.d))}</span><span class="n">${n}</span></button>`;
+      `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#${g.ic}"/></svg>`+
+      `<span>${esc(t(g.i,g.d))}</span></button>`;
   }).join('')+'<hr>'+
     `<button type="button" data-g="*" onclick="setGoGroup('*')">`+
+    `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg>`+
     `<span>${esc(t('set.g.all','All settings'))}</span></button>`;
   // setGoGroup marks the active button; re-rendering dropped that class.
   if(typeof setGroup!=='undefined' && setGroup){
     const b=rail.querySelector(`button[data-g="${setGroup}"]`);
     if(b) b.classList.add('on');
   }
+  syncRailUnsaved();
+}
+
+function cardTitleText(c){
+  const h=c&&c.querySelector('h3'); if(!h) return '';
+  return [...h.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim()
+    || (h.textContent||'').trim();
+}
+
+function renderSetJumps(){
+  const box=document.getElementById('setJumps'); if(!box) return;
+  if(document.body.classList.contains('setsearching') || setGroup==='*'){
+    box.style.display='none'; box.innerHTML=''; return;
+  }
+  const vis=setCards().filter(c=>!c.classList.contains('sghide'));
+  if(vis.length<3){ box.style.display='none'; box.innerHTML=''; return; }
+  box.innerHTML='';
+  vis.forEach(c=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent=cardTitleText(c);
+    b.onclick=()=>{
+      c.scrollIntoView({block:'start',behavior:setSmooth()});
+      c.classList.remove('clickflash'); void c.offsetWidth; c.classList.add('clickflash');
+    };
+    box.appendChild(b);
+  });
+  box.style.display='';
 }
 
 function initSetShell(){
@@ -200,6 +233,7 @@ function initSetShell(){
   const ess=localStorage.nzbfastSetEssential!=='0';
   document.getElementById('setEssential').checked=ess;
   setEssentialMode(ess);
+  renderSetJumps();
 }
 
 // Lift each row's hint out of its <label> so it can occupy a third grid
@@ -301,6 +335,7 @@ function setGoGroup(k, keepQuery){
     .forEach(b=>b.classList.toggle('on', b.dataset.g===k));
   const hash='#settings'+(k==='start'?'':'/g/'+k);
   navWrite(hash);
+  renderSetJumps();
   return false;
 }
 
@@ -322,9 +357,23 @@ function setGoCard(sk){
 
 // Search runs across every group, not just the visible one - otherwise it
 // would only find what you could already see.
+function rowSearchKeys(r){
+  const keys=[];
+  for(const ctl of r.querySelectorAll('input,select,textarea')){
+    if(ctl.id) keys.push(ctl.id.replace(/^(s_|ui_)/,''));
+    const h=ctl.getAttribute('onchange')||'';
+    const m=h.match(/setCfg\(\s*'([^']+)'/);
+    if(m) keys.push(m[1]);
+  }
+  return keys.join(' ').toLowerCase();
+}
 function setSearch(q){
   q=(q||'').trim().toLowerCase();
   const none=document.getElementById('setNoHits');
+  const clr=document.getElementById('setQClear');
+  const cnt=document.getElementById('setQCount');
+  if(clr) clr.style.display=q?'':'none';
+  document.querySelectorAll('#setMain .setgcrumb').forEach(b=>b.remove());
   document.body.classList.toggle('setsearching', !!q);
   if(!q){
     setCards().forEach(c=>{
@@ -332,14 +381,18 @@ function setSearch(q){
       c.querySelectorAll('.row').forEach(r=>r.classList.remove('sqhide','hit'));
     });
     none.style.display='none';
+    if(cnt) cnt.style.display='none';
     syncSetSubs();
     setGoGroup(setGroup||'start', true);
+    renderSetJumps();
     return;
   }
+  const gNames=Object.fromEntries(SETGROUPS.map(g=>[g.k, t(g.i,g.d)]));
   let shown=0, rows=0;
   setCards().forEach(c=>{
     c.classList.remove('sghide');
-    const title=(c.querySelector('h3')?.textContent||'').toLowerCase();
+    const gLabel=gNames[c.dataset.sg]||'';
+    const title=(cardTitleText(c)+' '+gLabel).toLowerCase();
     const titleHit=title.includes(q);
     let hit=0;
     c.querySelectorAll('.row').forEach(r=>{
@@ -350,7 +403,7 @@ function setSearch(q){
       // actually on offer, and counting it would open the Interface card
       // on a search whose only match is invisible.
       const m=r.style.display!=='none'
-        && (r.textContent||'').toLowerCase().includes(q);
+        && ((r.textContent||'').toLowerCase().includes(q) || rowSearchKeys(r).includes(q));
       r.classList.toggle('sqhide', !m && !titleHit);
       r.classList.toggle('hit', m);
       if(m) hit++;
@@ -358,13 +411,32 @@ function setSearch(q){
     rows+=hit;
     const show=titleHit||hit>0;
     c.classList.toggle('sqhide', !show);
-    if(show) shown++;
+    if(show){
+      shown++;
+      const h3=c.querySelector('h3');
+      if(h3 && gLabel){
+        const b=document.createElement('span');
+        b.className='badge scope setgcrumb';
+        b.textContent=gLabel;
+        const tools=h3.querySelector('.h3tools, .hlp');
+        h3.insertBefore(b, tools||null);
+      }
+    }
   });
   [...document.querySelectorAll('#setRail button')].forEach(b=>b.classList.remove('on'));
+  if(cnt){
+    if(shown){
+      cnt.textContent=rows
+        ? t('set.search.count','{rows} matches · {cards} sections',{rows,cards:shown})
+        : tn('set.search.cards',shown,'{n} section','{n} sections');
+      cnt.style.display='';
+    } else cnt.style.display='none';
+  }
   none.style.display=shown?'none':'';
   if(!shown) none.textContent=t('set.search.none','Nothing matches that. Try a word from the setting itself, like "quota", "folder" or "key".');
   else none.style.display='none';
   syncSetSubs();
+  renderSetJumps();
 }
 
 function syncEssentialCheckbox(){
@@ -543,6 +615,37 @@ function renameExample(){
     line+=` ${t('set.rename.eg.eptitle','and an episode carries its own title:')} Example Show - S01E02 - The Ceremony${s}.mkv`;
   ex.textContent=line;
 }
+function setRowDep(id, enabled){
+  const el=document.getElementById(id), row=el&&el.closest('.row');
+  if(!row) return;
+  row.classList.toggle('dep-off', !enabled);
+  row.querySelectorAll('input,select,textarea,button').forEach(ctl=>{
+    if(ctl.classList.contains('hq')||ctl.classList.contains('row-undo')) return;
+    ctl.disabled=!enabled;
+  });
+}
+function syncDependentRows(){
+  const heal=!!(document.getElementById('s_heal_auto')||{}).checked;
+  setRowDep('s_heal_auto_interval_h', heal);
+  setRowDep('s_heal_auto_max_jobs', heal);
+  setRowDep('s_heal_auto_max_bytes', heal);
+  const hasWatch=!!((document.getElementById('s_watch')||{}).value||'').trim();
+  setRowDep('s_watch_interval_secs', hasWatch);
+  setRowDep('s_watch_keep', hasWatch);
+  setRowDep('s_watch_recursive', hasWatch);
+  setRowDep('s_watch_move_rejected', hasWatch);
+  const act=(document.getElementById('s_queue_finished_action')||{}).value||'none';
+  setRowDep('s_queue_finished_script', act==='script');
+  setRowDep('s_queue_finished_delay_secs', act==='sleep'||act==='shutdown');
+  const snd=!!(document.getElementById('ui_sounds')||{}).checked;
+  const tts=snd && !!(document.getElementById('ui_tts')||{}).checked;
+  setRowDep('ui_vol', snd);
+  setRowDep('ui_tts', snd);
+  setRowDep('ui_spdmode', snd);
+  setRowDep('sndEvents', snd);
+  setRowDep('ui_ttsvoice', tts);
+  setRowDep('s_fillgaps', document.body.classList.contains('dense'));
+}
 
 // The preferred-version pickers travel together: the daemon validates
 // the four as one object, so sending them one at a time would let a
@@ -599,12 +702,82 @@ function setHistAge(){
 // bar. Browser-local preferences (theme, language, sounds) stay instant
 // - they never touch the daemon. Secrets stay immediate too.
 const PEND=new Map();          // setting name -> value, awaiting the save bar
-let STAGING=false, BATCH=false, SRV_DIRTY=false;
+let STAGING=false, BATCH=false, SRV_DIRTY=false, SAVED_CFG=null;
 const IMMEDIATE_CFG=new Set(['apikey','nzbkey']);
+const CFG_EL_MAP={
+  move_pace:'s_move_pace_mode',
+  prefer_quality:'s_pq_res',
+  history_keep_secs:'s_hist_age',
+  history_keep_count:'s_hist_count',
+  watch_keep_nzb:'s_watch_keep',
+  index_max_age_secs:'s_index_max_age',
+  index_pause_on_download:'s_index_pause_dl',
+};
+function cfgEl(name){ return document.getElementById(CFG_EL_MAP[name]||('s_'+name)); }
+const LIST_SAVERS={
+  notifyrows:(b)=>saveNotify(b),
+  arrrows:(b)=>saveArr(b),
+  smartrows:(b)=>saveSmart(b),
+  catrows:(b)=>saveCats(b),
+  catfilerows:(b)=>saveCatFiles(b),
+  feedrows:(b)=>saveFeeds(b),
+  idxrows:(b)=>saveIdx(b),
+};
+const DIRTY_LISTS=new Set();
+function markListDirty(id){
+  if(!LIST_SAVERS[id]) return;
+  DIRTY_LISTS.add(id);
+  renderSaveBar();
+}
+function clearListDirty(id){
+  if(DIRTY_LISTS.delete(id)) renderSaveBar();
+}
+function hasPendingSettings(){
+  return PEND.size>0 || (SRV_DIRTY&&srvFormOpen()) || DIRTY_LISTS.size>0;
+}
+function syncRailUnsaved(){
+  const rail=document.getElementById('setRail'); if(!rail) return;
+  const dirtyGroups=new Set();
+  for(const r of document.querySelectorAll('#settingsview .row.unsaved')){
+    const c=r.closest('.card.set'); if(c&&c.dataset.sg) dirtyGroups.add(c.dataset.sg);
+  }
+  if(SRV_DIRTY && srvFormOpen()) dirtyGroups.add('start');
+  for(const id of DIRTY_LISTS){
+    const c=document.getElementById(id)?.closest('.card.set');
+    if(c&&c.dataset.sg) dirtyGroups.add(c.dataset.sg);
+  }
+  for(const b of rail.querySelectorAll('button[data-g]')){
+    const g=b.dataset.g;
+    b.classList.toggle('has-unsaved', g==='*'?dirtyGroups.size>0:dirtyGroups.has(g));
+  }
+}
+function attachRowUndo(row, name){
+  const lbl=row&&row.querySelector(':scope > label');
+  if(!lbl) return;
+  if(lbl.querySelector(`.row-undo[data-cfg="${name}"]`)) return;
+  const btn=document.createElement('button');
+  btn.type='button'; btn.className='row-undo'; btn.dataset.cfg=name;
+  btn.textContent='↺';
+  btn.title=btn.ariaLabel=t('save.row.undo','Revert change');
+  btn.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); undoCfgRow(name, row); };
+  const hintInLbl=lbl.querySelector(':scope > .hint');
+  lbl.insertBefore(btn, hintInLbl||null);
+}
+async function undoCfgRow(name, row){
+  PEND.delete(name);
+  const btn=row&&row.querySelector(`.row-undo[data-cfg="${name}"]`);
+  if(btn) btn.remove();
+  if(row && !row.querySelector('.row-undo')) row.classList.remove('unsaved');
+  renderSaveBar();
+  await loadSettings();
+}
 function stageCfg(name,value){
   PEND.set(name,String(value));
-  const el=document.getElementById('s_'+name), row=el&&el.closest('.row');
-  if(row) row.classList.add('unsaved');
+  const el=cfgEl(name), row=el&&el.closest('.row');
+  if(row){
+    row.classList.add('unsaved');
+    attachRowUndo(row, name);
+  }
   renderSaveBar();
 }
 function schedValue(){
@@ -621,17 +794,57 @@ function stageSchedule(){ stageCfg('schedule',schedValue()); }
 function srvFormOpen(){ const f=document.getElementById('srvform'); return !!f && f.style.display!=='none'; }
 function renderSaveBar(){
   const bar=document.getElementById('saveAllBar'); if(!bar) return;
-  const n=PEND.size+((SRV_DIRTY&&srvFormOpen())?1:0);
+  const n=PEND.size+((SRV_DIRTY&&srvFormOpen())?1:0)+DIRTY_LISTS.size;
   bar.style.display=n?'':'none';
   const m=document.getElementById('saveAllMsg');
   if(m) m.textContent=tn('save.pending',n,'{n} unsaved change','{n} unsaved changes');
+  syncRailUnsaved();
 }
 function reapplyPending(){
   for(const [k,v] of PEND){
     if(k==='schedule') continue;
-    const el=document.getElementById('s_'+k); if(!el) continue;
+    if(k==='move_pace'){
+      initMovePace(v);
+      const row=cfgEl(k)?.closest('.row');
+      if(row){ row.classList.add('unsaved'); attachRowUndo(row,k); }
+      continue;
+    }
+    if(k==='prefer_quality'){
+      try{
+        const pq=JSON.parse(v||'{}');
+        for(const f of ['res','hdr','acodec','vcodec']){
+          const pe=document.getElementById('s_pq_'+f);
+          if(pe) pe.value=pq[f]||'';
+        }
+      }catch(_){}
+      const row=cfgEl(k)?.closest('.row');
+      if(row){ row.classList.add('unsaved'); attachRowUndo(row,k); }
+      continue;
+    }
+    if(k==='history_keep_secs'){
+      const hAge=document.getElementById('s_hist_age'), hUnit=document.getElementById('s_hist_age_unit');
+      const sec=Math.max(0,Number(v)||0);
+      if(hAge&&hUnit){
+        if(sec>0){
+          const unit=sec%86400===0?86400:sec%3600===0?3600:60;
+          hUnit.value=String(unit); hAge.value=Math.round(sec/unit);
+        } else hAge.value=0;
+      }
+      const row=hAge&&hAge.closest('.row');
+      if(row){ row.classList.add('unsaved'); attachRowUndo(row,k); }
+      continue;
+    }
+    if(k==='index_max_age_secs'){
+      const el=cfgEl(k);
+      if(el) el.value=Math.round((Number(v)||0)/86400);
+      const row=el&&el.closest('.row');
+      if(row){ row.classList.add('unsaved'); attachRowUndo(row,k); }
+      continue;
+    }
+    const el=cfgEl(k); if(!el) continue;
     if(el.type==='checkbox') el.checked=(v==='1'||v==='true'); else el.value=v;
-    const row=el.closest('.row'); if(row) row.classList.add('unsaved');
+    const row=el.closest('.row');
+    if(row){ row.classList.add('unsaved'); attachRowUndo(row,k); }
   }
 }
 async function saveAll(btn){
@@ -640,34 +853,54 @@ async function saveAll(btn){
     try{
       for(const [k,v] of [...PEND]){ PEND.delete(k); n++; if(!(await setCfg(k,v))) bad++; }
       if(SRV_DIRTY&&srvFormOpen()){ n++; await saveServer(document.createElement('button')); SRV_DIRTY=false; }
+      for(const id of [...DIRTY_LISTS]){
+        const fn=LIST_SAVERS[id]; if(!fn) continue;
+        n++;
+        await fn(document.createElement('button'));
+        if(DIRTY_LISTS.has(id)) bad++;
+      }
     } finally { BATCH=false; }
     document.querySelectorAll('.row.unsaved').forEach(r=>r.classList.remove('unsaved'));
+    document.querySelectorAll('#settingsview .row-undo').forEach(b=>b.remove());
     renderSaveBar();
     await loadSettings();
     if(!bad) toast(tn('save.done',n,'Saved {n} change.','Saved {n} changes.'));
   });
 }
 function discardAll(){
-  PEND.clear(); SRV_DIRTY=false;
+  PEND.clear(); SRV_DIRTY=false; DIRTY_LISTS.clear();
   document.querySelectorAll('.row.unsaved').forEach(r=>r.classList.remove('unsaved'));
+  document.querySelectorAll('#settingsview .row-undo').forEach(b=>b.remove());
   const f=document.getElementById('srvform'); if(f) f.style.display='none';
   renderSaveBar(); loadSettings();
 }
+const LIST_IDS_SEL='#notifyrows,#arrrows,#smartrows,#catrows,#catfilerows,#feedrows,#idxrows';
 document.addEventListener('change',ev=>{
   const el=ev.target;
   if(!el||!el.closest||!el.closest('#settingsview')) return;
   if(el.closest('#srvform')){ SRV_DIRTY=true; renderSaveBar(); return; }
   if(el.closest('#schedrows')){ stageSchedule(); return; }
+  const lst=el.closest(LIST_IDS_SEL);
+  if(lst){ markListDirty(lst.id); return; }
   const h=el.getAttribute&&el.getAttribute('onchange');
-  if(!h||!/^\s*setCfg\(/.test(h)) return;
+  if(!h||!/^\s*(setCfg|movePaceChanged|savePrefQuality|histCleanToggle|setHistAge)\(/.test(h)){
+    if(typeof syncDependentRows==='function') setTimeout(syncDependentRows,0);
+    return;
+  }
   ev.stopImmediatePropagation();
   STAGING=true; try{ el.onchange(ev); } finally { STAGING=false; }
+  if(typeof syncDependentRows==='function') syncDependentRows();
 },true);
 document.addEventListener('input',ev=>{
   const el=ev.target;
-  if(!el||!el.closest) return;
+  if(!el||!el.closest||!el.closest('#settingsview')) return;
   if(el.closest('#srvform')){ SRV_DIRTY=true; renderSaveBar(); }
   else if(el.closest('#schedrows')){ stageSchedule(); }
+  else {
+    const lst=el.closest(LIST_IDS_SEL);
+    if(lst) markListDirty(lst.id);
+    if(el.id==='s_watch' && typeof syncDependentRows==='function') syncDependentRows();
+  }
 },true);
 // Help text over ~100 characters: first line only, "?" opens the rest.
 // Only static, translated help (data-i18n) is touched; live status lines
@@ -682,12 +915,39 @@ function enhanceHints(){
     b.setAttribute('aria-expanded','false');
     b.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation();
       const o=h.classList.toggle('open'); b.setAttribute('aria-expanded',o?'true':'false'); };
-    h.insertAdjacentElement('afterend',b);
+    const lbl=h.closest('.row')&&h.closest('.row').querySelector(':scope > label');
+    const hintInLbl=lbl&&lbl.querySelector(':scope > .hint');
+    if(lbl) lbl.insertBefore(b, hintInLbl||null);
+    else h.insertAdjacentElement('afterend',b);
   });
 }
 { let ht=0; const sv=document.getElementById('settingsview');
   if(sv) new MutationObserver(()=>{ clearTimeout(ht); ht=setTimeout(enhanceHints,60); }).observe(sv,{childList:true,subtree:true,characterData:true}); }
-window.addEventListener('beforeunload',e=>{ if(PEND.size||(SRV_DIRTY&&srvFormOpen())){ e.preventDefault(); e.returnValue=''; } });
+window.addEventListener('beforeunload',e=>{ if(hasPendingSettings()){ e.preventDefault(); e.returnValue=''; } });
+document.addEventListener('keydown',e=>{
+  if(!inSettings) return;
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){
+    e.preventDefault();
+    if(hasPendingSettings()){
+      const btn=document.querySelector('#saveAllBar button:not(.ghost)');
+      saveAll(btn||document.createElement('button'));
+    }
+    return;
+  }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){
+    e.preventDefault();
+    const q=document.getElementById('setQ');
+    if(q){ q.focus(); q.select(); }
+    return;
+  }
+  if(e.key==='/' && !e.ctrlKey && !e.metaKey && !e.altKey){
+    const a=document.activeElement;
+    if(a && (a.matches('input,textarea,select') || a.isContentEditable)) return;
+    e.preventDefault();
+    const q=document.getElementById('setQ');
+    if(q){ q.focus(); q.select(); }
+  }
+});
 async function setCfg(name, value){
   if(STAGING && !IMMEDIATE_CFG.has(name)){ stageCfg(name,value); return true; }
   // Bootstrapping the first API key while only the NZB key is set: the config
@@ -1071,6 +1331,8 @@ async function loadSettings(){
   const j=await api('get_config');
   const c=(j.config||{}).nzbfast;
   if(!c){ toast(t('toast.oldDaemon','This daemon predates the settings API. Rebuild it.'), true); return; }
+  SAVED_CFG=c;
+  if(SRV_DIRTY && !srvFormOpen()){ SRV_DIRTY=false; renderSaveBar(); }
   // Never clobber the field the user is typing in.
   const put=(id,v)=>{ const el=document.getElementById(id); if(el&&document.activeElement!==el) el.value=v; };
   put('s_speedlimit', sizeStr(c.speedlimit));
@@ -1212,7 +1474,7 @@ async function loadSettings(){
   // Same guard as #smartrows / #catrows below: register_cat adds a
   // category the moment a job arrives carrying one, and rebuilding the
   // table under the user would discard a half-typed row.
-  if(!document.querySelector('#catfilerows :focus')) renderCatFiles(c.categories||'', c.move_completed_cats||'', c.cat_meta||{}, c.write_through_cats||'');
+  if(!document.querySelector('#catfilerows :focus')&&!DIRTY_LISTS.has('catfilerows')) renderCatFiles(c.categories||'', c.move_completed_cats||'', c.cat_meta||{}, c.write_through_cats||'');
   put('s_out_umask', c.out_umask||''); put('s_min_free', sizeStr(c.min_free)); put('s_quota', sizeStr(c.quota));
   put('s_quota_period', c.quota_period||'d');
   put('s_log_detail', c.log_detail||'normal');
@@ -1511,14 +1773,14 @@ async function loadSettings(){
   renderSignoutPill(c);
   noteServerConfig(c); renderServers(); renderSetup(c); renderPresetState();
   if(!document.querySelector('#schedrows :focus')&&!PEND.has('schedule')) renderSched(parseSchedText(c.schedule));
-  if(!document.querySelector('#feedrows :focus')) renderFeeds(c.feeds||[]);
-  if(!document.querySelector('#idxrows :focus')) renderIdx(c.indexers||[]);
-  if(!document.querySelector('#smartrows :focus')) renderSmart(c.smart_folders||[]);
+  if(!document.querySelector('#feedrows :focus')&&!DIRTY_LISTS.has('feedrows')) renderFeeds(c.feeds||[]);
+  if(!document.querySelector('#idxrows :focus')&&!DIRTY_LISTS.has('idxrows')) renderIdx(c.indexers||[]);
+  if(!document.querySelector('#smartrows :focus')&&!DIRTY_LISTS.has('smartrows')) renderSmart(c.smart_folders||[]);
   wlCats=c.custom_categories||[];   // the watchlist kind select reads this
-  if(!document.querySelector('#catrows :focus')) renderCats(wlCats);
-  if(!document.querySelector('#notifyrows :focus')) renderNotify(c.notify_targets||[]);
+  if(!document.querySelector('#catrows :focus')&&!DIRTY_LISTS.has('catrows')) renderCats(wlCats);
+  if(!document.querySelector('#notifyrows :focus')&&!DIRTY_LISTS.has('notifyrows')) renderNotify(c.notify_targets||[]);
   put('s_arr_giveup_threshold', c.arr_giveup_threshold??0);
-  if(!document.querySelector('#arrrows :focus')) renderArr(c.arr_instances||[]);
+  if(!document.querySelector('#arrrows :focus')&&!DIRTY_LISTS.has('arrrows')) renderArr(c.arr_instances||[]);
   // Issue #31: the user stylesheet is a fixed name beside the config, so
   // the folder is the only part that varies - derive it from the path we
   // already publish rather than adding a field for it.
@@ -1529,6 +1791,7 @@ async function loadSettings(){
     (c.password_file?` · ${t('set.paths.pwfile','archive passwords')} → ${c.password_file}`:'');
   renderPending(c.pending);
   reapplyPending();
+  if(typeof syncDependentRows==='function') syncDependentRows();
 }
 // Browser-local language choice: persists like the other UI prefs, then
 // reloads so every render path picks the new catalogue up cleanly.
@@ -1701,7 +1964,7 @@ function feedRowHtml(f){
     <input class="txt" data-k="url" value="${escA(f.url||'')}" placeholder="https://indexer/rss?apikey=…" title="${escA(urlTitle)}">
     <input class="txt" data-k="interval" type="number" min="1" value="${Math.max(1,Math.round((f.interval_secs||900)/60))}" title="${escA(t('feed.interval.title','poll every N minutes'))}">
     <input class="txt" data-k="category" value="${escA(f.category||'')}" placeholder="${escA(t('watch.cat.ph','category'))}" title="${escA(t('feed.cat.title','category for grabbed items'))}">
-    <button class="ghost" onclick="this.closest('.feedrow').remove()" title="${escA(t('feed.remove.title','Stop following this feed'))}" aria-label="${escA(t('feed.remove.title','Stop following this feed'))}">×</button>
+    <button class="ghost" onclick="this.closest('.feedrow').remove();markListDirty('feedrows')" title="${escA(t('feed.remove.title','Stop following this feed'))}" aria-label="${escA(t('feed.remove.title','Stop following this feed'))}">×</button>
     <textarea class="txt" data-k="rules" placeholder="Require: size>200M&#10;Reject: *480p*&#10;Accept: *1080p*" title="${escA(t('feed.rules.title','one rule per line; empty = grab everything'))}">${esc((f.rules||[]).join('\n'))}</textarea>
     ${feedHealthHtml(f)}</div>`;
 }
@@ -1762,6 +2025,7 @@ function addFeedRow(){
   const fr=document.getElementById('feedrows');
   if(fr.firstElementChild&&!fr.firstElementChild.classList.contains('feedrow')) fr.innerHTML='';
   fr.__h=null; fr.insertAdjacentHTML('beforeend', feedRowHtml({}));
+  markListDirty('feedrows');
 }
 // §20c: the mask edited in the middle, refused HERE rather than by the
 // daemon. set_feeds rejects a url that still carries *** after its merge
@@ -1805,7 +2069,7 @@ async function saveFeeds(btn){ await busy(btn,t('busy.applying','Applying…'), 
     return { id:r.dataset.id||'', url:g('url'), interval_secs:(+g('interval')||15)*60, category:g('category'),
       rules:g('rules').split('\n').map(s=>s.trim()).filter(Boolean) };
   }).filter(f=>f.url);
-  await setCfg('feeds', rows.length?JSON.stringify(rows):'');
+  if(await setCfg('feeds', rows.length?JSON.stringify(rows):'')) clearListDirty('feedrows');
 }); }
 // M35 pull-search indexers editor: rows ↔ the daemon's indexers JSON.
 // get_config never echoes an apikey (has_key only); a blank key field on
@@ -1834,7 +2098,7 @@ function idxRowHtml(x){
     <input class="txt" data-k="grabs" type="number" min="0" value="${+x.grabs_per_day||0}" title="${escA(t('nnab.grabs.title','downloads per day this entry may spend (grabs); 0 = unlimited'))}">
     <label class="mtog" data-i18n-skip title="${escA(t('nnab.enabled.title','searched only while enabled'))}"><input type="checkbox" data-k="enabled"${x.enabled===false?'':' checked'}> <span>${t('nnab.enabled','on')}</span></label>
     <button class="ghost" onclick="testIdx(this)" data-i18n-skip title="${escA(t('nnab.test.title','Ask this indexer what it supports - proves the URL and key work'))}">${t('nnab.test','Test')}</button>
-    <button class="ghost" onclick="this.closest('.idxrow').remove()" title="${escA(t('nnab.remove.title','Remove this indexer'))}" aria-label="${escA(t('nnab.remove.title','Remove this indexer'))}">×</button>
+    <button class="ghost" onclick="this.closest('.idxrow').remove();markListDirty('idxrows')" title="${escA(t('nnab.remove.title','Remove this indexer'))}" aria-label="${escA(t('nnab.remove.title','Remove this indexer'))}">×</button>
     <div class="nzbopts">
       <span class="rawnote">${t('nnab.nzbi.raw','nzbindex lists what was actually posted, so many results are scrambled names rather than titles. Downloads still work - names get sorted out on the way in.')}</span>
       <label class="mtog" data-i18n-skip title="${escA(t('nnab.nzbi.complete.title','leave this on unless you are hunting something rare. Off, the results include posts that are missing parts and can never finish'))}"><input type="checkbox" data-k="complete"${compOn?' checked':''}> <span>${t('nnab.nzbi.complete','complete only')}</span></label>
@@ -1866,6 +2130,7 @@ function addIdxRow(){
   const fr=document.getElementById('idxrows');
   if(fr.firstElementChild&&!fr.firstElementChild.classList.contains('idxrow')) fr.innerHTML='';
   fr.insertAdjacentHTML('beforeend', idxRowHtml({}));
+  markListDirty('idxrows');
 }
 function idxRowData(r){
   const g=k=>r.querySelector(`[data-k=${k}]`).value.trim();
@@ -1896,7 +2161,9 @@ async function saveIdx(btn){ await busy(btn,t('busy.applying','Applying…'), as
   // that came back keyless, rather than this page re-deriving the rule.
   const blanked=new Set(rows.filter((x,k)=>els[k].dataset.haskey&&!x.apikey&&x.name).map(x=>x.name));
   const sent=rows.filter(x=>x.name||x.url);
-  if(!await setCfg('indexers', sent.length?JSON.stringify(sent):'')||!blanked.size) return;
+  if(!await setCfg('indexers', sent.length?JSON.stringify(sent):'')) return;
+  clearListDirty('idxrows');
+  if(!blanked.size) return;
   const now=(((await api('get_config')).config||{}).nzbfast||{}).indexers;
   const lost=(Array.isArray(now)?now:[]).filter(i=>blanked.has(i.name)&&!i.has_key).map(i=>i.name);
   if(lost.length) toast(t('nnab.keyNotKept','Saved, but the saved API key was not kept for {names}: the address moved to another site or the entry was renamed. Type the key again.',{names:lost.join(', ')}), true);
@@ -1986,7 +2253,7 @@ function catFileRowHtml(name, dir, meta, wt){
     <input class="txt" data-k="script" value="${escA(m.script||'')}" placeholder="${escA(t('set.disk.cats.script.ph','script'))}" title="${escA(t('set.disk.cats.script.title','post-processing script for this category, instead of the global one (several, comma-separated, run in that order); blank = the global script'))}">
     <select class="sel" data-k="nzb" title="${escA(t('set.disk.cats.nzbname.title','name finished downloads in this category after their .nzb file. "default" follows the switch in Auto-rename & cleanup, so a category is how you allow or disallow it for one kind of download'))}">
       ${nopt('',t('set.disk.cats.nzbname.def','.nzb name: default'))}${nopt('on',t('set.disk.cats.nzbname.on','.nzb name: on'))}${nopt('off',t('set.disk.cats.nzbname.off','.nzb name: off'))}</select>
-    <button class="ghost" onclick="this.closest('.catfilerow').remove()"${fixed?' disabled':''} title="${fixed?why:escA(t('set.disk.cats.remove.title','Delete this category'))}" aria-label="${fixed?why:escA(t('set.disk.cats.remove.title','Delete this category'))}">×</button>
+    <button class="ghost" onclick="this.closest('.catfilerow').remove();markListDirty('catfilerows')"${fixed?' disabled':''} title="${fixed?why:escA(t('set.disk.cats.remove.title','Delete this category'))}" aria-label="${fixed?why:escA(t('set.disk.cats.remove.title','Delete this category'))}">×</button>
     <div class="rulewarn" style="display:none"></div></div>`;
 }
 // The two rules the row surfaces rather than letting someone discover on
@@ -2036,6 +2303,7 @@ function addCatFileRow(){
   if(cr.firstElementChild&&!cr.firstElementChild.classList.contains('catfilerow')) cr.innerHTML='';
   cr.__h=null;
   cr.insertAdjacentHTML('beforeend', catFileRowHtml('','',null,false));
+  markListDirty('catfilerows');
   cr.lastElementChild.querySelector('[data-k=name]').focus();
 }
 // An absolute path is a MOVE destination (the mover's contract needs
@@ -2069,7 +2337,7 @@ async function saveCatFiles(btn){ await busy(btn,t('busy.applying','Applying…'
   if(await setCfg('categories', names.join(', ')) === false) return;
   if(await setCfg('move_completed_cats', dests.join(', ')) === false) return;
   if(await setCfg('write_through_cats', wt.join(', ')) === false) return;
-  await setCfg('cat_meta', Object.keys(meta).length?JSON.stringify(meta):'');
+  if(await setCfg('cat_meta', Object.keys(meta).length?JSON.stringify(meta):'') !== false) clearListDirty('catfilerows');
 }); }
 
 // M23 Smart Folders editor: rows ↔ the daemon's smart_folders JSON.
@@ -2083,7 +2351,7 @@ function smartRowHtml(r){
     <input class="txt" data-k="max" value="${r.max_size?sizeStr(r.max_size):''}" placeholder="${escA(t('smart.max.ph','max'))}" title="${escA(t('smart.max.title','maximum size, e.g. 20G'))}">
     <input class="txt" data-k="category" value="${escA(r.category||'')}" placeholder="${escA(t('watch.cat.ph','category'))}" title="${escA(t('smart.cat.title','category → subfolder of the download root'))}">
     <label style="display:flex;gap:4px;align-items:center;font-size:var(--fs-sm);cursor:pointer" title="${escA(t('smart.tv.title','file the finished job as [Show]/Season NN/ and rename the video to "Show - S01E02"'))}"><input type="checkbox" data-k="tv"${r.tv_sort?' checked':''}>TV</label>
-    <button class="ghost" onclick="this.closest('.smartrow').remove()" title="${escA(t('smart.remove.title','Delete this filing rule'))}" aria-label="${escA(t('smart.remove.title','Delete this filing rule'))}">×</button>
+    <button class="ghost" onclick="this.closest('.smartrow').remove();markListDirty('smartrows')" title="${escA(t('smart.remove.title','Delete this filing rule'))}" aria-label="${escA(t('smart.remove.title','Delete this filing rule'))}">×</button>
     ${ruleWarnRow(r)}</div>`;
 }
 function renderSmart(list){ setHtml('smartrows', list.map(smartRowHtml).join('')||`<div class="dim">${t('smart.none','no rules: downloads go straight to their category folder')}</div>`); }
@@ -2091,6 +2359,7 @@ function addSmartRow(){
   const sr=document.getElementById('smartrows');
   if(sr.firstElementChild&&!sr.firstElementChild.classList.contains('smartrow')) sr.innerHTML='';
   sr.__h=null; sr.insertAdjacentHTML('beforeend', smartRowHtml({}));
+  markListDirty('smartrows');
 }
 async function saveSmart(btn){ await busy(btn,t('busy.applying','Applying…'), async()=>{
   const rows=[...document.querySelectorAll('#smartrows .smartrow')].map(r=>{
@@ -2098,7 +2367,7 @@ async function saveSmart(btn){ await busy(btn,t('busy.applying','Applying…'), 
     return { name:g('name'), match:g('match'), not_match:g('not_match'),
       min_size:g('min')||0, max_size:g('max')||0, category:g('category'), tv_sort:g('tv') };
   }).filter(r=>r.match||r.not_match||r.min_size||r.max_size);
-  await setCfg('smart_folders', rows.length?JSON.stringify(rows):'');
+  if(await setCfg('smart_folders', rows.length?JSON.stringify(rows):'')) clearListDirty('smartrows');
 }); }
 // 24D user categories editor: rows ↔ the daemon's custom_categories
 // JSON. The slug (the stored kind value) is derived from the name on
@@ -2118,7 +2387,7 @@ function catRowHtml(c){
     <input class="txt${patCls(c.not_verdict)}" data-k="not_match" value="${escA(c.not_match||'')}" placeholder="${escA(t('smart.not.ph','but not…'))}" title="${escA(t('smart.not.title','skip this rule when this matches'))}">
     <select class="sel" data-k="base" title="${escA(t('set.cats.base.title','what happens when a download in this category finishes'))}">${catBaseOpts(c.base||'none')}</select>
     <span class="dim nowrap catslug" title="${escA(catOfferedTitle(slug))}">${esc(slug)}</span>
-    <button class="ghost" onclick="this.closest('.catrow').remove()" title="${escA(t('set.cats.remove.title','Delete this category'))}" aria-label="${escA(t('set.cats.remove.title','Delete this category'))}">×</button>
+    <button class="ghost" onclick="this.closest('.catrow').remove();markListDirty('catrows')" title="${escA(t('set.cats.remove.title','Delete this category'))}" aria-label="${escA(t('set.cats.remove.title','Delete this category'))}">×</button>
     ${ruleWarnRow(c)}</div>`;
 }
 function renderCats(list){ setHtml('catrows', list.map(catRowHtml).join('')||`<div class="dim">${t('set.cats.none','no custom categories: everything files under Movies, TV, Apps or Other')}</div>`); }
@@ -2126,6 +2395,7 @@ function addCatRow(){
   const cr=document.getElementById('catrows');
   if(cr.firstElementChild&&!cr.firstElementChild.classList.contains('catrow')) cr.innerHTML='';
   cr.insertAdjacentHTML('beforeend', catRowHtml({}));
+  markListDirty('catrows');
 }
 // Mirror of the server's slugify: lowercase alnum runs joined by '-'.
 function catSlug(name){
@@ -2153,7 +2423,7 @@ async function saveCats(btn){ await busy(btn,t('busy.applying','Applying…'), a
     return { slug:r.dataset.slug||catSlug(g('name')), name:g('name'),
       match:g('match'), not_match:g('not_match'), base:g('base') };
   }).filter(c=>c.slug&&c.match);
-  await setCfg('custom_categories', rows.length?JSON.stringify(rows):'');
+  if(await setCfg('custom_categories', rows.length?JSON.stringify(rows):'')) clearListDirty('catrows');
   // The watchlist's kind select is built from this list, so a category
   // added here is targetable there without a reload.
   wlCats=rows; loadWatchlist();
@@ -2224,7 +2494,7 @@ function notifyRowHtml(n){
     <input class="txt" data-k="category" value="${escA(n.category||'')}" placeholder="${escA(t('watch.cat.ph','category'))}">
     <label title="${escA(t('set.notify.fail.title','also send when a download fails - useful for a chat webhook, noise for a library scan'))}"><input type="checkbox" data-k="on_failure"${n.on_failure?' checked':''}><span data-i18n="set.notify.fail">fails</span></label>
     <button class="ghost" onclick="testNotify(this)" data-i18n="set.notify.test">Test</button>
-    <button class="ghost" onclick="this.closest('.notifyrow').remove()" title="${escA(t('set.notify.remove.title','Stop notifying this target'))}" aria-label="${escA(t('set.notify.remove.title','Stop notifying this target'))}">×</button>
+    <button class="ghost" onclick="this.closest('.notifyrow').remove();markListDirty('notifyrows')" title="${escA(t('set.notify.remove.title','Stop notifying this target'))}" aria-label="${escA(t('set.notify.remove.title','Stop notifying this target'))}">×</button>
     <input class="txt nbody" data-k="body" value="${escA(n.body||'')}" placeholder="${escA(notifyBodyPh(kind))}"${kind==='webhook'||NOTIFY_TEXT_KINDS.includes(kind)?'':' hidden'}>
     <input class="txt" data-k="email_to" value="${escA(n.email_to||'')}" placeholder="to@example.com"${kind==='email'?'':' hidden'}>
     <input class="txt" data-k="email_from" value="${escA(n.email_from||'')}" placeholder="${escA(t('set.notify.emailfrom.ph','from (empty = nzbfast@localhost)'))}"${kind==='email'?'':' hidden'}>
@@ -2261,6 +2531,7 @@ function addNotifyRow(){
   const nr=document.getElementById('notifyrows');
   if(nr.firstElementChild&&!nr.firstElementChild.classList.contains('notifyrow')) nr.innerHTML='';
   nr.__h=null; nr.insertAdjacentHTML('beforeend', notifyRowHtml({}));
+  markListDirty('notifyrows');
 }
 // Read one row back as the daemon's Target shape. `enabled` is not in the
 // UI: an unwanted target gets removed with ×, and a checkbox for it would
@@ -2291,7 +2562,7 @@ async function testNotify(btn){ await busy(btn,t('busy.testing','Testing…'), a
 }); }
 async function saveNotify(btn){ await busy(btn,t('busy.applying','Applying…'), async()=>{
   const rows=[...document.querySelectorAll('#notifyrows .notifyrow')].map(notifyRowData).filter(n=>n.url);
-  await setCfg('notify_targets', rows.length?JSON.stringify(rows):'');
+  if(await setCfg('notify_targets', rows.length?JSON.stringify(rows):'')) clearListDirty('notifyrows');
 }); }
 // §96.3 give-up breaker: *arr instance rows ↔ the daemon's arr_instances
 // JSON. Same credential contract as notify_targets: the apikey never
@@ -2309,7 +2580,7 @@ function arrRowHtml(a){
     <input class="txt" data-k="url" value="${escA(a.url||'')}" placeholder="${escA(arrUrlHint(kind))}">
     <input class="txt" type="password" autocomplete="new-password" data-k="apikey" value="" placeholder="${escA(a.has_key?t('set.srv.pass.keep','stored: leave blank to keep'):t('set.giveup.key.ph','API key'))}">
     <label title="${escA(t('set.giveup.on.title','off pauses this instance without forgetting its stored key'))}"><input type="checkbox" data-k="enabled"${a.enabled===false?'':' checked'}><span data-i18n="set.giveup.on">on</span></label>
-    <button class="ghost" onclick="this.closest('.arrrow').remove()" title="${escA(t('set.giveup.remove.title','Forget this instance and its stored key'))}" aria-label="${escA(t('set.giveup.remove.title','Forget this instance and its stored key'))}">×</button>
+    <button class="ghost" onclick="this.closest('.arrrow').remove();markListDirty('arrrows')" title="${escA(t('set.giveup.remove.title','Forget this instance and its stored key'))}" aria-label="${escA(t('set.giveup.remove.title','Forget this instance and its stored key'))}">×</button>
   </div>`;
 }
 function arrKindChanged(sel){
@@ -2320,13 +2591,14 @@ function addArrRow(){
   const ar=document.getElementById('arrrows');
   if(ar.firstElementChild&&!ar.firstElementChild.classList.contains('arrrow')) ar.innerHTML='';
   ar.__h=null; ar.insertAdjacentHTML('beforeend', arrRowHtml({}));
+  markListDirty('arrrows');
 }
 async function saveArr(btn){ await busy(btn,t('busy.applying','Applying…'), async()=>{
   const rows=[...document.querySelectorAll('#arrrows .arrrow')].map(r=>{
     const g=k=>{const el=r.querySelector(`[data-k=${k}]`); return el.type==='checkbox'?el.checked:el.value.trim();};
     return { name:g('name'), kind:g('kind'), url:g('url'), apikey:g('apikey'), enabled:g('enabled') };
   }).filter(a=>a.url);
-  await setCfg('arr_instances', rows.length?JSON.stringify(rows):'');
+  if(await setCfg('arr_instances', rows.length?JSON.stringify(rows):'')) clearListDirty('arrrows');
 }); }
 // M22 remote access: URLs + QR codes for this daemon.
 let remoteLoaded=false;
