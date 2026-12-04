@@ -85,14 +85,6 @@ button.qstat-btn{background:transparent;border:1px solid transparent;border-radi
   padding:2px 6px;margin:-2px -6px;min-height:0;font:inherit;color:var(--dim);cursor:pointer;
   transition:background-color .14s ease,border-color .14s ease,color .14s ease}
 button.qstat-btn:hover,button.qstat-btn:focus-visible{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
-button.qstat-btn.burn-on{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
-button.qstat-btn .burnchev{width:12px;height:12px;opacity:.65;transition:transform .16s ease}
-button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
-button.qstat-btn.qfree-alert{padding:2px 8px;margin:-2px 0;border-radius:var(--radius-pill);font-weight:550}
-button.qstat-btn.qfree-alert.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent);border-color:color-mix(in srgb,var(--warn) 38%,transparent)}
-button.qstat-btn.qfree-alert.warn:hover,button.qstat-btn.qfree-alert.warn:focus-visible{color:var(--warn);background:color-mix(in srgb,var(--warn) 22%,transparent);border-color:color-mix(in srgb,var(--warn) 58%,transparent)}
-button.qstat-btn.qfree-alert.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent);border-color:color-mix(in srgb,var(--bad) 38%,transparent)}
-button.qstat-btn.qfree-alert.bad:hover,button.qstat-btn.qfree-alert.bad:focus-visible{color:var(--bad);background:color-mix(in srgb,var(--bad) 22%,transparent);border-color:color-mix(in srgb,var(--bad) 58%,transparent)}
 .qstats button.ghost{margin:0;height:26px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center}
 .qstats button.ghost.iconbtn,#dashview .h3tools button.ghost.iconbtn{width:26px;padding:0;justify-content:center}
 .hsearch{position:relative;display:inline-flex;align-items:center}
@@ -828,3 +820,9 @@ button.whychip:hover .ic,button.whychip:focus-visible .ic{opacity:1}
    (inline display:none in the markup still hides it; JS clears it to ''). */
 #qspace{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #qspace>button{margin:0 !important}
+/* GiB-left sits beside the item count in the Queue heading; the disk's free
+   space is part of the footer summary, after RAM. */
+.card h3 #qleft{font-size:var(--fs-md);font-weight:400}
+.card h3 #qleft::before{content:"\00b7";margin-inline-end:.35em}
+.sysfree.warn{color:var(--warn)}
+.sysfree.bad{color:var(--bad);font-weight:550}

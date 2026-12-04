@@ -279,7 +279,6 @@ input.txt.sm{max-width:120px}
 /* In-the-pool tick. A checkbox says enabled/disabled in the space a word
    would need; the touch rule below re-sizes it to a 22px tap target. */
 .srvon{display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0}
-.srvon input{width:18px;height:18px;accent-color:var(--acc);cursor:pointer}
 .schedrow{display:grid;grid-template-columns:1fr 120px 130px 110px 36px;gap:8px;margin:6px 0}
 .feedrow{display:grid;grid-template-columns:1fr 110px 120px 36px;gap:8px;margin:10px 0 4px}
 .feedrow textarea{grid-column:1/-1;min-height:52px;resize:vertical}
@@ -487,22 +486,23 @@ input.txt.patbad{border-color:var(--warn);background:color-mix(in srgb,var(--war
    a file the wall shares; the down arrow turned over IS the up arrow. */
 .cardmgr .cmup .ic{transform:rotate(180deg)}
 .cardmgr button[disabled]{opacity:.35;cursor:default}
-/* Toggle switches for direct-child boolean settings rows. Scoped to
-   `.set .row > input[type=checkbox]` so list-editor, card-manager and
-   toolbar checkboxes keep their standard box. */
-.set .row>input[type=checkbox]{-webkit-appearance:none;appearance:none;width:36px;height:20px;margin:0;
+/* Toggle switches for direct-child boolean settings rows and server enable
+   toggles. Scoped so list-editor, card-manager and toolbar checkboxes
+   keep their standard box. */
+.set .row>input[type=checkbox],.srvon>input[type=checkbox]{-webkit-appearance:none;appearance:none;width:36px;height:20px;margin:0;
   border-radius:999px;background:var(--surface-2);border:1px solid var(--line);
   position:relative;cursor:pointer;flex:none;transition:background .15s,border-color .15s}
-.set .row>input[type=checkbox]::after{content:"";position:absolute;top:2px;inset-inline-start:2px;
+.set .row>input[type=checkbox]::after,.srvon>input[type=checkbox]::after{content:"";position:absolute;top:2px;inset-inline-start:2px;
   width:14px;height:14px;border-radius:50%;background:var(--dim);
   transition:transform .15s,background .15s}
-.set .row>input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc)}
-.set .row>input[type=checkbox]:checked::after{transform:translateX(16px);background:#fff}
-[dir=rtl] .set .row>input[type=checkbox]:checked::after{transform:translateX(-16px)}
-.set .row>input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.set .row>input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
+.set .row>input[type=checkbox]:checked,.srvon>input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc)}
+.set .row>input[type=checkbox]:checked::after,.srvon>input[type=checkbox]:checked::after{transform:translateX(16px);background:#fff}
+[dir=rtl] .set .row>input[type=checkbox]:checked::after,[dir=rtl] .srvon>input[type=checkbox]:checked::after{transform:translateX(-16px)}
+.set .row>input[type=checkbox]:focus-visible,.srvon>input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.set .row>input[type=checkbox]:disabled,.srvon>input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){
-  .set .row>input[type=checkbox],.set .row>input[type=checkbox]::after{transition:none}
+  .set .row>input[type=checkbox],.set .row>input[type=checkbox]::after,
+  .srvon>input[type=checkbox],.srvon>input[type=checkbox]::after{transition:none}
 }
 /* Per-row undo for staged settings edits. */
 .row-undo{display:inline-flex;align-items:center;justify-content:center;margin-inline-start:6px;

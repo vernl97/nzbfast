@@ -1,7 +1,8 @@
 // High-DPI canvas sizing.
 function fit(cv){
   const r = cv.getBoundingClientRect(), dpr = devicePixelRatio||1;
-  if(cv.width!==r.width*dpr||cv.height!==r.height*dpr){ cv.width=r.width*dpr; cv.height=r.height*dpr; }
+  const pw=Math.round(r.width*dpr), ph=Math.round(r.height*dpr);
+  if(cv.width!==pw||cv.height!==ph){ cv.width=pw; cv.height=ph; }
   const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
   return {ctx,w:r.width,h:r.height};
 }
@@ -28,44 +29,48 @@ function chartDetail(cv){
 // since the last sample, so the chart scrolls continuously instead of
 // jumping once a second. Returns the mapping for overlay drawing.
 function drawArea(cv, data, color, frac=0, floorMax=0){
+  if(!cv) return null;
   const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
   const inBar=!!cv.closest('.hdr-spark');
-  const pad=inBar?2:4;
+  const pad=inBar?2:4, topPad=inBar?6:pad, botPad=pad;
   const n=data.length;
   if(inBar){ const hs=cv.closest('.hdr-speed'); if(hs) hs.classList.toggle('idle',!data.some(v=>v>0.005)); }
   if(n<2){
     if(inBar){
-      ctx.beginPath(); ctx.moveTo(0,h-pad); ctx.lineTo(w,h-pad);
+      ctx.beginPath(); ctx.moveTo(0,h-botPad); ctx.lineTo(w,h-botPad);
       ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke();
     }
     return null;
   }
   const vis=visFit(w,n), s0=Math.max(0,n-vis);    // draw the last `vis` samples
-  const target=Math.max(...data.slice(s0),floorMax,0.001);
+  const safeFloor=Number.isFinite(floorMax)?floorMax:0;
+  const target=Math.max(...data.slice(s0),safeFloor,0.001);
   let max=target;
   if(!MOTION_OFF){
     const d0=cv._dispMax;
-    if(d0==null || target>=d0) max=target;
+    if(!Number.isFinite(d0) || target>=d0) max=target;
     else { max=d0+(target-d0)*0.06; if((max-target)/target<0.002) max=target; }
     cv._dispMax=max;
   }
   const step=w/(vis-1);
-  const x=i=>w-((n-1-i)+frac)*step, y=v=>h-pad-(v/max)*(h-pad*2);
+  const x=i=>w-((n-1-i)+frac)*step, y=v=>h-botPad-(v/max)*(h-topPad-botPad);
   if(inBar){
     ctx.strokeStyle=css('--line'); ctx.lineWidth=1;
-    ctx.beginPath(); ctx.moveTo(0,h-pad+0.5); ctx.lineTo(w,h-pad+0.5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,h-botPad+0.5); ctx.lineTo(w,h-botPad+0.5); ctx.stroke();
   }
   ctx.beginPath(); ctx.moveTo(x(s0),h);
   for(let i=s0;i<n;i++) ctx.lineTo(x(i),y(data[i]));
   ctx.lineTo(x(n-1),h); ctx.closePath();
   const g=ctx.createLinearGradient(0,0,0,h);
-  g.addColorStop(0,color+(inBar?'68':'55')); g.addColorStop(1,color+(inBar?'20':'05'));
+  const hex=/^#[0-9a-f]{6}$/i.test(color);
+  g.addColorStop(0,hex?color+(inBar?'38':'55'):(color||'#4da3ff55'));
+  g.addColorStop(1,hex?color+(inBar?'05':'05'):'transparent');
   ctx.fillStyle=g; ctx.fill();
   ctx.beginPath();
   const padLeft=inBar && x(s0)>0;
   if(padLeft){ ctx.moveTo(0,y(0)); ctx.lineTo(x(s0),y(0)); }
   for(let i=s0;i<n;i++) (i>s0||padLeft)?ctx.lineTo(x(i),y(data[i])):ctx.moveTo(x(i),y(data[i]));
-  ctx.strokeStyle=color; ctx.lineWidth=inBar?1.6:2; ctx.lineJoin='round'; ctx.stroke();
+  ctx.strokeStyle=color; ctx.lineWidth=inBar?1.5:2; ctx.lineJoin='round'; ctx.stroke();
   return {ctx,x,y,w,h,s0};
 }
 // Throughput chart wrapper: area + moving average + high/low watermarks.
@@ -348,6 +353,7 @@ function renderEvTip(){
 }
 // Stacked area of per-provider rates (same right-anchored scroll).
 function drawStacked(cv, rows, frac=0){
+  if(!cv) return;
   const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
   const len=Math.max(...rows.map(k=>provHist[k]?.length||0),0);
   if(len<2) return;
@@ -390,6 +396,7 @@ function drawStacked(cv, rows, frac=0){
 // the shared axis stays readable. Time flows left→right with "now"
 // pinned to the right edge; dim x-ticks every 30 s, y-grid at 25/50/75%.
 function drawLines(cv, series, frac=0){
+  if(!cv) return;
   const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
   const n=Math.max(...series.map(s=>s.data.length),0);
   if(n<2) return;
@@ -452,7 +459,7 @@ function push(arr,v){ arr.push(v); while(arr.length>NMAX) arr.shift(); }
 // whole history rescales when a new session peak appears). All four are
 // UTILIZATION series - everything falls to the baseline when idle.
 const resHist={cpu:[],ram:[],dw:[],net:[]};
-// Did this tick feed them? See the note on burnLive: a history that
+// Did this tick feed them? A history that
 // skips a tick must not be slid by the shared glide, or it saws back
 // and forth forever.
 let resLive=false, provLive=false;
@@ -488,6 +495,8 @@ function drawRes(frac=0){
   setHtml('resLegend',
     stat(css('--p5'),'CPU',`${(H.cpu_pct||0).toFixed(0)}%`,'')+
     stat(css('--p1'),'RAM',fmtBytes(H.rss_bytes||0),H.rss_budget?'/ '+fmtBytes(H.rss_budget)+' '+t('res.budget','budget'):'',ramBar)+
+    (H.disk_total_bytes?stat(css('--p3'),t('res.diskfree','Disk free'),fmtMB((H.disk_free_bytes||0)/1048576),
+      t('queue.free.of','free of')+' '+fmtMB(H.disk_total_bytes/1048576)):'')+
     stat(css('--p4'),t('res.diskwrite','Disk write'),fmtRate(resHist.dw[resHist.dw.length-1]||0),`${t('res.peak','peak')} ${fmtRate(dwScale)}`)+
     stat(css('--p0'),t('res.net','Net'),fmtRate(resHist.net[resHist.net.length-1]||0),`${t('res.peak','peak')} ${fmtRate(netScale)}`));
 }
@@ -566,94 +575,6 @@ function drawHistogram(){
   ctx.textAlign='left';  ctx.fillText('0', 2, h-2);
   ctx.textAlign='right'; ctx.fillText(t('chart.peak','peak')+' '+fmtRate(peak), w-2, h-2);
   ctx.textAlign='left';
-}
-
-// Queue burn-down: GB remaining across the whole queue, sampled per tick
-// while something is downloading - the glide to zero (steps up when new
-// jobs arrive). Cleared when the queue drains so the next run starts fresh.
-//
-// The glide is only honest while the series is GROWING. burnHist is the
-// one history that skips ticks (no sample unless something is actually
-// downloading), and the shared phase slid it forward a slot each frame
-// and snapped it back on every rebase - a sawtooth that ran forever
-// whenever the queue held a stalled row: not empty, so never cleared;
-// nothing downloading, so never extended. `burnLive` says whether this
-// tick fed it, and a frozen series is drawn at phase 0.
-const burnHist=[];
-let burnLive=false;
-// The whole queue's declared size in MiB (the header's `mb`), refreshed
-// every poll: the burn-down's 100%.
-let burnTotal=0;
-function isBurnOpen(){ try{ return localStorage.nzbfastBurnOpen==='1'; }catch(_){ return false; } }
-function syncBurnToggle(){
-  const ql=document.getElementById('qleft');
-  if(!ql) return;
-  const open=isBurnOpen();
-  ql.setAttribute('aria-expanded', open?'true':'false');
-  ql.classList.toggle('burn-on', open);
-}
-function toggleBurnChart(){
-  const next=!isBurnOpen();
-  try{ localStorage.nzbfastBurnOpen=next?'1':'0'; }catch(_){}
-  syncBurnToggle();
-  drawBurn(burnLive?chartFrac:0);
-  if(typeof applyDenseMasonry==='function') applyDenseMasonry();
-}
-function drawBurn(frac=0){
-  const cv=document.getElementById('burnChart');
-  if(!cv) return;
-  if(!isBurnOpen() || burnHist.length<3){ cv.parentElement.style.display='none'; return; }
-  cv.parentElement.style.display='';
-  // WHAT THE HEIGHT MEANS. drawArea scales to the tallest sample in view
-  // when nothing tells it otherwise, and a burn-down has a natural scale
-  // that is not that: the queue's size, with zero (done) at the floor.
-  // Scaled to the window a 213 GiB queue that had shed a few percent drew
-  // as a full-height flat block - "full" while it was half way across the
-  // section - and nothing marked where the end was. So the top of the
-  // chart is the queue's own total (or the biggest the backlog has been
-  // in this run, since finished jobs leave the queue and take their
-  // share of `mb` with them) and the floor is zero, both ruled and named
-  // below: height is the fraction left, and the line reaches the floor
-  // exactly when the queue is done.
-  const top=Math.max(burnTotal,...burnHist);
-  // The scale runs a fifth past the total, so the "all of it" rule sits
-  // below the top edge with the captions in the clear strip above it
-  // instead of on the trace, which rides that rule while the queue is
-  // barely started.
-  const m=drawArea(cv, burnHist, css('--acc2'), frac, top*1.2);
-  if(!m) return;
-  m.ctx.font='9px -apple-system,system-ui,sans-serif'; m.ctx.fillStyle=css('--dim');
-  // Baseline of both captions: just above the total's rule.
-  const ly=Math.max(9,m.y(top)-2);
-  {
-    const {ctx,y,w}=m, y0=y(0), yt=y(top);
-    ctx.save(); ctx.lineWidth=1;
-    // The top of the scale: faint and dashed, it says "this is all of
-    // it".
-    ctx.strokeStyle=css('--line'); ctx.setLineDash([3,3]);
-    ctx.beginPath(); ctx.moveTo(0,yt+0.5); ctx.lineTo(w,yt+0.5); ctx.stroke();
-    // The floor: solid, in the label colour. THIS is where the end is.
-    ctx.setLineDash([]); ctx.strokeStyle=css('--dim');
-    ctx.beginPath(); ctx.moveTo(0,y0+0.5); ctx.lineTo(w,y0+0.5); ctx.stroke();
-    ctx.restore();
-    ctx.textAlign='left';
-    ctx.fillText('0 · '+t('chart.burn.done','done'), 4, y0-3);
-    // The total, on the right of the caption's line; skipped when a
-    // long locale would run the two together.
-    const of=t('chart.burn.of','of {n}',{n:fmtMB(top)});
-    const cap=t('chart.left','{n} left',{n:fmtMB(burnHist[burnHist.length-1])});
-    if(ctx.measureText(cap).width+ctx.measureText(of).width+16<w){
-      ctx.textAlign='right'; ctx.fillText(of, w-4, ly); ctx.textAlign='left';
-    }
-  }
-  // burnHist samples are MiB, the unit `mbleft` arrives in, and fmtMB is
-  // the one thing that turns those into a size a human reads. The caption
-  // used to divide them by 1000 and call the result GB, which is neither
-  // base: 1024 MiB of queue read "1.0 GB left" beside a queue row calling
-  // the same bytes 1.00 GiB. Keeping the unit out of the string and
-  // letting the formatter supply it is the standing rule for every
-  // stat-bearing caption here.
-  m.ctx.fillText(t('chart.left','{n} left',{n:fmtMB(burnHist[burnHist.length-1])}), 4, ly);
 }
 
 // Verify-health timeline: bad PAR2 blocks per download over recent

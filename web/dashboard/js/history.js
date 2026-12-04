@@ -757,10 +757,8 @@ function renderHistory(slots){
     .map(([k])=>`<button class="ghost${k===cur?' on':''}" aria-pressed="${k===cur}"`
       +` onclick="setHistFilter(${jsArg(k)})">${labels[k]} <span class="dim">${count(k)}</span></button>`).join(''));
   // The header's one-click clears appear only when they have work to do -
-  // and each counts what its own sweep will take, which is NOT its
-  // chip's count: the Completed and Failed chips both include the
-  // password-locked rows, and those stay either way (see clearHistDone
-  // and clearHistFailed).
+  // and each counts what its own sweep will take, which excludes
+  // password-locked rows (see clearHistDone and clearHistFailed).
   // Both counters come from the daemon's SEARCH-FILTERED pass (see
   // `history_page`: the facets are taken after the search `continue`),
   // and since 1 Sep 2026 both sweeps carry that search too, so the two
@@ -928,12 +926,15 @@ function renderHistory(slots){
       const stTxt=failed?t('status.Failed','Failed'):needsPw?t('hist.f.locked','Needs password'):t('status.Completed','Completed');
       const sizeTxt=s.bytes!=null?fmtSize(s.bytes):esc(s.size||'');
       let barMeta='';
+      const when=s.completed?histWhen(s,false):'';
+      const whenFull=s.completed?histWhen(s,true):'';
       if(failed&&s.fail_message){
         const reason=firstClause(s.fail_message);
-        barMeta=`<span class="hbar-meta" title="${escA(s.fail_message)}">${esc(reason)}</span>`;
-      }else if(s.completed){
-        const when=histWhen(s,false);
-        if(when) barMeta=`<span class="hbar-meta" title="${escA(histWhen(s,true))}">${esc(when)}</span>`;
+        const txt=when?`${when} \u00b7 ${reason}`:reason;
+        const tip=whenFull?`${whenFull} \u00b7 ${s.fail_message}`:s.fail_message;
+        barMeta=`<span class="hbar-meta" title="${escA(tip)}">${esc(txt)}</span>`;
+      }else if(when){
+        barMeta=`<span class="hbar-meta" title="${escA(whenFull)}">${esc(when)}</span>`;
       }
       const bar=`<div class="qbar hbar ${barCls}"><span class="qbar-txt">${barMeta}<span class="qbar-mid qbar-ctr hbar-st">${esc(stTxt)}</span><span class="qbar-size">${sizeTxt}</span></span></div>`;
       const cls=failed?'fail':(isWarn?'warnrow':'done');

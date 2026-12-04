@@ -663,18 +663,26 @@ function renderSpeedNumber(){
 // targetSpeed, not shownSpeed: the tween is still gliding down for a
 // second after a job ends, and the line should go when the download
 // does, not trail it.
-let lastSessionBytes=0, lastDiskHost=null, lastSysArgs=null;
+let lastSessionBytes=0, lastDiskHost=null, lastSysArgs=null, lastFreeHtml='';
 function paintQueueFree(){
   const ql=document.getElementById('qleft'), qlt=document.getElementById('qleftTxt');
   if(ql && qlt){
     const totLeft=parseFloat(lastQ&&lastQ.mbleft)||0;
+    const runLeft=lastQ&&lastQ.mbleft_runnable!=null?(parseFloat(lastQ.mbleft_runnable)||0):totLeft;
+    const showLeft=runLeft>0?runLeft:totLeft;
     // GiB, like the Size and Left columns under it: the header used to
     // print the same bytes as "10.09 GB" above a row reading "9.40 GiB".
-    qlt.textContent=lastQ?(totLeft>0?fmtMB(totLeft):'0 '+unit('GiB'))+' '+t('queue.left.sfx','left'):'';
+    qlt.textContent=lastQ?(showLeft>0?fmtMB(showLeft):'0 '+unit('GiB'))+' '+t('queue.left.sfx','left'):'';
+    if(lastQ&&runLeft>0&&totLeft>runLeft+0.01){
+      ql.title=`${fmtMB(totLeft)} ${t('queue.left.sfx','left')} (${fmtMB(totLeft-runLeft)} ${t('status.paused','paused')})`;
+    } else {
+      ql.removeAttribute('title');
+    }
   }
-  const qf=document.getElementById('qfree'), qft=document.getElementById('qfreeTxt');
-  if(!qf||!qft) return;
+  // Free space lives in the footer summary, right after RAM; this only
+  // works out the text, tone and tooltip, then asks the summary to repaint.
   const H=lastDiskHost;
+  let txt='', cls='', title='';
   if(H && H.disk_total_bytes){
     const fb=H.disk_free_bytes||0, pct=100*fb/H.disk_total_bytes;
     // bad when the disk cannot hold what is still queued (or is under
@@ -687,23 +695,21 @@ function paintQueueFree(){
     // With nothing queued, nothing is blocked yet: the same low figure is
     // a heads-up (amber), not a fault (red). The hold banner above the
     // list is what speaks when space actually stops a download.
-    let dcls=(fb<25e9||(leftBytes>0&&fb<leftBytes))?'bad':(fb<Math.max(50e9,2*leftBytes)?'warn':'');
-    if(dcls==='bad' && !(leftBytes>0)) dcls='warn';
-    qf.className='qstat qstat-btn '+(dcls||'dim')+' mono'+(dcls?' qfree-alert':'');
+    cls=(fb<25e9||(leftBytes>0&&fb<leftBytes))?'bad':(fb<Math.max(50e9,2*leftBytes)?'warn':'');
+    if(cls==='bad' && !(leftBytes>0)) cls='warn';
     // GiB, the unit of every size in this card, so "left" and "free"
     // compare at a glance.
     const gib=b=>fmtMB(b/1048576);
-    qft.textContent=gib(fb)+' '+t('queue.free.sfx','free')+(dcls?' · '+t('res.lowspace','low space'):'');
-    qf.title=gib(fb)+' '+t('queue.free.of','free of')+' '+gib(H.disk_total_bytes)+' ('+pct.toFixed(1)+'%)'+(H.disk_path?' '+t('queue.free.on','on')+' '+H.disk_path:'');
+    txt=gib(fb)+' '+t('queue.free.sfx','free')+(cls?' · '+t('res.lowspace','low space'):'');
+    title=gib(fb)+' '+t('queue.free.of','free of')+' '+gib(H.disk_total_bytes)+' ('+pct.toFixed(1)+'%)'+(H.disk_path?' '+t('queue.free.on','on')+' '+H.disk_path:'');
   } else if(lastQ && lastQ.diskspace1!=null){
     const freeGB=parseFloat(lastQ.diskspace1)||0;
-    const dcls=freeGB<25?'bad':'';
-    qf.className='qstat qstat-btn '+(dcls||'dim')+' mono'+(dcls?' qfree-alert':'');
-    qft.textContent=t('queue.free','{gb} GB free',{gb:freeGB.toFixed(1)})+(dcls?' · '+t('res.lowspace','low space'):'');
-    qf.title=t('queue.free.title','Free space on the download disk.');
-  } else {
-    qft.textContent='';
+    cls=freeGB<25?'bad':'';
+    txt=t('queue.free','{gb} GB free',{gb:freeGB.toFixed(1)})+(cls?' · '+t('res.lowspace','low space'):'');
+    title=t('queue.free.title','Free space on the download disk.');
   }
+  const html=txt?`<span class="sysfree${cls?' '+cls:''}" title="${escA(title)}">${esc(txt)}</span>`:'';
+  if(html!==lastFreeHtml){ lastFreeHtml=html; if(lastSysArgs) updateSysSummary(...lastSysArgs); }
 }
 function renderSpeedEquiv(){
   const el=document.getElementById('speedEquiv');
@@ -743,10 +749,9 @@ function renderPrefetchNow(){
   el.title = s ? t('hero.prefetch.title','A second download is running on servers the active job cannot use - the green line on the chart. Its progress is banked against the queued job it belongs to.') : '';
 }
 function drawAllCharts(frac){
-  drawSpeed(frac);
-  if(rowOrder.length) drawStacked(document.getElementById('provChart'),rowOrder,provLive?frac:0);
-  drawRes(resLive?frac:0);
-  drawBurn(burnLive?frac:0);
+  try{ drawSpeed(frac); }catch(_){}
+  try{ if(rowOrder.length) drawStacked(document.getElementById('provChart'),rowOrder,provLive?frac:0); }catch(_){}
+  try{ drawRes(resLive?frac:0); }catch(_){}
 }
 // A chart wrapper is sized in CSS, but a canvas BITMAP only catches up
 // inside fit(), which runs in the draw functions. So anything that changes
@@ -789,7 +794,6 @@ function redrawOne(cv){
   switch(cv.id){
     case 'speedChart': drawSpeed(chartFrac); break;
     case 'resChart':   drawRes(chartFrac); break;
-    case 'burnChart':  drawBurn(burnLive?chartFrac:0); break;
     case 'provChart':  if(rowOrder.length) drawStacked(cv, rowOrder, chartFrac); break;
     case 'histChart':  drawHistogram(); break;
     case 'vhChart':    drawVerifyHealth(); break;
@@ -800,8 +804,7 @@ function redrawCanvases(){
   if(redrawQ) return;
   redrawQ=requestAnimationFrame(()=>{
     redrawQ=0;
-    if(visibleWrap('speedChart')||visibleWrap('resChart')||visibleWrap('provChart')
-       ||visibleWrap('burnChart')) drawAllCharts(chartFrac);
+    if(visibleWrap('speedChart')||visibleWrap('resChart')||visibleWrap('provChart')) drawAllCharts(chartFrac);
     if(visibleWrap('histChart')) drawHistogram();
     if(visibleWrap('vhChart')) drawVerifyHealth();
     if(visibleWrap('usageChart')) redrawUsage();
@@ -813,7 +816,7 @@ function redrawCanvases(){
 // the way in, which is wanted anyway: a tab that was resized while in the
 // background has stale bitmaps the moment it is looked at again.
 addEventListener('visibilitychange', ()=>{
-  if(!document.hidden){ redrawQ=0; redrawCanvases(); }
+  if(!document.hidden){ redrawQ=0; redrawCanvases(); if(!MOTION_OFF && !glideOn) startGlide(); }
 });
 // The glide loop. Self-stopping rather than chosen once at load: it exits
 // the moment Movement goes to None (or the OS preference comes on), and
@@ -826,16 +829,18 @@ function startGlide(){
   glideOn=true;
   (function anim(){
     if(MOTION_OFF){ glideOn=false; return; }
-    if(!document.hidden && speedHist.length>1){
-      const raw=Math.min(1,(performance.now()-lastSample)/(PERIOD*1000));
-      chartFrac+=(raw-chartFrac)*0.18;
-      drawAllCharts(chartFrac);
-      // Tween the headline number toward the live value - reads like a
-      // real meter instead of a once-a-second flip.
-      const next=shownSpeed+(targetSpeed-shownSpeed)*0.12;
-      if(Math.abs(next-shownSpeed)>0.005){ shownSpeed=next; renderSpeedNumber(); }
-    }
     requestAnimationFrame(anim);
+    if(!document.hidden && speedHist.length>1){
+      try{
+        const raw=Math.min(1,(performance.now()-lastSample)/(PERIOD*1000));
+        chartFrac+=(raw-chartFrac)*0.18;
+        drawAllCharts(chartFrac);
+        // Tween the headline number toward the live value - reads like a
+        // real meter instead of a once-a-second flip.
+        const next=shownSpeed+(targetSpeed-shownSpeed)*0.12;
+        if(Math.abs(next-shownSpeed)>0.005){ shownSpeed=next; renderSpeedNumber(); }
+      }catch(_){}
+    }
   })();
 }
 startGlide();

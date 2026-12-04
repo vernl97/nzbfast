@@ -944,11 +944,16 @@ function renderQueue(){
     // job's size alone said how big it is but not how much had arrived,
     // which is the figure people look for there. Only for a clean fetch:
     // a stall, a setup step or a pipeline phase keeps its own message.
-    const liveRow=dl&&!tail&&!stall&&!actBar&&!isPaused&&!unpacking&&est.kind==='eta';
+    const rowLeftMb=parseFloat(s.mbleft)||0;
+    const rowEtaSecs=est.kind==='eta'?est.secs
+      :(est.kind==='unknown'&&typeof s.job_bps!=='number'&&mbps>0&&rowLeftMb>0
+        &&live.filter(x=>x.status==='Downloading').length===1
+        ?rowLeftMb*1048576/(mbps*1e6):null);
+    const liveRow=dl&&!tail&&!stall&&!actBar&&!isPaused&&!unpacking&&rowEtaSecs!=null;
     // Bare "2h 49m" - inside a bar that already reads as progress, a
     // trailing "left" was one word more than needed.
     const liveEta=liveRow
-      ?`<span class="qbar-mid qbar-ctr qbar-eta" title="${escA(t('queue.timeleft','{t} left',{t:fmtEta(est.secs)}))}">${fmtEta(est.secs)}</span>`:'';
+      ?`<span class="qbar-mid qbar-ctr qbar-eta" title="${escA(t('queue.timeleft','{t} left',{t:fmtEta(rowEtaSecs)}))}">${fmtEta(rowEtaSecs)}</span>`:'';
     // The bar holds the figures and nothing else: the whyslow verdict
     // and a lagging stage's words sit under the NAME, where the row has
     // width to spare. With them centred in the bar, a live row read as
@@ -956,7 +961,9 @@ function renderQueue(){
     // text for a row that is not fetching still takes the bar's middle
     // (.qbar-mid), since that row has no figures to show there.
     const why=whyChip(s);
-    const lagTxt=pipe.lag?`<span class="qlag"${pipe.lagTip?` title="${escA(pipe.lagTip)}"`:''}>${esc(pipe.lag)}</span>`:'';
+    // The lagging-lane text ("unpacking 16%") repeats the strip under the
+    // bar, so the row no longer prints it; the strip's tooltip keeps the detail.
+    const lagTxt='';
     // A queued job that has not fetched a byte is not "0%": an empty
     // track with a percentage looked exactly like a download stuck at its
     // start. It gets a dashed outline instead of a track - a slot not yet
@@ -980,7 +987,7 @@ function renderQueue(){
     // cut. No second copy where there is no fill edge: a fresh row has
     // no fill, and an indeterminate one is a sweeping band.
     const onFill=fresh||indet?'':`<span class="qbar-txt on-fill" aria-hidden="true">${lblAll}</span>`;
-    return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(displayTitle(s.filename||s.name, s.identity_name, s.arr_title))}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${originGlyph(s.origin)}${ruleBadge(s)}${defer}${pipe.meta}${lagTxt}${why}</div></td>
+    return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${isPaused?' is-paused':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(displayTitle(s.filename||s.name, s.identity_name, s.arr_title))}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${originGlyph(s.origin)}${ruleBadge(s)}${defer}${pipe.meta}${lagTxt}${why}</div></td>
       <td class="qprog"${pipe.tip?` title="${escA(pipe.tip+' \u00b7 '+t('pipe.open','click for the per-stage detail'))}"`:''}><div class="qbar${pipe.cls}${fresh?' is-fresh':''}${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" style="--p:${indet?0:pct}%" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}${pipe.cls?` onclick="event.stopPropagation();togglePipeCard()"`:''}>${fresh?'':'<i></i>'}<span class="qbar-txt">${lblAll}</span>${onFill}${pipe.strips}</div></td>
       <td class="nowrap u-ta-end qacts">${ctl}</td></tr>`+
       // The bar's per-stage detail, right under the row whose bar opened it.

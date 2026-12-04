@@ -1568,6 +1568,7 @@ sndSpdUI(); renderSndEvents();
 document.getElementById('ui_notify').checked=notifyOn && typeof Notification!=='undefined' && Notification.permission==='granted';
 document.getElementById('ui_prov_sort').value=provSortSecs();
 document.getElementById('ui_herohist').checked=heroHist();
+document.getElementById('ui_footsys').checked=footSys();
 loadLookControls();
 document.getElementById('ui_addask').checked=adEnabled();
 const ctEl=document.getElementById('ui_cleantitle'); if(ctEl) ctEl.checked=cleanTitleEnabled();

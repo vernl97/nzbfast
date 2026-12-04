@@ -1220,6 +1220,7 @@ async function api(mode, extra, authKey, post, signal){
   // call, mutating or not - see the session block in `handle_api` for why
   // the rule is not narrowed to a list of modes.
   const hdrs = authHeaders(sent, authKey != null);
+  if (signal && signal.aborted) return fetchFail();
   let r;
   try {
     r = await fetch(`/api?mode=${mode}${extra||''}`,
@@ -1231,7 +1232,7 @@ async function api(mode, extra, authKey, post, signal){
   if (authKey == null && signInIfAsked(j)) return j;
   if (authFail(j) && authKey == null){
     // A dead session's token was refused: retry under the key first.
-    if (sessionLapsed(hdrs)) return api(mode, extra, undefined, post);
+    if (sessionLapsed(hdrs)) return api(mode, extra, undefined, post, signal);
     // A rotation started in this page after this request went out: the
     // refusal is about the key it carried, and the replacement is
     // already on its way. Wait for it rather than putting a modal in
@@ -1240,7 +1241,7 @@ async function api(mode, extra, authKey, post, signal){
     // The key moved on while this was in flight (the rotation above, a
     // silent re-pair, another call's modal): retry under the current one
     // before deciding anybody needs to be asked for anything.
-    if (keyEpoch !== epoch && key !== sent) return api(mode, extra, undefined, post);
+    if (keyEpoch !== epoch && key !== sent) return api(mode, extra, undefined, post, signal);
     // Another surface on this origin already re-paired. localStorage is
     // shared between the dashboard and the wall, but each caches its own
     // copy at load, so a key entered (or minted) in one tab leaves the
@@ -1248,7 +1249,7 @@ async function api(mode, extra, authKey, post, signal){
     const stored = localStorage.nzbfastKey || '';
     if (stored && stored !== sent && stored !== key){
       adoptKey(stored);
-      return api(mode, extra, undefined, post);
+      return api(mode, extra, undefined, post, signal);
     }
     // Stored key refused and a different one arrived on the launch URL:
     // adopt that one and retry before involving the user. This is the
@@ -1258,9 +1259,9 @@ async function api(mode, extra, authKey, post, signal){
     if (urlKey && urlKey !== sent){
       const uk = urlKey; urlKey = '';
       adoptKey(uk);
-      return api(mode, extra, undefined, post);
+      return api(mode, extra, undefined, post, signal);
     }
-    if (await ensureKey(sent)) return api(mode, extra, undefined, post);
+    if (await ensureKey(sent)) return api(mode, extra, undefined, post, signal);
   }
   return j;
 }

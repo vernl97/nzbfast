@@ -268,6 +268,8 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
    at its start, time in its middle, "done / total" at its end - so a
    separate Size and Left column, and a percentage floating above a 9px
    sliver, are gone. */
+#queue{table-layout:fixed}
+@media(min-width:641px){#queue{min-width:520px}body.dense #queue{min-width:320px}}
 #queue th.qprogcol{width:55%}
 /* Same width as #hist th.hacts, so the two bars start and end on one line. */
 #queue th.qactcol{width:var(--actcolw,120px)}
@@ -407,6 +409,10 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
 /* The active row is marked by a stripe at its start, not only by its bar. */
 #queue tbody tr.qrow.is-active>td:first-child{box-shadow:inset 2px 0 0 var(--acc)}
 [dir=rtl] #queue tbody tr.qrow.is-active>td:first-child{box-shadow:inset -2px 0 0 var(--acc)}
+/* Paused rows stay quiet until hovered so active/queued items scan first. */
+#queue tbody tr.qrow.is-paused td.qname .qnameline{color:var(--dim)}
+#queue tbody tr.qrow.is-paused td.qname .qmeta{opacity:.75}
+#queue tbody tr.qrow.is-paused:hover td.qname .qnameline{color:var(--fg)}
 /* Row actions: pause, ⋯ (force, move up/down) and remove - borderless
    until hovered, like icon buttons, so three of them on every row read
    as a quiet column and not a toolbar per row. */

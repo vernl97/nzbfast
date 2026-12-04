@@ -1,4 +1,5 @@
 let ticking=false;
+let activePollAbort=null, activePollAt=0;
 // Idle auto-compaction state (see the .idlecompact CSS). Sixty seconds of
 // nothing downloading squashes the two chart cards; the first live sample
 // restores them instantly. The Dense preset is already tight, so it is
@@ -450,6 +451,7 @@ async function tick(){
   // for good: every later tick returned above and the graph froze until a
   // reload. Abort it so the finally below always runs.
   const pollAbort=new AbortController();
+  activePollAbort=pollAbort; activePollAt=Date.now();
   const pollTimer=setTimeout(()=>pollAbort.abort(), 15000);
   // Cheap: a handful of localStorage reads and a string compare, and it
   // repaints only on a change. See `watchPresetState`.
@@ -661,20 +663,9 @@ async function tick(){
     // the last row's own figure. renderQueue() already filters this way
     // for the per-row ETAs; the two must not disagree - which is why
     // `mbleft_runnable` is summed with exactly that filter daemon-side.
-    const runLeft=parseFloat(q.mbleft_runnable)||0;
-    // Burn-down samples only while downloading; a drained queue resets it.
-    burnLive = q.slots.some(s=>s.status==='Downloading');
-    // MiB, as `mbleft` arrives; the caption formats them. The chart's
-    // scale is the queue's own total (`mb`, same unit, whole queue), kept
-    // in burnTotal - see drawBurn for why the top is not the window max.
-    // TODO 200: a queue holding only finishing rows is not a frozen
-    // download - "0.00 MiB left" over a flat line read as download
-    // trouble on a job whose download was over. Drop the series, as an
-    // empty queue does; a paused or held queue keeps its frozen chart.
-    burnTotal=parseFloat(q.mb)||0;
-    if(burnLive) push(burnHist, totLeft);
-    else if(!qCount(q)||(totLeft<=0&&q.slots.length&&q.slots.every(isTail))) burnHist.length=0;
-    if(MOTION_OFF) drawBurn(0);
+    const runLeft=q.mbleft_runnable!=null
+      ? (parseFloat(q.mbleft_runnable)||0)
+      : (q.slots||[]).reduce((a,s)=>a+((s.status==='Downloading'||s.status==='Queued')?(parseFloat(s.mbleft)||0):0),0);
     document.title = (mbps>0 && !paused) ? `${fmtRate(mbps)} · nzbfast`
       : (qCount(q)? 'nzbfast · '+(paused?t('status.paused','paused')
         : tailNow?tStatus(tailNow.status):t('status.idle','idle')) : 'nzbfast');
@@ -866,6 +857,6 @@ async function tick(){
       +`<button class="ghost mini" onclick="tick()">${esc(t('status.daemonDown.now','try now'))}</button>`);
     syncHeroActive();
     if(!wasOffline){ wasOffline=true; snd('conn', false); say('conn',t('say.connLost','Connection to nzbfast lost.')); }
-  }finally{ clearTimeout(pollTimer); ticking=false; }
+  }finally{ clearTimeout(pollTimer); activePollAbort=null; ticking=false; }
 }
 

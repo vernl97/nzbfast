@@ -750,16 +750,13 @@ pub fn history_page(d: &Daemon, q: &HistQuery, summary: bool) -> (Vec<Value>, us
             sab_history_status(&j)
         };
         all += 1;
-        if pub_failed {
-            failed += 1;
-            if !j.password_required {
-                clearable_failed += 1;
-            }
-        } else if !j.password_required {
-            done += 1;
-        }
         if j.password_required {
             locked += 1;
+        } else if pub_failed {
+            failed += 1;
+            clearable_failed += 1;
+        } else {
+            done += 1;
         }
         // `clearable` is what "Clear completed" would sweep, so it has to
         // agree with `plan_history_delete`'s own `value=completed` rule -
@@ -774,7 +771,7 @@ pub fn history_page(d: &Daemon, q: &HistQuery, summary: bool) -> (Vec<Value>, us
             Some("done") if j.state != JobState::Completed || pub_failed || j.password_required => {
                 continue;
             }
-            Some("failed") if !pub_failed => continue,
+            Some("failed") if !pub_failed || j.password_required => continue,
             Some("locked") if !j.password_required => continue,
             _ => {}
         }

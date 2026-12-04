@@ -11,7 +11,13 @@ queueMicrotask(tick); setInterval(()=>{
   if(!document.hidden) tick();
   else if(++slowTick>=5){ slowTick=0; tick(); }
 }, PERIOD*1000);
-addEventListener('visibilitychange', ()=>{ if(!document.hidden) tick(); });
+addEventListener('visibilitychange', ()=>{
+  if(document.hidden) return;
+  if(ticking && activePollAbort && !keyPrompt && Date.now()-activePollAt>2000){
+    activePollAbort.abort();
+    setTimeout(tick, 0);
+  } else tick();
+});
 // Same fan-out as a grip drag, so a resize cannot leave one chart
 // fitted and another stretched. Includes the usage chart, which was
 // missing here and stayed stretched after every window resize.
@@ -200,10 +206,18 @@ function effectiveServerMax(sv){
   const cap=sv.capped;
   return (cap&&cap.granted_hi>0&&cap.granted_hi<cfgN)?cap.granted_hi:cfgN;
 }
+// Footer CPU / RAM / free-space readout. On by default; browser-local like
+// the other Interface preferences.
+function footSys(){ return localStorage.nzbfastFootSys!=='0'; }
+function setFootSys(on){
+  localStorage.nzbfastFootSys = on?'1':'0';
+  if(lastSysArgs) updateSysSummary(...lastSysArgs);
+}
 function updateSysSummary(H, servers, srefs, agg){
   lastSysArgs=[H, servers, srefs, agg];
   const bar=document.getElementById('sysBar'), sum=document.getElementById('sysSummary');
   if(!bar||!sum) return;
+  if(!footSys()){ bar.style.display='none'; return; }
   const rc=document.getElementById('rescard'), pc=document.getElementById('provcard');
   const rHidden=rc&&rc.classList.contains('userhidden'), pHidden=pc&&pc.classList.contains('userhidden');
   const hasHost=!!H && !rHidden;
@@ -214,6 +228,7 @@ function updateSysSummary(H, servers, srefs, agg){
   if(hasHost){
     parts.push(`CPU ${(H.cpu_pct||0).toFixed(0)}%`);
     parts.push(`RAM ${fmtBytes(H.rss_bytes||0)}`);
+    if(lastFreeHtml) parts.push(lastFreeHtml);
   }
   if(hasProv && servers && servers.length){
     if(servers.length===1){
@@ -1895,7 +1910,6 @@ function initLayout(){
 applyCardArrangement();
 initLayout();
 applySpeedPos();
-syncBurnToggle();
 // Not inside initLayout: on a touch pointer that returns early, and the
 // Settings row still has to be hidden rather than left offering a mode
 // with no controls behind it.

@@ -343,10 +343,9 @@ __NZBFAST_UI_SIGNOUT__
 
 <div class="card" id="queueCard">
   <h3 data-i18n="queue.title">Queue <span class="dim mono" id="qcount"></span>
+<span class="dim mono" id="qleft"><span id="qleftTxt"></span></span>
+
 <span class="qstats" id="qstats">
-  <button type="button" class="qstat qstat-btn dim mono" id="qleft" onclick="toggleBurnChart()" aria-expanded="false"
-    title="What is still to download across the whole queue - click to show or hide the burn-down chart"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg><span id="qleftTxt"></span><svg class="ic burnchev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
-  <button type="button" class="qstat qstat-btn dim mono" id="qfree" onclick="goSetting('disk')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drive"/></svg><span id="qfreeTxt"></span></button>
   <!-- GitHub #97: search the WHOLE queue, not the page on screen. -->
   <span class="hsearch" id="qSearchWrap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><input id="qSearch" class="mini" type="search" data-i18n-placeholder="queue.search" data-i18n-aria="queue.search" placeholder="search queue…" aria-label="search queue…"
     oninput="setQSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';setQSearch('')}"
@@ -360,7 +359,6 @@ __NZBFAST_UI_SIGNOUT__
     title="Remove every download from the queue. Nothing is deleted from disk." aria-label="Clear queue"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg><span class="sr-only" data-i18n="queue.clear">Clear queue</span></button>
 </span>
 </h3>
-  <div class="chartwrap" style="height:52px;margin-bottom:8px;display:none"><canvas id="burnChart" data-i18n-title="queue.burn.title" title="What is still to download across the whole queue - the burn-down to zero"></canvas></div>
   <div id="qspace" class="warn" style="display:none;font-size:var(--fs-sm);margin-bottom:8px"></div>
   <!-- U8: no blanket dim - each row classes itself (warn for a real
        failure, dim for the housekeeping notes), same family as the
@@ -1668,6 +1666,8 @@ __NZBFAST_UI_SIGNOUT__
   <div class="setsub" data-i18n="set.sub.ui.layout">Layout &amp; customization</div>
   <div class="row"><label data-i18n="set.ui.herohist">Speed distribution bars</label>
     <input type="checkbox" id="ui_herohist" onchange="setHeroHist(this.checked)"></div>
+  <div class="row"><label data-i18n="set.ui.footsys">Show system stats and server in footer</label>
+    <input type="checkbox" id="ui_footsys" onchange="setFootSys(this.checked)"></div>
   <!-- §6b: the card manager. Every operation here already existed -
        hideCard, moveCard - but only ever behind a
        drag handle and two icon buttons that LAYOUT_EDIT switches off on

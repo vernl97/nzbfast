@@ -856,7 +856,16 @@ function qRowMenu(e, id, canForce, canUp, canDown, isActive){
     }
     if(parts.length) parts.push('<hr>');
   }
+  const curPrio=((lastQ&&lastQ.slots)||[]).find(x=>x.nzo_id===id)?.priority||'';
+  const prioMap={
+    Force:t('prio.force','Force'),
+    High:t('prio.high','High'),
+    Normal:t('prio.normal','Normal'),
+    Low:t('prio.low','Low'),
+  };
+  const prioNow=prioMap[curPrio]?`: ${esc(prioMap[curPrio])}`:'';
   parts.push(
+    it(`onclick="event.stopPropagation();qPrioMenu(event,${jsArg(id)})"`,`${svgIc('bolt')}&nbsp; ${esc(t('drawer.priority','Priority'))}${prioNow}&nbsp;${svgIc('chevron-right')}`),
     it(`onclick="closeMenu();queueCat(${jsArg(id)})"`,`${svgIc('folder')}&nbsp; ${t('menu.changecat','Change category…')}`),
     it(`onclick="closeMenu();unlockJob(${jsArg(id)})"`,`${svgIc('key')}&nbsp; ${t('drawer.pw.set','Set password')}`),
     it(`onclick="closeMenu();dlNzb(${jsArg(id)})"`,`${svgIc('dl')}&nbsp; ${t('drawer.getnzb','Download .nzb')}`),
@@ -871,6 +880,27 @@ function qRowMenu(e, id, canForce, canUp, canDown, isActive){
   placeMenu(m, e, btn);
   if(btn){ menuOpener=btn; m.querySelector('button:not([disabled])')?.focus(); }
   return false;
+}
+
+function qPrioMenu(e, id){
+  const m=document.getElementById('ctxmenu'); if(!m) return;
+  const cur=((lastQ&&lastQ.slots)||[]).find(x=>x.nzo_id===id)?.priority||'';
+  const prios=[
+    [2,'Force',t('prio.force','Force')],
+    [1,'High',t('prio.high','High')],
+    [0,'Normal',t('prio.normal','Normal')],
+    [-1,'Low',t('prio.low','Low')],
+  ];
+  m.innerHTML=`<button type="button" disabled>${esc(t('drawer.priority','Priority'))}</button>`
+    +prios.map(([v,n,l])=>`<button type="button" role="menuitemradio" aria-checked="${cur===n?'true':'false'}" onclick="closeMenu();setPrio(${jsArg(id)},${v})">${cur===n?'✓':'\u2007'}&nbsp; ${esc(l)}</button>`).join('');
+  const vw=document.documentElement.clientWidth || innerWidth;
+  const vh=document.documentElement.clientHeight || innerHeight;
+  const x=parseFloat(m.style.left)||8, y=parseFloat(m.style.top)||8;
+  m.style.left=Math.max(8,Math.min(x, vw-m.offsetWidth-8))+'px';
+  m.style.top=Math.max(8,Math.min(y, vh-m.offsetHeight-8))+'px';
+  if(e.detail===0 || menuOpener){
+    (m.querySelector('[aria-checked="true"]') || m.querySelector('button:not([disabled])'))?.focus();
+  }
 }
 
 // Where a menu lands. A keyboard-fired open carries no pointer position:

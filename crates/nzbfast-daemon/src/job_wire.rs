@@ -269,7 +269,6 @@ pub fn job_json(j: &Job) -> Value {
         "identity_name": j.identity_name,
         "identity_imdb": j.identity_imdb,
         "identity_src": j.identity_src,
-        "arr_title": j.arr_title,
         "auto_retry_at": j.auto_retry_at,
         "auto_retry_why": j.auto_retry_why,
         "pp_params": j.pp_params,
@@ -310,6 +309,9 @@ pub fn job_json(j: &Job) -> Value {
     // only when set, so an ordinary record carries no new key.
     if !j.unlock_cause.is_empty() {
         v["unlock_cause"] = json!(j.unlock_cause);
+    }
+    if !j.arr_title.is_empty() {
+        v["arr_title"] = json!(j.arr_title);
     }
     v
 }
