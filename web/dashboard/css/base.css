@@ -328,8 +328,8 @@ button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)
 /* Press acknowledgment: the press itself must land instantly even when
    the action's round-trip takes a moment. */
 button,select{transition:transform .06s,filter .1s}
-button:active:not(:disabled){transform:scale(.94);filter:brightness(1.35)}
-select:active{filter:brightness(1.3)}
+button:active:not(:disabled){transform:scale(.985);filter:brightness(1.05)}
+select:active{filter:brightness(1.05)}
 button.mini{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:22px;min-width:24px;padding:0 6px;font-size:var(--fs-sm);line-height:1.2;margin-inline-start:4px;vertical-align:middle}
 button.mini .ic{vertical-align:0}
 /* Demoted, never removed: an action the daemon says is unlikely to help
@@ -399,7 +399,7 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
 #stopped p{margin:0 0 10px;color:var(--dim);font-size:var(--fs-md);line-height:1.6}
 #stopped code{background:var(--surface-2);padding:2px 6px;border-radius:var(--radius-sm);font-size:var(--fs-sm)}
 #ctxmenu hr{border:none;border-top:1px solid var(--line);margin:4px 6px}
-.clickflash{animation:clickflash .3s ease-out}
+.clickflash{animation:clickflash .18s ease-out}
 
 /* ---- No layout shift on state change ----------------------------------
    Three global guards, so a value or a state flipping never moves its

@@ -1,7 +1,7 @@
 /* Native-feel: views fade+rise in. */
 .viewanim{animation:viewin .22s ease}
 @keyframes viewin{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-@keyframes clickflash{0%{box-shadow:0 0 0 3px var(--acc);filter:brightness(1.4)}100%{box-shadow:0 0 0 7px rgba(0,0,0,0)}}
+@keyframes clickflash{0%{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent);filter:brightness(1.05)}100%{box-shadow:0 0 0 3px transparent}}
 /* Sections, not cards. Every block sits on the page itself: a hairline
    above, its heading, its content - no fill, border, radius or shadow.
    A box around everything says nothing about any one thing, and the

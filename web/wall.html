@@ -599,9 +599,9 @@ button.act:hover{filter:brightness(1.1)}
 button.act:disabled{opacity:.35;cursor:default;pointer-events:none}
 /* Press acknowledgment (matches the dashboard). */
 button{transition:transform .06s,filter .1s}
-button:active:not(:disabled){transform:scale(.94);filter:brightness(1.35)}
-.clickflash{animation:clickflash .3s ease-out}
-@keyframes clickflash{0%{box-shadow:0 0 0 3px var(--acc);filter:brightness(1.4)}100%{box-shadow:0 0 0 7px rgba(0,0,0,0)}}
+button:active:not(:disabled){transform:scale(.985);filter:brightness(1.05)}
+.clickflash{animation:clickflash .18s ease-out}
+@keyframes clickflash{0%{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent);filter:brightness(1.05)}100%{box-shadow:0 0 0 3px transparent}}
 /* ---- fix-match panel (M16) ---- */
 #fixpanel{border-top:1px solid var(--line);margin:14px 24px 0;padding:14px 0 4px}
 #fixpanel h4{margin:0 0 8px;font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
