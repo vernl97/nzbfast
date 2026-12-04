@@ -52,7 +52,6 @@ if(LOCALE!=='en'){
     // leaves a screen reader announcing English on a translated page.
     const restamp=(sel,txt)=>document.querySelectorAll(sel).forEach(el=>{ el.title=txt; el.setAttribute('aria-label',txt); });
     restamp('.draghandle', t('layout.drag.title','move this card: drag it, or press the up and down arrow keys'));
-    restamp('.carddense', t('layout.dense.title','compact this card: same figures, less space'));
     restamp('.cardhide', t('layout.hide.title','hide this card: bring it back from the Hidden bar at the bottom, or Settings → Interface → Reset layout'));
     restamp('.chgrip', t('chart.resize','Drag to make this chart taller or shorter'));
     restamp('.cardgrip[data-wired]', t('card.grip','Drag to make this list shorter or taller'));

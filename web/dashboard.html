@@ -687,7 +687,6 @@ __NZBFAST_UI_SIGNOUT__
   <div class="row"><label data-i18n="set.look.density">Spacing</label>
     <select class="sel u-mw-200px" id="s_density" onchange="setLook('Density',this.value)">
       <option value="comfortable" data-i18n="set.look.density.mid">Comfortable</option>
-      <option value="compact" data-i18n="set.look.density.compact">Compact</option>
       <option value="spacious" data-i18n="set.look.density.spacious">Spacious</option>
     </select></div>
   <div class="row"><label data-i18n="hero.throughput">Throughput<span class="hint">show live speed and sparkline in the top menu bar, or in a separate card on the dashboard</span></label>
@@ -1733,10 +1732,8 @@ __NZBFAST_UI_SIGNOUT__
   <div class="setsub" data-i18n="set.sub.ui.layout">Layout &amp; customization</div>
   <div class="row"><label data-i18n="set.ui.herohist">Speed distribution bars</label>
     <input type="checkbox" id="ui_herohist" onchange="setHeroHist(this.checked)"></div>
-  <div class="row"><label data-i18n="set.ui.compact">Compact mode</label>
-    <input type="checkbox" id="uiCompact" onchange="setUiCompact(this.checked)"></div>
   <!-- §6b: the card manager. Every operation here already existed -
-       hideCard, toggleCardDensity, moveCard - but only ever behind a
+       hideCard, moveCard - but only ever behind a
        drag handle and two icon buttons that LAYOUT_EDIT switches off on
        any coarse pointer or any window at or under 640px, so on a phone
        or a tablet the dashboard could not be arranged at all. This is

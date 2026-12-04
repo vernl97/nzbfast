@@ -153,6 +153,12 @@ select.ctl:focus{outline:1px solid var(--acc)}
 #queueCard.is-empty #queue thead,#histCard.is-empty #hist thead{display:none}
 #queueCard.is-empty #qSearch,#histCard.is-empty #histFilter,#histCard.is-empty #histSearch{display:none}
 #queueCard.is-empty #queue td,#histCard.is-empty #hist td{border:0;padding:4px 2px}
+/* A list's one-line message (empty queue, empty history, no search
+   match) is read like the names it stands in for, so it stays at body
+   size: the compact density and the phone table both drop rows to 12px,
+   which left "Nothing downloading" a step smaller than the History line
+   under it. */
+#queue td[colspan],#hist td[colspan]{font-size:var(--fs-md)}
 /* Empty History collapses to one quiet line: title, then the hint beside it. */
 /* baseline, not center: the scroller below carries a few px of empty
    space under its table, so centring the two boxes left the sentence

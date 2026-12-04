@@ -1567,7 +1567,6 @@ if(typeof speechSynthesis!=='undefined') speechSynthesis.onvoiceschanged=fillVoi
 sndSpdUI(); renderSndEvents();
 document.getElementById('ui_notify').checked=notifyOn && typeof Notification!=='undefined' && Notification.permission==='granted';
 document.getElementById('ui_prov_sort').value=provSortSecs();
-document.getElementById('uiCompact').checked=uiCompact();
 document.getElementById('ui_herohist').checked=heroHist();
 loadLookControls();
 document.getElementById('ui_addask').checked=adEnabled();

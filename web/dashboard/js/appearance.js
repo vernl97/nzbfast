@@ -127,8 +127,6 @@ function setLook(key, value){
   if(key==='Density'){
     if(value==='comfortable'){ localStorage.removeItem('nzbfastDensity'); r.removeAttribute('data-density'); }
     else { localStorage.setItem('nzbfastDensity', value); r.setAttribute('data-density', value); }
-    // Keep the older boolean in step: the per-card ▤ override reads it.
-    localStorage.uiCompact = value==='compact' ? '1' : '0';
     applyDensity();
   } else if(value){ localStorage.setItem('nzbfast'+key, value); r.setAttribute('data-'+attr, value); }
   else { localStorage.removeItem('nzbfast'+key); r.removeAttribute('data-'+attr); }
@@ -181,7 +179,7 @@ function paletteSwatch(){
 // Reflect what is stored, so the card always shows the truth.
 function loadLookControls(){
   const g=id=>document.getElementById(id);
-  if(g('s_density')) g('s_density').value=localStorage.nzbfastDensity||'comfortable';
+  if(g('s_density')) g('s_density').value=localStorage.nzbfastDensity==='spacious'?'spacious':'comfortable';
   if(g('s_speedpos')) g('s_speedpos').value=speedPos();
   if(g('s_fillgaps')) g('s_fillgaps').checked=layoutPrefs().balance===true;
   for(const [key,attr] of Object.entries(LOOK_ATTRS)){

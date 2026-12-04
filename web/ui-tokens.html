@@ -72,7 +72,8 @@
       if(cv&&/^#[0-9a-f]{6}$/i.test(cv)){ r.style.setProperty(C[a],cv); r.setAttribute('data-'+a,'1'); }
     }
     var d=localStorage.getItem('nzbfastDensity');
-    if(d==='compact'||d==='spacious') r.setAttribute('data-density',d);
+    // "compact" was a choice once; it is gone, so a stored one reads as the default.
+    if(d==='spacious') r.setAttribute('data-density',d);
   }catch(e){/* private mode, or a corrupt value: keep the defaults */}
 })();
 

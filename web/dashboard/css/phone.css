@@ -83,6 +83,11 @@
      the name flows beside it rather than under it. */
   #queue td.selcol,#hist td.selcol{display:inline-block;float:inline-start;padding:2px 8px 0 0}
   #queue td:nth-child(2),#hist td:nth-child(2),#idx td:first-child{display:block;padding:0 0 3px;font-size:var(--fs-md)}
+  /* The one-line message of an empty list is the colspan cell, which is
+     also the row's last cell: the action-column rule above right-aligned
+     it, and the stacked-row divider drew a line over it. */
+  #queue tbody td[colspan],#hist tbody td[colspan]{text-align:start}
+  #queueCard.is-empty #queue tbody tr,#histCard.is-empty #hist tbody tr{border:0}
   #queue td:nth-child(3)::before{content:var(--lbl-size,"size ");color:var(--dim)}
   #queue td:nth-child(4)::before{content:var(--lbl-left,"left ")}
   #queue td:nth-child(5)::before{content:var(--lbl-eta,"eta ");color:var(--dim)}

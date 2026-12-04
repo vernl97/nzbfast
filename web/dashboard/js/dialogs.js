@@ -902,7 +902,6 @@ function cardMenu(e, id, anchor){
   m.innerHTML=
     it(`${noUp?'disabled ':''}onclick="cardMove(${jsArg(id)},-1)"`,`↑&nbsp; ${t('layout.menu.up','Move up')}`)+
     it(`${noDown?'disabled ':''}onclick="cardMove(${jsArg(id)},1)"`,`↓&nbsp; ${t('layout.menu.down','Move down')}`)+
-    it(`onclick="toggleCardDensity(${jsArg(id)})"`,`▤&nbsp; ${t('layout.menu.dense','Compact')}`)+
     (grip?it(`onclick="cardResize(${jsArg(id)})"`,`↕&nbsp; ${t('layout.menu.resize','Resize')}`):'')+
     stackIt+
     `<hr>`+it(`onclick="hideCard(${jsArg(id)},true)"`,`✕&nbsp; ${t('layout.menu.hide','Hide')}`)+

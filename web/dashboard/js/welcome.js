@@ -224,11 +224,9 @@ const presetName=w=> w==='classic'?t('set.look.classic','Classic')
 function applyPreset(which){
   const classic = which==='classic', dense = which==='dense';
   setTheme(classic?'light':'auto');
-  setUiCompact(classic||dense);
   setDense(dense);
-  // Both settings controls exist whether or not Settings is open; keep
-  // them honest so flipping views never shows a stale checkbox.
-  const cb=document.getElementById('uiCompact'); if(cb) cb.checked=classic||dense;
+  // The settings control exists whether or not Settings is open; keep
+  // it honest so flipping views never shows a stale value.
   const st=document.getElementById('s_theme'); if(st) st.value=classic?'light':'auto';
   LOOK_CARDS.filter(id=>document.getElementById(id))
     .forEach(id=>hideCard(id, classic || (dense && (id==='setupCard'||id==='benchCard'))));

@@ -1,20 +1,19 @@
 let ticking=false;
 // Idle auto-compaction state (see the .idlecompact CSS). Sixty seconds of
 // nothing downloading squashes the two chart cards; the first live sample
-// restores them instantly. The user's own density choices win: a global
-// compact mode or a per-card ▤ means we keep our hands off that card.
+// restores them instantly. The Dense preset is already tight, so it is
+// left alone.
 let idleSince=0;
 function updateIdleCompact(downloading){
   if(downloading) idleSince=0;
   else if(!idleSince) idleSince=Date.now();
   const resOn = !downloading && (Date.now()-idleSince>=60_000);
   let changed=false;
-  const dens=layoutPrefs().density;
   for(const id of ['heroCard','rescard']){
     const c=document.getElementById(id); if(!c) continue;
     // Compact the top hero immediately when idle so Queue rises above the fold;
     // keep the 60s hysteresis for Resources.
-    const want = (id==='heroCard' ? !downloading : resOn) && !uiCompact() && dens[id]!=='compact';
+    const want = (id==='heroCard' ? !downloading : resOn) && !uiCompact();
     if(c.classList.contains('idlecompact')!==want){
       c.classList.toggle('idlecompact', want); changed=true;
     }

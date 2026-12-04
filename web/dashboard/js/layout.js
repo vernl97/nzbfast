@@ -195,33 +195,17 @@ try{ localStorage.removeItem('nzbfastSysOpen'); }catch(_){}
 function saveLayoutPrefs(p){ localStorage.layoutPrefs=JSON.stringify(p); }
 function resetLayout(){ delete localStorage.layoutPrefs; try{ localStorage.removeItem('nzbfastSysOpen'); }catch(_){} toast(t('toast.layoutReset','Layout reset.')); setTimeout(()=>location.reload(), 300); }
 
-// §12a density. Two ways in, one class out: a global "compact mode"
-// (Settings → Interface, this browser) and a per-card ▤ override that
-// wins for that card. Compact drops padding/labels, never figures - the
-// ask was "still see every pertinent number in a tiny window", not
-// "show less". Charts pick their own level of detail from their measured
-// height (chartDetail), so a chart dragged bigger genuinely shows more.
-function uiCompact(){ return localStorage.uiCompact==='1'; }
-function setUiCompact(on){ localStorage.uiCompact=on?'1':'0'; applyDensity(); }
-// The Dense preset's one flag (see body.dense in the stylesheet). Kept
-// separate from uiCompact on purpose: compact is a spacing choice that
-// works on any layout, dense is a layout choice that requires compact -
-// the preset sets both, and Classic/Full clear this one.
+// §12a density. There is no compact setting any more - neither the
+// global "Compact mode" nor the per-card ▤. Without card boxes it only
+// shrank one section's text and spacing against its neighbours, which
+// read as a misalignment rather than a choice. The tight spacing lives
+// on as part of the Dense preset alone (body.compact is still what the
+// dense stylesheet sits on); a stored uiCompact or per-card density from
+// before is ignored.
+function uiCompact(){ return uiDense(); }
+// The Dense preset's one flag (see body.dense in the stylesheet).
 function uiDense(){ return localStorage.uiDense==='1'; }
 function setDense(on){ localStorage.uiDense=on?'1':'0'; applyDensity(); }
-function toggleCardDensity(id){
-  // History's ▤ toggles how MUCH is listed, not how tightly it is
-  // padded. Padding was all it ever did there, which on a card whose
-  // height is 17 rows of table is a rounding error - the tester who
-  // asked for this measured it as "doesn't make much of a difference".
-  if(id==='histCard'){ setHistExpanded(!histExpanded()); return; }
-  const p=layoutPrefs();
-  if(p.density[id]==='compact') delete p.density[id]; else p.density[id]='compact';
-  saveLayoutPrefs(p);
-  applyDensity();
-  renderCardMgr();
-  dismissLayoutTip();          // they found it; stop explaining it
-}
 // One-time pointer at the card controls. Shown only to someone who has
 // not arranged anything yet: a saved card order, a hidden card or a
 // compacted one is proof its owner already found the handles. chartH
@@ -765,17 +749,6 @@ function applyDensity(){
   document.body.classList.toggle('compact', uiCompact());
   document.body.classList.toggle('dense', uiDense());
   applyDenseMasonry();
-  const p=layoutPrefs();
-  // The hero takes the per-card override like everyone else - it is not
-  // movable, but its density is the user's (see manageableCards).
-  const hero=document.getElementById('heroCard');
-  const dcards=movableCards(); if(hero) dcards.unshift(hero);
-  dcards.forEach(c=>{
-    const on=p.density[c.id]==='compact';
-    c.classList.toggle('compact', on);
-    const b=c.querySelector('.carddense');
-    if(b){ b.classList.toggle('on', on); b.setAttribute('aria-pressed', on?'true':'false'); }
-  });
   // Padding changes the box the canvases live in, so redraw AFTER the
   // browser has laid the new sizes out - fit() re-measures every frame.
   // redrawCanvases already defers to a frame of its own.
@@ -987,13 +960,6 @@ function manageableCards(){
   if(hero) mcards.unshift(hero);
   return mcards;
 }
-// History's density button means "list fewer rows", not "less padding"
-// (see toggleCardDensity), so its state lives somewhere else. Reading it
-// through one helper is what stops the box showing unticked on a card
-// that is in fact compacted.
-function cardCompacted(id){
-  return id==='histCard' ? !histExpanded() : layoutPrefs().density[id]==='compact';
-}
 function cmBtn(card, dir){
   const b=document.createElement('button');
   b.className='ghost mini '+(dir<0?'cmup':'cmdn');
@@ -1049,10 +1015,7 @@ function renderCardMgr(){
     ctl.append(
       cmBox(c,'show',!hidden,t('set.ui.cards.show','Show'),
         t('set.ui.cards.showcard','Show {card}',{card:cardLabel(c)}),
-        on=>hideCard(c.id,!on)),
-      cmBox(c,'compact',cardCompacted(c.id),t('set.ui.cards.compact','Compact'),
-        t('set.ui.cards.compactcard','Compact {card}',{card:cardLabel(c)}),
-        ()=>toggleCardDensity(c.id)));
+        on=>hideCard(c.id,!on)));
     const up=cmBtn(c,-1), dn=cmBtn(c,1);
     up.disabled = hidden || i<=0;
     dn.disabled = hidden || i<0 || i>=seq.length-1;
@@ -1153,8 +1116,6 @@ function histRows(){ return HIST_ROWS; }
 function histExpanded(){ return !!layoutPrefs().histExpanded; }
 function setHistExpanded(on){
   const p=layoutPrefs(); p.histExpanded=!!on; saveLayoutPrefs(p);
-  const b=document.querySelector('#histCard .carddense');
-  if(b){ b.classList.toggle('on',!on); b.setAttribute('aria-pressed', on?'false':'true'); }
   // The window size changed - refetch it from the store.
   histLimitOverride=0;
   dashHRev=0; renderHistory(); tick();
@@ -1669,19 +1630,10 @@ function applyCardArrangement(){
 // LAYOUT_EDIT. Mouse-dragging a card inside a page that scrolls under
 // your finger is a genuinely bad control on touch; the answer is the
 // card manager in Settings, not this code running there.
-// The two card tools every hideable card carries, shared between the
-// movable-card loop below and the hero (which gets these two and no
-// drag handle). The titles are restamped when the catalogue arrives by
-// the same `.carddense`/`.cardhide` selectors the i18n restamp already
-// walks, so building them in two places costs no second restamp entry.
-function cardDenseBtn(c){
-  const d=document.createElement('button');
-  d.className='carddense'; d.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-density"/></svg><span class="ctlbl" data-i18n="layout.lbl.dense">Compact</span>';
-  d.title=t('layout.dense.title','compact this card: same figures, less space');
-  d.setAttribute('aria-label', d.title);
-  d.onclick=()=>toggleCardDensity(c.id);
-  return d;
-}
+// The hide tool every hideable card carries, shared between the
+// movable-card loop below and the hero (which gets it and no drag
+// handle). Its title is restamped when the catalogue arrives by the same
+// `.cardhide` selector the i18n restamp already walks.
 function cardHideBtn(c){
   const x=document.createElement('button');
   x.className='cardhide'; x.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg><span class="ctlbl" data-i18n="layout.lbl.hide">Hide</span>';
@@ -1702,7 +1654,7 @@ function initLayout(){
   const heroC=document.getElementById('heroCard');
   if(heroC && !heroC.querySelector('.cardtools')){
     const htools=document.createElement('span'); htools.className='cardtools';
-    htools.append(cardDenseBtn(heroC), cardHideBtn(heroC));
+    htools.append(cardHideBtn(heroC));
     heroC.insertBefore(htools, heroC.firstChild);
     heroC.addEventListener('contextmenu', e=>{
       if(speedPos()!=='card') return;
@@ -1757,7 +1709,7 @@ function initLayout(){
       cardMenu(e, c.id, grab);
     });
     // §12a per-card density toggle, left of the hide button.
-    tools.append(grab, cardDenseBtn(c), cardHideBtn(c)); h.appendChild(tools);
+    tools.append(grab, cardHideBtn(c)); h.appendChild(tools);
     // §6d honesty: a card that can never grow says so, but only inside the
     // mode - at rest it would be a permanent apology on three cards. Built
     // here rather than on entry so the tool row is never rebuilt, and
