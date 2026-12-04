@@ -97,7 +97,37 @@ function syncHeroActive(){
     : !!((act&&act.childNodes.length)||(tip&&tip.style.display!=='none')||histShown);
   hc.classList.toggle('has-active', has);
 }
+// The header sparkline is a 148px strip. A click brings back the full
+// chart where it always lived - #heroChartWrap on the Downloads page,
+// with its bands, average line and event ticks - by moving the SAME
+// canvas there, exactly as applySpeedPos does for the card layout; a
+// second click (or Esc) puts it back in the strip. One chart, one set
+// of hover readings. Not remembered: the menu bar stays the layout.
+let sparkPeek=false;
+function sparkPeekKey(e){ if(e.key==='Escape' && sparkPeek) toggleSparkPeek(false); }
+function sparkPeekAway(){ return (document.getElementById('dashview')?.dataset.dashtab)!=='overview' || inSettings; }
+function toggleSparkPeek(on){
+  // Open but out of sight (another tab): the click means "show me", not "close".
+  if(on===undefined && sparkPeek && sparkPeekAway()){ goDash('overview'); return; }
+  const want=on===undefined?!sparkPeek:!!on;
+  if(want && speedPos()!=='bar') return;
+  const cv=document.getElementById('speedChart'), sp=document.getElementById('hdrSpark'),
+        wrap=document.getElementById('heroChartWrap');
+  if(!cv||!sp||!wrap) return;
+  sparkPeek=want;
+  document.body.classList.toggle('speed-peek', want);
+  sp.setAttribute('aria-expanded', want?'true':'false');
+  const dst=want?wrap:sp;
+  if(cv.parentElement!==dst) dst.insertBefore(cv, dst.firstChild);
+  const tip=document.getElementById('tip'); if(tip) tip.style.opacity='0';
+  if(want){
+    document.addEventListener('keydown', sparkPeekKey);
+    if(sparkPeekAway()) goDash('overview');
+  } else document.removeEventListener('keydown', sparkPeekKey);
+  requestAnimationFrame(()=>{ redrawCanvases(); applyDenseMasonry(); });
+}
 function applySpeedPos(){
+  if(sparkPeek) toggleSparkPeek(false);
   const inBar=speedPos()==='bar';
   document.body.classList.toggle('speed-in-bar', inBar);
   const spd=document.getElementById('speed'), cv=document.getElementById('speedChart'), ls=document.getElementById('limitSel');

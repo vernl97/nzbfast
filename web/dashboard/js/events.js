@@ -43,14 +43,26 @@ function eventsNearSample(i){
       ? `<br><span class="u-c-ok">\u25cf</span> ${esc(t('chart.prefetch','early start {r}',{r:fmtRate(pf)}))}`
         +` <span class="dim">${esc(t('chart.prefetch.total','· {r} on the line',{r:fmtRate(v+pf)}))}</span>`
       : '';
-    const lg=(speedPos()==='bar'&&poolEvents.length)?document.getElementById('evLegend'):null;
+    // The colour key only when the hovered moment HAS a tick: every line
+    // under it already names its event in words, and a key under a tip
+    // with no events in it explained colours that were not there.
+    const near=eventsNearSample(i);
+    const lg=(near&&speedPos()==='bar')?document.getElementById('evLegend'):null;
     const evKeyHtml=lg?`<div style="display:flex;flex-wrap:wrap;gap:2px 8px;border-top:1px solid var(--line);margin-top:5px;padding-top:4px;font-size:var(--fs-xs);color:var(--dim)">${lg.innerHTML}</div>`:'';
     tip.innerHTML=`${fmtRate(v)}${pk}${pfLine}<br><span class="dim">${ago===0?t('chart.now','now'):t('chart.ago','{n}s ago',{n:ago})}</span>`
-      +eventsNearSample(i)+evKeyHtml;
+      +near+evKeyHtml;
     tip.style.opacity='1';
     const tw=tip.offsetWidth||180, th=tip.offsetHeight||40;
-    const tx=Math.min(e.clientX+12, Math.max(8, window.innerWidth-tw-8));
-    const ty=Math.min(Math.max(8, e.clientY-8), Math.max(8, window.innerHeight-th-8));
+    // In the header the chart is a thin strip at the top of the window:
+    // a tip beside the cursor lands on the header's own buttons. Hang it
+    // below the strip instead, centred on the cursor.
+    const inBar=!!cv.closest('header');
+    const tx=inBar
+      ? Math.min(Math.max(8, e.clientX-tw/2), Math.max(8, window.innerWidth-tw-8))
+      : Math.min(e.clientX+12, Math.max(8, window.innerWidth-tw-8));
+    const ty=inBar
+      ? r.bottom+8
+      : Math.min(Math.max(8, e.clientY-8), Math.max(8, window.innerHeight-th-8));
     tip.style.left=tx+'px'; tip.style.top=ty+'px';
   });
   cv.addEventListener('mouseleave', ()=>tip.style.opacity='0');

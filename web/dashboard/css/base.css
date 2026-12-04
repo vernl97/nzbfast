@@ -262,6 +262,20 @@ body.speed-in-bar #heroCard .hero{gap:12px}
 .hdr-spark{position:relative;width:148px;height:100%;flex:0 1 148px;min-width:72px;overflow:hidden;
   background:color-mix(in srgb,var(--bg) 42%,var(--surface));border-inline-end:1px solid var(--ctl-line)}
 .hdr-spark>canvas{display:block;width:100%;height:100%}
+.hdr-spark{cursor:pointer}
+.hdr-spark:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+/* Clicked open: the strip is marked as the thing that opened the chart,
+   and the Downloads card shows the full chart again (speed-peek). */
+.hdr-spark[aria-expanded="true"]{background:color-mix(in srgb,var(--acc) 14%,var(--surface))}
+html body.speed-in-bar.speed-peek #heroCard{display:block!important}
+html body.speed-in-bar.speed-peek #heroCard .hero{display:flex!important}
+html body.speed-in-bar.speed-peek #heroCard #tiles{display:none}
+/* Only the chart: the card's active-job row repeats the queue's own row
+   unless the queue is hidden (that is what has-active means in bar mode). */
+html body.speed-in-bar.speed-peek #heroCard:not(.has-active) #active{display:none}
+body.speed-in-bar.speed-peek #heroCard #heroChartWrap{display:block;flex:1 1 100%;max-width:none;height:150px}
+/* The tick key belongs with the chart; it shows only once an event exists (inline style). */
+html body.speed-in-bar.speed-peek #evLegend:not([style*="display: none"]):not([style*="display:none"]){display:block!important}
 /* Idle: no input-like box, no empty sparkline stub, and a framed speed-limit control. */
 .hdr-speed.idle{border:0;background:transparent;overflow:visible}
 .hdr-speed.idle .hdr-spark{display:none}
@@ -308,7 +322,9 @@ body.paused #statusPill{color:var(--warn);background:transparent;border-color:tr
 body.paused #pauseBtn:hover,body.paused .qsplit .qsplit-btn:hover{background:color-mix(in srgb,var(--warn) 30%,transparent)}
 #tip{position:fixed;pointer-events:none;background:var(--surface-2);border:1px solid var(--line);
   border-radius:var(--radius-sm);padding:5px 9px;font-size:var(--fs-sm);font-variant-numeric:tabular-nums;
-  box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;transition:opacity .1s;z-index:9}
+  box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;transition:opacity .1s;z-index:70}
+/* 70: above the sticky header (60). At 9 the header's speed chart drew its
+   tip UNDER the header bar, which hid the first line - the speed itself. */
 .legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px;font-size:var(--fs-xs);color:var(--dim)}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 .legend i{width:8px;height:8px;border-radius:var(--radius-sm);display:inline-block}

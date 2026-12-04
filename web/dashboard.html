@@ -159,7 +159,7 @@ __NZBFAST_UI_SIGNOUT__
   <span id="busyChips" style="display:contents"></span>
   <span class="pill live" id="statusPill" role="status" data-i18n="status.connecting">connecting</span>
   <span class="hdr-speed" id="hdrSpeed" oncontextmenu="return hdrSpeedMenu(event)">
-    <span class="hdr-spark" id="hdrSpark"></span>
+    <span class="hdr-spark" id="hdrSpark" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" data-i18n-title="hero.throughput" title="Throughput" onclick="toggleSparkPeek()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSparkPeek();}"></span>
     <span class="spd-pill" id="spdPill" data-i18n-title="hdr.limit.title" title="Speed limit">
       <span class="spd-main" id="spdMain">
         <span class="spd-slot" id="hdrSpeedSlot"></span>
