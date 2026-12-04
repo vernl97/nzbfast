@@ -1181,13 +1181,12 @@ function applyCardCap(cardId, p){
   const h=((p||layoutPrefs()).cardH||{})[cardId];
   if(!h){ c.classList.remove('capped'); c.style.height=''; c.style.maxHeight=''; return; }
   c.classList.add('capped');
-  // HEIGHT, not just max-height. A max-height can only ever make a card
-  // SMALLER, so dragging a handle downward did nothing and read as a
-  // broken control. A card must be openable BEYOND the list it currently
-  // holds, so it can be sized for the items you expect to arrive rather
-  // than the ones already there. So a dragged size IS the size, and a
-  // short list just leaves room below it.
-  c.style.height=h+'px';
+  // A CEILING, not a size. A dragged height used to be the card's fixed
+  // height so it could be opened beyond the list it held, but that left
+  // a one-row queue sitting on a block of empty card. Now a short list
+  // shrinks the card to fit, and the dragged height is where a long
+  // list stops growing and starts scrolling.
+  c.style.height='';
   c.style.maxHeight=h+'px';
   // No arithmetic for the inner scroller: the card is a flex column and
   // .cardscroll is flex:1, so it takes whatever is left after the heading

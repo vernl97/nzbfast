@@ -168,9 +168,10 @@ select.ctl:focus{outline:1px solid var(--acc)}
 /* ...and the cell must be baseline too: a middle-aligned cell gives the
    table no text baseline to offer the row above. */
 #histCard.is-empty #hist td{vertical-align:baseline}
-/* The empty "show more" slot under the table kept its 6px top margin,
-   which sat the line 7px above the card's centre. */
-#histCard.is-empty #histMore:empty,#queueCard.is-empty #queueMore:empty{display:none}
+/* The empty "show more" slot under the table kept its 6px top margin:
+   on an empty card it sat the line off centre, and under a short list
+   it was 6px of nothing added to the gap before the next section. */
+#histMore:empty,#queueMore:empty{display:none}
 #histCard.is-empty .cardscroll{flex:1;min-width:0;overflow:visible}
 #histCard.is-empty .cardgrip{display:none}
 /* Nothing in it to click, so nothing answers the pointer: the row-hover

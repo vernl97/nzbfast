@@ -21,9 +21,17 @@
    stay flat #dashview children, so drag-reorder / hide are untouched.
    gap replaces the per-card margin; #dashview being a flex container
    also stops margin-collapse, so the 16px under <header> is the top gap. */
-#dashview{display:flex;flex-wrap:wrap;align-items:flex-start;gap:22px 40px}
+#dashview{--secgap:22px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--secgap) 40px}
 #dashview>*{flex:1 1 100%;min-width:0;margin:0}
 #dashview>.half{flex:1 1 420px}
+/* A queue with rows in it sits the next section's line midway between
+   its last row and the heading below: the full gap between sections
+   left a white band under the row, twice the space above that heading.
+   18px plus the 2px grip matches the ~20px from that line down to the
+   heading's capitals (its padding, margin and line box together).
+   Layout edit keeps the gap for the resize grip, and dense packs by
+   margins of its own. */
+body:not(.dense):not(.layoutedit) #dashview>#queueCard:not(.is-empty){padding-bottom:0;margin-bottom:calc(18px - var(--secgap))}
 body:not(.dense) #dashview>.half{align-self:stretch;display:flex;flex-direction:column}
 body:not(.dense) #provcard .cardscroll{flex:1 1 auto}
 /* The hero/tiles pairing shell is invisible outside dense (see the
@@ -476,7 +484,7 @@ body:not(.noidx) .idxoff{display:none!important}
    drawing. body.compact is kept because the per-card ▤ override and the
    old preference both still write it. */
 :root[data-density="spacious"] #dashview .card{padding:24px 2px 10px}
-:root[data-density="spacious"] #dashview{gap:20px}
+:root[data-density="spacious"] #dashview{--secgap:20px;gap:var(--secgap)}
 :root[data-density="spacious"] .tile{padding:18px 20px}
 :root[data-density="spacious"] .card h3{margin-bottom:16px}
 /* Density changes the space BETWEEN sections, never the side inset:
@@ -491,7 +499,7 @@ body.compact #dashview .hint{display:none}
    keeps the actline shown even if a tidy ever folds it into .hint;
    #qspace shows and hides by inline style, so its guard is this note. */
 body.compact #dashview .actline{display:block}
-body.compact #dashview{gap:9px}
+body.compact #dashview{--secgap:9px;gap:var(--secgap)}
 body.compact .tiles{gap:8px;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
 body.compact .tile{padding:7px 10px}
 body.compact .tile .k{font-size:var(--fs-xs);margin-bottom:2px}
