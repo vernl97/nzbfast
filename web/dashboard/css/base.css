@@ -216,7 +216,7 @@ header a.pill.on{background:var(--ctl-bg-on);border-color:var(--acc);color:var(-
    rule in wall.html, so the nav does not change shape between pages. */
 header .nav{gap:4px 18px}
 header .nav a.pill{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;
-  padding:5px 1px 4px;color:var(--dim);font-weight:550}
+  padding:5px 1px 4px;color:var(--dim);font-size:14px;font-weight:550}
 header .nav a.pill:hover{background:none;color:var(--fg);border-bottom-color:var(--line)}
 header .nav a.pill.on{background:none;color:var(--fg);border-bottom-color:var(--acc)}
 @media(min-width:641px){
@@ -232,17 +232,17 @@ header #statusPill{margin:0;margin-inline-end:4px;border:0;border-radius:0;
   min-width:0;padding:0 2px;font-variant-numeric:tabular-nums;
   display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 header #statusPill::before{margin-inline-end:0}
-.qsplit-btn{display:inline-flex;align-items:center;justify-content:center;
+.qsplit-btn{display:inline-flex;align-items:center;justify-content:center;height:30px;
   border:1px solid var(--ctl-line);border-radius:0;
-  margin-inline-start:-1px;padding:4px 8px;font:inherit;font-size:var(--fs-sm);line-height:inherit;cursor:pointer}
+  margin-inline-start:-1px;padding:0 8px;font:inherit;font-size:var(--fs-sm);line-height:1;cursor:pointer}
 .qsplit-btn:focus-visible{outline:1px solid var(--acc);outline-offset:2px;position:relative;z-index:1}
 /* Every header control is 28px tall. The layout door used the generic
    button padding (32px) and only shows on Downloads, so the whole page
    dropped 3px whenever you switched to it. */
-header .iconbtn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 9px}
+header .iconbtn{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 9px}
 #sndBtn.muted{opacity:.58}
 /* Inline throughput + sparkline + speed limit pill in the top header bar. */
-header .hdr-add{width:28px;height:28px;padding:0;justify-content:center;display:inline-flex;align-items:center;flex:none}
+header .hdr-add{width:30px;height:30px;padding:0;justify-content:center;display:inline-flex;align-items:center;flex:none}
 /* Adding a download is the page's main action, and it was dressed like
    the nav pills beside it. It is the one filled control in the header:
    the page's own primary button style (accent ground, white ink), at
@@ -251,7 +251,7 @@ header .hdr-add{width:28px;height:28px;padding:0;justify-content:center;display:
 header button.hdr-add,header button.hdr-add:hover{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 header button.hdr-add:hover{filter:brightness(1.08)}
 .hdr-sep{width:1px;height:18px;background:var(--line);flex:none;margin:0 2px}
-.hdr-speed{display:none;align-items:stretch;gap:0;height:28px;border:1px solid var(--ctl-line);
+.hdr-speed{display:none;align-items:stretch;gap:0;height:30px;border:1px solid var(--ctl-line);
   border-radius:var(--radius-sm);background:var(--ctl-bg);overflow:hidden;flex:0 1 auto;min-width:0}
 body.speed-in-bar .hdr-speed{display:inline-flex}
 body.speed-in-bar #hdrLimitWrap,body.speed-in-bar #limitSrc{display:none!important}
@@ -263,8 +263,9 @@ body.speed-in-bar #heroCard .hero{gap:12px}
   background:color-mix(in srgb,var(--bg) 42%,var(--surface));border-inline-end:1px solid var(--ctl-line)}
 .hdr-spark>canvas{display:block;width:100%;height:100%}
 /* Idle: no input-like box, no empty sparkline stub, and a framed speed-limit control. */
-.hdr-speed.idle{border-color:transparent;background:transparent;overflow:visible}
+.hdr-speed.idle{border:0;background:transparent;overflow:visible}
 .hdr-speed.idle .hdr-spark{display:none}
+.hdr-speed.idle .spd-slot{min-width:0}
 .hdr-speed.idle .spd-pill{border:1px solid var(--ctl-line);border-radius:var(--radius-sm);background:var(--ctl-bg)}
 .hdr-speed.idle .spd-pill:hover{background:var(--ctl-bg-hi);border-color:var(--ctl-line-hi)}
 /* Status pill is read-only status text. */
@@ -278,7 +279,7 @@ body.speed-in-bar #heroCard .hero{gap:12px}
 .spd-pill.is-paused .spd-slot{color:var(--dim)}
 .spd-main{display:inline-flex;align-items:center;gap:6px;padding:0 9px;font-size:var(--fs-sm);
   font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
-.spd-slot{display:inline-flex;align-items:baseline;justify-content:flex-end;min-width:6.5em}
+.spd-slot{display:inline-flex;align-items:baseline;justify-content:flex-end;min-width:4.8em}
 .spd-slot .num{font-size:var(--fs-md);font-weight:650;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .spd-slot .num small{font-size:var(--fs-xs);color:var(--dim);font-weight:450}
 .spd-cap{font-size:var(--fs-xs);font-weight:600;color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent);

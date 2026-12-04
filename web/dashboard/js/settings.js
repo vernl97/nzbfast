@@ -350,6 +350,8 @@ function setGoCard(sk){
   // URL you landed on is the URL you can send to someone.
   const hash='#settings/'+sk;
   navWrite(hash, true);
+  const rb=c.querySelector('#roleBox');
+  if(rb) rb.open=true;
   c.scrollIntoView({block:'start',behavior:setSmooth()});
   c.classList.remove('clickflash'); void c.offsetWidth; c.classList.add('clickflash');
   return true;

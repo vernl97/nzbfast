@@ -740,16 +740,6 @@ __NZBFAST_UI_SIGNOUT__
     <span><button class="ghost" onclick="resetAppearance()" data-i18n="set.look.reset.btn">Reset appearance to defaults</button></span></div>
 </div>
 
-<!-- §129 4c role presets, second host. The welcome card only exists
-     until the first download, and these recommendations stay useful
-     after it - somebody who switches to running everything from Sonarr
-     six months in should still be able to ask what that shape is. Same
-     renderer, same tick state; neither host owns it. -->
-<div class="card set" data-sg="start" data-sk="role">
-  <h3 data-i18n="set.role.title">Recommended settings for how you use it</h3>
-  <div id="roleSettings"></div>
-</div>
-
 <div class="card set" data-sg="start" data-sk="servers">
   <h3 data-i18n="set.srv.title">Usenet servers <span class="badge next" data-i18n="badge.next">applies from the next download</span>
     <span class="dim u-tt-none_ls-0_fw-400" id="srvcount"></span></h3>
@@ -1876,6 +1866,19 @@ __NZBFAST_UI_SIGNOUT__
     </select></div></div>
   <div class="row" id="histCountRow"><label data-i18n="set.hist.count">Keep at most this many entries<span class="hint" data-i18n="set.hist.count.hint">0 = off; keeps files</span></label>
     <input type="number" class="txt sm" id="s_hist_count" min="0" max="1000000" style="width:8ch" onchange="setCfg('history_keep_count',String(Math.max(0,Math.floor(Number(this.value)||0))))"></div>
+</div>
+
+<!-- §129 4c role presets, second host. The welcome card only exists
+     until the first download, and these recommendations stay useful
+     after it - somebody who switches to running everything from Sonarr
+     six months in should still be able to ask what that shape is. Same
+     renderer, same tick state; neither host owns it. -->
+<div class="card set" data-sg="system" data-sk="role">
+  <h3 data-i18n="set.role.title">Setup presets</h3>
+  <details id="roleBox">
+    <summary class="dim" style="cursor:pointer;font-size:var(--fs-md)" data-i18n="set.role.summary">Choose a preset for Sonarr/Radarr, SABnzbd, NZBGet, or standalone use</summary>
+    <div id="roleSettings" style="margin-top:10px"></div>
+  </details>
 </div>
 
 <div class="card set" data-sg="system" data-sk="log" id="logCard">

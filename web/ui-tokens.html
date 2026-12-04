@@ -204,7 +204,7 @@ window.nzbfastSyncThemeColor();
    told from its content by weight alone. 14/16 opens a real gap between
    reading text and the structure above it; Appearance > Interface scale
    still zooms the whole page for anyone who wants it denser. */
-:root{--fs-xs:11px;--fs-sm:12px;--fs-md:14px;--fs-lg:16px;--fs-xl:20px;--fs-xxl:28px;--tap:40px}
+:root{--fs-xs:12px;--fs-sm:13px;--fs-md:15px;--fs-lg:17px;--fs-xl:20px;--fs-xxl:28px;--tap:40px}
 :root[data-corners="square"]{--radius:3px;--radius-sm:3px}
 :root[data-corners="round"]{--radius:20px;--radius-sm:12px}
 /* Border strength. Composed from --fg so one rule covers light and dark:
@@ -398,7 +398,7 @@ body{zoom:var(--ui-zoom,1)}
    those checks an hour"), with the number input marooned mid-sentence.
    Reported by a tester on 1.1.5; measured in the page, all three labels
    sat at the same `top`. */
-.mtog{display:flex;align-items:center;gap:5px;color:var(--dim);font-size:12px;
+.mtog{display:flex;align-items:center;gap:5px;color:var(--dim);font-size:var(--fs-sm);
   white-space:nowrap;cursor:pointer;user-select:none}
 .mtog input{accent-color:var(--acc);margin:0}
 </style>
