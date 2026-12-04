@@ -82,21 +82,21 @@
      checkbox is the new first column. It floats at the row's start so
      the name flows beside it rather than under it. */
   #queue td.selcol,#hist td.selcol{display:inline-block;float:inline-start;padding:2px 8px 0 0}
+  /* The queue's lead cell holds Pause (or the select check): no width cap. */
+  #queue td.selcol{width:auto;padding:0 6px 0 0}
   #queue td:nth-child(2),#hist td:nth-child(2),#idx td:first-child{display:block;padding:0 0 3px;font-size:var(--fs-md)}
   /* The one-line message of an empty list is the colspan cell, which is
      also the row's last cell: the action-column rule above right-aligned
      it, and the stacked-row divider drew a line over it. */
   #queue tbody td[colspan],#hist tbody td[colspan]{text-align:start}
   #queueCard.is-empty #queue tbody tr,#histCard.is-empty #hist tbody tr{border:0}
-  #queue td:nth-child(3)::before{content:var(--lbl-size,"size ");color:var(--dim)}
-  #queue td:nth-child(4)::before{content:var(--lbl-left,"left ")}
-  #queue td:nth-child(5)::before{content:var(--lbl-eta,"eta ");color:var(--dim)}
-  #queue td:nth-child(6){display:block;padding:7px 0 3px}
-  #queue td:nth-child(7),#hist td:last-child,#idx td:last-child{display:block;text-align:right;padding:6px 0 0}
+  #queue td.qprog{display:block;padding:7px 0 3px}
+  #queue td:nth-child(4)::before{content:var(--lbl-eta,"eta ");color:var(--dim)}
+  #queue td:nth-child(5),#hist td:last-child,#idx td:last-child{display:block;text-align:right;padding:6px 0 0}
   #idx td:nth-child(3)::before{content:var(--lbl-files,"files ");color:var(--dim)}
   /* Row actions and the drawer must fit the phone: ✕ was clipped at the
      card edge and the drawer scrolled sideways, hiding Details/Delete. */
-  #queue td:nth-child(7),#hist td:last-child{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:100%;box-sizing:border-box}
+  #queue td:nth-child(5),#hist td:last-child{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:100%;box-sizing:border-box}
   #queue tr,#hist tr{max-width:100%}
   tr.drawer,tr.drawer td{display:block;max-width:100%;box-sizing:border-box;overflow-x:hidden}
   tr.drawer td{padding:10px 12px}

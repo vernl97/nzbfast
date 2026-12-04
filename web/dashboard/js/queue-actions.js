@@ -747,16 +747,31 @@ async function delHistFiles(id){
 }
 
 // ---- §129 2f: multi-select + bulk operations ---------------------------
-// The wall's proven pattern (24C): a Set of ids is the one source of
-// truth, the checkboxes render their state FROM it, so selection
-// survives every setHtml tbody re-render by construction. 'q' = queue,
-// 'h' = history throughout.
+// A Set of ids is the one source of truth and every row paints its state
+// FROM it, so selection survives every setHtml tbody re-render by
+// construction. 'q' = queue, 'h' = history throughout.
+//
+// Neither list has checkboxes. A checkbox on every row was a column of
+// furniture for an action most visits never take, so both select the way
+// a file manager does: Ctrl/⌘-click toggles a row, Shift-click extends
+// from the last one, a long press starts it on touch, and each heading's
+// Select button turns it on for anyone who finds none of those. While
+// anything is selected (or Select is on) the list is in select mode: a
+// plain click toggles instead of opening the row, and the lead cell shows
+// a round check in place of what it normally holds (the queue's Pause,
+// history's status dot), so which rows are picked is never a guess.
+// Escape, Clear selection or Select again leaves it; x toggles the
+// focused row from the keyboard.
 const qSel=new Set(), hSel=new Set();
-const selAnchor={q:null,h:null};        // last-clicked id, for shift ranges
+const selAnchor={q:null,h:null};        // last-toggled id, for shift ranges
+const selMode={q:false,h:false};        // Select pressed with nothing picked yet
+const SEL={
+  q:{card:'queueCard', tb:'#queue tbody', row:'tr.qrow', btn:'qSelBtn', all:'qSelAll'},
+  h:{card:'histCard',  tb:'#hist tbody',  row:'tr.item', btn:'hSelBtn', all:'hSelAll'},
+};
 function selIds(list){ return list==='q'?qSel:hSel; }
-function selRows(list){
-  return [...document.querySelectorAll(list==='q'?'#queue tbody input.rowsel':'#hist tbody input.rowsel')];
-}
+function selRows(list){ return [...document.querySelectorAll(SEL[list].tb+' '+SEL[list].row)]; }
+function selActive(list){ return selMode[list]||selIds(list).size>0; }
 function selCount(n){ return tn('sel.n',n,'{n} selected','{n} selected'); }
 function selAnnounce(list){
   const n=selIds(list).size;
@@ -792,57 +807,122 @@ function updateSelBar(list){
   const c=document.getElementById(list==='q'?'qselcount':'hselcount');
   if(c) c.textContent=n?selCount(n):'';
   if(list==='q'&&n>0) qselFillSelects();
-  const boxes=selRows(list);
-  const all=boxes.length>0&&boxes.every(b=>sel.has(b.dataset.sel));
-  const some=boxes.some(b=>sel.has(b.dataset.sel));
-  const h=document.getElementById(list==='q'?'qSelAll':'hSelAll');
-  if(h){ h.checked=all; h.indeterminate=!all&&some; }
+  selPaint(list);
 }
-// Row checkbox click (inline handler: it must stop the event BEFORE the
-// row's own onclick folds a drawer open). Shift extends from the anchor
-// across the current visual order, wall-style.
-function selClick(e,list,c){
-  e.stopPropagation();
-  const s=selIds(list), boxes=selRows(list), i=boxes.indexOf(c);
-  const a=selAnchor[list]!=null?boxes.findIndex(b=>b.dataset.sel===selAnchor[list]):-1;
-  if(e.shiftKey&&a>=0&&i>=0){
+// Repaint from the Set: card mode, row tint, each check, the header's
+// select-all (mixed when some), the Select button's pressed state.
+function selPaint(list){
+  const sel=selIds(list), on=selActive(list), rows=selRows(list);
+  const card=document.getElementById(SEL[list].card);
+  if(card) card.classList.toggle('selmode', on);
+  let n=0;
+  for(const tr of rows){
+    const picked=sel.has(tr.dataset.id); if(picked) n++;
+    tr.classList.toggle('is-sel', picked);
+    const c=tr.querySelector('.selcheck'); if(c) c.setAttribute('aria-pressed', picked);
+  }
+  const h=document.getElementById(SEL[list].all);
+  if(h) h.setAttribute('aria-pressed', rows.length&&n===rows.length?'true':n?'mixed':'false');
+  const b=document.getElementById(SEL[list].btn);
+  if(b) b.setAttribute('aria-pressed', on);
+}
+// One row: toggle it, or with Shift select everything from the anchor to
+// it (in the order on screen - a range is what the eye sees).
+function selToggle(e,list,id){
+  const s=selIds(list), rows=selRows(list).map(r=>r.dataset.id), i=rows.indexOf(id);
+  const a=selAnchor[list]!=null?rows.indexOf(selAnchor[list]):-1;
+  if(e&&e.shiftKey&&a>=0&&i>=0){
     const lo=Math.min(a,i), hi=Math.max(a,i);
-    for(let k=lo;k<=hi;k++){
-      boxes[k].checked=c.checked;
-      if(c.checked) s.add(boxes[k].dataset.sel); else s.delete(boxes[k].dataset.sel);
-    }
-  } else if(c.checked) s.add(c.dataset.sel); else s.delete(c.dataset.sel);
-  selAnchor[list]=c.dataset.sel;
+    for(let k=lo;k<=hi;k++) s.add(rows[k]);
+  } else if(s.has(id)) s.delete(id); else s.add(id);
+  selAnchor[list]=id;
   updateSelBar(list); selAnnounce(list);
 }
-// The whole .selcol cell stands in for its checkbox: the native box is
-// ~13px and everything around it belonged to the row's onclick, so a
-// near-miss opened the drawer instead of ticking. A click anywhere in
-// the cell toggles the box and runs the same handler (shift-ranges
-// included); a click ON the input returns here having already run its
-// own inline handler, so it must not toggle twice.
-function selCellClick(e,list,cell){
-  e.stopPropagation();
-  const c=cell.querySelector('input[type=checkbox]');
-  if(!c||e.target===c) return;
-  c.checked=!c.checked;
-  if(c.classList.contains('rowsel')) selClick(e,list,c); else selAllClick(c,list);
+function selModeToggle(list){
+  if(selActive(list)){ selClear(list); return; }
+  selMode[list]=true; updateSelBar(list);
+  announce(selCount(0));
 }
-// Header box: covers every listed row (the queue is served whole; for
-// history that is the rendered window - exactly what the eye can check).
-function selAllClick(box,list){
-  const s=selIds(list);
-  selRows(list).forEach(b=>{
-    b.checked=box.checked;
-    if(box.checked) s.add(b.dataset.sel); else s.delete(b.dataset.sel);
-  });
+// Header check: every listed row (the queue is served whole; for history
+// that is the rendered window - exactly what the eye can check).
+function selAllToggle(list){
+  const s=selIds(list), rows=selRows(list).map(r=>r.dataset.id);
+  const all=rows.length>0&&rows.every(id=>s.has(id));
+  rows.forEach(id=>{ if(all) s.delete(id); else s.add(id); });
   updateSelBar(list); selAnnounce(list);
 }
 function selClear(list){
+  selMode[list]=false;
   selIds(list).clear();
-  selRows(list).forEach(b=>{ b.checked=false; });
   updateSelBar(list); selAnnounce(list);
 }
+// The lead cell's check, the same for both lists.
+function selCheckHtml(list,id,name){
+  const lbl=escA(t('sel.row','Select {name}',{name}));
+  return `<button type="button" class="selcheck" aria-pressed="${selIds(list).has(id)}" title="${lbl}" aria-label="${lbl}" onclick="event.stopPropagation();selToggle(event,${jsArg(list)},${jsArg(id)})"></button>`;
+}
+// Pointer and keyboard, wired once per list on its tbody, in the CAPTURE
+// phase so they run before the rows' own handlers (the queue's drawer
+// toggle in drawer.js, history's inline onclick/ondblclick/onkeydown) and
+// can keep them from firing when the gesture was a selection.
+let selLongPressAt=-1e9;        // the click a long press ends in is not a click
+function selWire(list){
+  const tb=document.querySelector(SEL[list].tb); if(!tb) return;
+  const ctrl=t=>t.closest('button,select,input,a,label');
+  const rowOf=t=>t.closest(SEL[list].row);
+  tb.addEventListener('click', e=>{
+    if(ctrl(e.target)) return;
+    const tr=rowOf(e.target); if(!tr) return;
+    if(performance.now()-selLongPressAt<700){ e.stopPropagation(); return; }
+    if(selActive(list)||e.ctrlKey||e.metaKey||e.shiftKey){
+      e.stopPropagation(); selToggle(e,list,tr.dataset.id);
+    }
+  }, true);
+  // History opens a row's file on double-click: never while selecting,
+  // where two quick clicks are two toggles.
+  tb.addEventListener('dblclick', e=>{ if(selActive(list)) e.stopPropagation(); }, true);
+  tb.addEventListener('keydown', e=>{
+    if((e.key!=='Enter'&&e.key!==' ')||!selActive(list)) return;
+    const tr=rowOf(e.target); if(!tr||e.target!==tr) return;
+    e.preventDefault(); e.stopPropagation(); selToggle(e,list,tr.dataset.id);
+  }, true);
+  // Shift-click: keep the browser from painting a text selection across
+  // the rows in between.
+  tb.addEventListener('pointerdown', e=>{
+    if(e.shiftKey&&e.pointerType==='mouse'&&rowOf(e.target)&&!ctrl(e.target)) e.preventDefault();
+  }, true);
+  // Touch has no modifier keys: a long press selects the row and turns
+  // select mode on, the convention every phone gallery uses. It also
+  // swallows the contextmenu the same press raises on Android, which
+  // would otherwise open the row menu over the selection.
+  let lp=null;
+  const lpCancel=()=>{ if(lp){ clearTimeout(lp.timer); lp=null; } };
+  tb.addEventListener('pointerdown', e=>{
+    if(e.pointerType!=='touch'||ctrl(e.target)) return;
+    const tr=rowOf(e.target); if(!tr) return;
+    lpCancel();
+    lp={x:e.clientX, y:e.clientY, timer:setTimeout(()=>{
+      lp=null; selLongPressAt=performance.now();
+      if(!selIds(list).has(tr.dataset.id)) selToggle(null,list,tr.dataset.id);
+      if(navigator.vibrate) try{ navigator.vibrate(10); }catch(_){}
+    },500)};
+  });
+  tb.addEventListener('pointermove', e=>{
+    if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10) lpCancel();
+  });
+  tb.addEventListener('pointerup', lpCancel);
+  tb.addEventListener('pointercancel', lpCancel);
+  tb.addEventListener('contextmenu', e=>{
+    if(performance.now()-selLongPressAt<1000){ e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}
+selWire('q'); selWire('h');
+addEventListener('keydown', e=>{
+  if(e.key!=='Escape'||document.getElementById('ctxmenu')) return;
+  const el=e.target;
+  if(el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+  for(const l of ['q','h']) if(selActive(l)) selClear(l);
+});
 // Bulk pause/resume: ONE call - the daemon's queue arms already honour
 // SAB's comma-separated value= convention.
 async function qBulk(op){
@@ -1096,7 +1176,6 @@ function kbdToggleSel(){
   const s=selIds(list), id=cur.dataset.id, on=!s.has(id);
   if(on) s.add(id); else s.delete(id);
   selAnchor[list]=id; kbdFocusId=id;
-  const box=cur.querySelector('input.rowsel'); if(box) box.checked=on;
   updateSelBar(list); selAnnounce(list);
 }
 function kbdDelete(){

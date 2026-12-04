@@ -42,6 +42,22 @@ function colShiftV4(cols){
   }
   return cols;
 }
+// The queue went from Name | Size | Left | ETA | Progress | actions to
+// Name | Progress | ETA | actions. A saved arrangement is a permutation
+// of the OLD indexes, so it is carried across by name of column: Size
+// and Left are gone, and their widths with them. Additive (a flag, no
+// version bump), like the stack pins.
+function colQueueV4(cols){
+  const c=cols&&cols.queue; if(!c||typeof c!=='object') return cols||{};
+  const map={0:0,4:1,3:2,5:3};
+  if(Array.isArray(c.ord)) c.ord=c.ord.filter(ci=>ci in map).map(ci=>map[ci]);
+  if(c.w&&typeof c.w==='object'){
+    const w={};
+    for(const [k,v] of Object.entries(c.w)) if(+k in map && map[+k]>0) w[map[+k]]=v;
+    c.w=w;
+  }
+  return cols;
+}
 function layoutPrefs(){
   try{
     const p=JSON.parse(localStorage.layoutPrefs);
@@ -62,9 +78,11 @@ function layoutPrefs(){
     // by older code, which just ignores the extra fields. No bump.
     if(p && p.v===4){ p.density=p.density||{}; p.cols=p.cols||{};
       p.stack=(p.stack&&typeof p.stack==='object')?p.stack:{}; p.balance=p.balance===true;
-      p.speedPos=p.speedPos==='card'?'card':'bar'; return p; }
+      p.speedPos=p.speedPos==='card'?'card':'bar';
+      if(!p.qcols4){ p.cols=colQueueV4(p.cols); p.qcols4=true; saveLayoutPrefs(p); }
+      return p; }
   }catch(e){}
-  return {v:4, order:[], hidden:[], chartH:{}, density:{}, cols:{}, stack:{}, balance:false, speedPos:'bar'};
+  return {v:4, order:[], hidden:[], chartH:{}, density:{}, cols:{}, stack:{}, balance:false, speedPos:'bar', qcols4:true};
 }
 function speedPos(){ return layoutPrefs().speedPos==='card'?'card':'bar'; }
 function syncHeroActive(){

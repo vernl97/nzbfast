@@ -568,6 +568,9 @@ async function qMove(id, delta){
     if(performance.now()-dragEndAt<350) return;        // ghost click after a drop
     if(e.target.closest('button,select,input,a,label')) return;
     const tr=e.target.closest('tr.qrow'); if(!tr) return;
+    // Selection gestures (Ctrl/⌘/Shift-click, any click in select mode,
+    // the click a long press ends in) never get here: selWire catches
+    // them on this tbody in the capture phase.
     openDrawer = openDrawer===tr.dataset.id ? null : tr.dataset.id;
     actSnd(openDrawer?'open':'close');
     renderQueue();
@@ -597,13 +600,16 @@ async function qMove(id, delta){
   // slot (a FLIP: the DOM swap is instant, the eye sees the glide), and
   // on release the row settles where it sits. Mouse and pen only: a
   // touch drag cannot be told from a scroll without stealing pan from
-  // the whole table, so touch keeps the ↑/↓ buttons this path rides
-  // beside. A 6px slack keeps plain clicks (drawer toggle) intact.
+  // the whole table, so touch reorders from the row's ⋯ menu (Move up /
+  // Move down). A 6px slack keeps plain clicks (drawer toggle) intact.
   let qdrag=null;   // armed/live drag: {tr, sy, adj, on, pid}
   const isQrow=el=>!!(el&&el.classList&&el.classList.contains('qrow'));
   tb.addEventListener('pointerdown', e=>{
     if(e.button!==0||qdrag) return;
     if(e.pointerType!=='mouse'&&e.pointerType!=='pen') return;
+    // No drag while selecting: a click there toggles, and a slight
+    // wobble must not turn it into a reorder.
+    if(selActive('q')) return;
     if(e.target.closest('button,select,input,a,label,td.selcol')) return;
     const tr=e.target.closest('tr.qrow');
     if(!tr||tr.dataset.drag!=='1') return;

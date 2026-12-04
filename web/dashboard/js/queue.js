@@ -103,9 +103,9 @@ function actLine(s){
   return '';
 }
 // Download, verify and unpack run AT THE SAME TIME on the active job, so
-// the row draws one bar - the download - with the other two as thin bands
-// along its bottom edge. A band that keeps pace with the fill is the
-// healthy case; a gap between the fill's edge and a band's is lag.
+// the row draws one bar - the download - with a labelled lane under it
+// for each of the other two. A lane that keeps pace with the bar is the
+// healthy case; a lane well short of it is lag.
 //
 // The three figures have different denominators: download is bytes over
 // the job's total, verify is par2 blocks over the set, unpack is bytes
@@ -137,9 +137,15 @@ function pipeStages(dlPct, st){
   }
   return out;
 }
+// "0.49 / 18.43 GiB": two sizes in one unit say the unit once. When the
+// units differ ("850.0 MiB / 1.20 GiB") both keep theirs.
+function sizePair(aMB, bMB){
+  const a=fmtMB(aMB), b=fmtMB(bMB), sp=a.lastIndexOf(' ');
+  return (sp>0&&b.endsWith(a.slice(sp)))?a.slice(0,sp)+' / '+b:a+' / '+b;
+}
 function pipeInlineHtml(s, dlPct){
   const st=lastStats;
-  if(!st||!st.active) return {bands:'',meta:'',tip:''};
+  if(!st||!st.active) return {lanes:'',meta:'',tip:''};
   const parts=[`${t('lane.download','downloading')} ${gb(st.downloaded)} / ${gb(st.total)} ${unit('GB')}`];
   const v=st.verify;
   if(v && v.blocks_total>0)
@@ -148,28 +154,47 @@ function pipeInlineHtml(s, dlPct){
   const es=(st.files||[]).reduce((a,f)=>a+(f.size||0),0);
   if(es>0) parts.push(`${t('lane.extract','unpacking')} ${gb(ew)} / ${gb(es)} ${unit('GB')}`);
   const g=pipeStages(dlPct, st);
-  const bands=g.bands.map(b=>`<b class="stg ${b.k}" style="width:${b.pct}%"></b>`).join('');
-  let words=[];
-  if(g.behind.length){
-    for(const b of g.behind) words.push(esc(b.k==='verify'
-      ?t('lane.behind.verify','verify {n}% behind',{n:b.n})
-      :t('lane.behind.extract','unpack {n}% behind',{n:b.n})));
-  }else if(g.active.length===2) words.push(esc(t('lane.keepup.both','verify and unpack keeping up')));
-  else if(g.active[0]==='verify') words.push(esc(t('lane.keepup.verify','verify keeping up')));
-  else if(g.active[0]==='extract') words.push(esc(t('lane.keepup.extract','unpack keeping up')));
-  if(g.bad) words.push(`<span class="bad">${esc(t('lane.bad','{n} bad',{n:g.bad}))}</span>`);
-  const meta=words.length?`<div class="dim pipemeta${g.behind.length?' lag':''}">${words.join(' · ')}</div>`:'';
-  return {bands, meta, tip:parts.join(' · ')};
+  // Verify and unpack get a labelled lane each under the download bar,
+  // not a 2px stripe along its bottom edge that read as decoration. A
+  // lane appears as soon as its stage is known (par2 set parsed, an
+  // archive sized), at 0% if need be, and is capped at the download
+  // fill for pipeStages' reason. A lane past PIPE_LAG behind turns warn.
+  const vp=(v&&v.blocks_total>0)?Math.min(dlPct,100*v.blocks_done/v.blocks_total):null;
+  const xp=es>0?Math.min(dlPct,100*ew/es):null;
+  const lag=k=>g.behind.some(b=>b.k===k);
+  const lane=(k,lbl,p)=>`<span class="qlane ${k}${lag(k)?' lag':''}"><span class="qlane-lbl">${esc(lbl)}</span><span class="qlane-bar"><i style="width:${p}%"></i></span><span class="qlane-pct">${Math.floor(p)}%</span></span>`;
+  const lanes=(vp!==null||xp!==null)?`<div class="qlanes">${
+    vp!==null?lane('verify',t('lane.verify','verifying'),vp):''}${
+    xp!==null?lane('extract',t('lane.extract','unpacking'),xp):''}</div>`:'';
+  // No words for the stages: "verify and unpack keeping up" narrated the
+  // normal case on every tick, and "verify 11% behind" repeated the lane
+  // that already turns amber and shows the gap. Bad blocks are the one
+  // fact the lanes cannot show, so they keep a word.
+  const meta=g.bad?` <span class="bad pipemeta">${esc(t('lane.bad','{n} bad',{n:g.bad}))}</span>`:'';
+  return {lanes, meta, tip:parts.join(' · ')};
 }
 function actSub(s){
-  const txt=actLine(s);
+  // A plain fetch is the normal state, and the bar already says the row
+  // is downloading: "downloading from news.example.com" under every
+  // active row was a second progress indicator with nothing in it. The
+  // line speaks only when something is off the normal path - connecting,
+  // waiting, a server refusing, a repair - and the drawer still names
+  // the servers.
+  // A finishing row says what it is doing inside its bar (tailMsg).
+  if(isTail(s)) return '';
+  const txt=s.activity==='fetching'?'':actLine(s);
   // §129 4b: when the attribution engine has a shortfall verdict for
   // THIS job, say so in one clause right where the eye already is.
   // "line" and "unknown" stay silent here - a row running at line
   // speed needs no caveat, and a verdict still forming is not news.
   const w=lastQ&&lastQ.whyslow;
   const whyTxt=(s.status==='Downloading'&&w&&w.nzo_id===s.nzo_id
-    &&['provider','cpu','client','disk','limit','missing','fleet','knee','solecap'].includes(w.layer))
+    // 'provider' is left to the drawer: "your providers are the limit"
+    // is the verdict on most healthy setups (the line outruns the
+    // Usenet servers) and nothing on this page changes it, so on the
+    // row it read as a standing warning. The layers kept here each name
+    // something on the user's side of the wire.
+    &&['cpu','client','disk','limit','missing','fleet','knee','solecap'].includes(w.layer))
     ?whyPhrase(w):'';
   // ...and it is a CONTROL, not a remark. The panel that backs this
   // sentence up - what the line can do, what the providers delivered,
@@ -190,6 +215,38 @@ function actSub(s){
   // only the two-word phase answers nothing the truncation asked.
   const tip=[txt,whyTxt].filter(Boolean).join(' · ');
   return (txt||why)?`<div class="dim actline" title="${escA(tip)}">${txt}${why}</div>`:'';
+}
+// A finishing row says what it is doing once, at the left of its bar,
+// where the percentage sits on a downloading row - not beside the
+// category, again under the name and a third time in the ETA column.
+// `pct` says whether the bar's own percentage follows the message: a
+// repair sentence carries its own, and a stage with no figure has none.
+function tailMsg(s){
+  const u=s.unpack;
+  switch(s.activity){
+    case 'extracting':{
+      const vols=u&&u.volumes>1?u.volumes:0;
+      const eat=u&&u.eating?' \u00b7 '+esc(t('hist.space.eat','extract in place')):'';
+      // Bytes with a total are already the bar's fill and its right-hand
+      // figures; a bare volume count is the only figure there is.
+      const m=(u&&u.total>0)||!vols?esc(tailPhase(s)):actLine(s);
+      return {m:m+eat,pct:!!(u&&u.total>0)};
+    }
+    case 'repairing':return s.repair?{m:actLine(s),pct:false}:{m:esc(tailPhase(s)),pct:false};
+    case 'verifying':return {m:esc(tailPhase(s)),pct:false};
+  }
+  return {m:actLine(s)||esc(tailPhase(s)),pct:false};
+}
+// The short word for a finishing row's stage: the stage itself when
+// the daemon names one, "Finishing" otherwise.
+function tailPhase(s){
+  const w={verifying:t('queue.act.verifying','verifying'),
+    extracting:t('queue.act.extracting','unpacking'),
+    repairing:t('queue.act.repairing','repairing'),
+    finalizing:t('queue.act.finalizing','moving files'),
+    indexwait:t('queue.act.indexwait.short','index busy')}[s.activity];
+  if(!w) return s.finishing?t('queue.state.finishing','Finishing'):tStatus(s.status);
+  return w.charAt(0).toLocaleUpperCase()+w.slice(1);
 }
 // §129 4b: the verdict phrase for a whyslow payload. Tokens and
 // numbers come from the daemon (serve/whyslow.rs); every sentence is
@@ -522,6 +579,11 @@ function renderQueue(){
   // mid-drag must not leave a button offering to clear nothing.
   const qc=document.getElementById('qClear');
   if(qc) qc.style.display=qCount(lastQ)?'':'none';
+  // Select shows whenever there is a row to pick: hiding it below two
+  // rows made it come and go with the queue, and a control that is only
+  // sometimes there is one nobody learns where to find.
+  const qsm=document.getElementById('qSelBtn');
+  if(qsm) qsm.style.display=(qCount(lastQ)>0||selActive('q'))?'':'none';
   // With fewer than five rows searching is pointless; the box returns at five, or while a filter is set.
   const qsi=document.getElementById('qSearch');
   if(qsi) qsi.style.display=(qCount(lastQ)<5&&!qSearch)?'none':'';
@@ -644,8 +706,8 @@ function renderQueue(){
     const dl=s.status==='Downloading', pz=s.status==='Paused', tail=isTail(s), open=openDrawer===s.nzo_id;
     // U1: the write-out tail gets the plain "not stuck" ETA tooltip.
     const wtail=tail&&(s.finishing||s.status==='Moving');
-    // Per-item controls: stop (active) / remove only (finishing) /
-    // pause·force·remove (queued).
+    // Per-item controls: pause·stop (active) / remove only (finishing) /
+    // pause·⋯·remove (queued, ⋯ = force and reorder).
     //
     // A finishing row gets the queued set until it is asked for by name,
     // and every one of those controls was a lie on it: pause and the
@@ -664,12 +726,31 @@ function renderQueue(){
     // A forced row gets the way OUT of Force beside its other controls: on
     // the downloading row next to stop, and on a queued one in place of the
     // up-arrow that would only write the priority it already has.
+    // What this row's ⋯ menu can offer: Force unless it is forced or
+    // held (both have their own button), and the reorder steps while
+    // there is more than one queued row to move between.
+    const canForce=!dl&&!tail&&!isForced(s)&&!dupHeld(s);
+    const canUp=showReorder&&!(!qSearch&&(s.index||0)<=firstQ);
+    const canDown=showReorder&&!(!qSearch&&(s.index||0)>=lastIdx);
+    const menuArgs=(!dl&&!tail&&(canForce||showReorder))?`${jsArg(s.nzo_id)},${canForce},${canUp},${canDown}`:'';
+    // Pause / resume leads the row, where the checkbox was - it is the
+    // one control every row has, so it gets the one fixed slot. The
+    // downloading row has it too: the daemon's per-job pause winds the
+    // live transfer down (queue/payload.rs), and qOp already says what a
+    // pause costs a set that unpacks as it arrives - the same sentence
+    // the header Pause hovers with, so the tooltip warns before the click.
+    // A finishing row has nothing left to pause.
+    const pauseCost=s.pause_cost&&s.pause_cost.kind==='refetch'
+      ? t('hdr.pause.cost','Pausing costs this download the {gb} GB it has already fetched: it unpacks as it arrives, so nothing on disk can be picked up again and it starts over. Waiting does not make that worse.',{gb:pauseCostGB(s.pause_cost)})
+      : t('queue.pause.title','Pause this item');
+    const lead = tail ? ''
+      : dl ? `<button class="ghost mini qact-primary" title="${escA(pauseCost)}" aria-label="${escA(t('queue.pause.title','Pause this item'))}" data-snd="off" onclick="qOp('pause',${jsArg(s.nzo_id)})">${svgIc('pause')}</button>`
+      : `<button class="ghost mini qact-primary" title="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" aria-label="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" data-snd="${pz?'on':'off'}" onclick="qOp(${jsArg(pz?'resume':'pause')},${jsArg(s.nzo_id)})">${svgIc(pz?'play':'pause')}</button>`;
     const ctl = dl
-      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini qact-del" title="${escA(stopTitle)}" data-snd="remove" onclick="stopJob(${jsArg(s.nzo_id)})">${svgIc('close')} ${t('queue.stop','stop')}</button>`
+      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini qact-del" title="${escA(stopTitle)}" data-snd="remove" aria-label="${escA(stopTitle)}" onclick="stopJob(${jsArg(s.nzo_id)})">${svgIc('close')}</button>`
       : tail
       ? `<button class="ghost mini qact-del" title="${escA(t('queue.remove.finishing.title','Remove this job. It has already downloaded - this stops the work it is finishing and drops it from the queue.'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`
-      : `<button class="ghost mini qact-primary" title="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" aria-label="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" data-snd="${pz?'on':'off'}" onclick="qOp(${jsArg(pz?'resume':'pause')},${jsArg(s.nzo_id)})">${svgIc(pz?'play':'pause')}</button>`+
-        // A held duplicate gets the same button with its NAME on it.
+      : // A held duplicate gets the same button with its NAME on it.
         // Force is the whole escape hatch from a hold, and a user looking
         // at a row that says "held (duplicate)" and will not start has
         // no way to know that - one reported hunting for "that blue
@@ -679,13 +760,13 @@ function renderQueue(){
           ? unforceBtn(s)
           : dupHeld(s)
           ? `<button class="ghost mini" title="${escA(t('queue.dup.force.title','Download this copy anyway: it releases the duplicate hold and starts this job next.'))}" data-snd="top" onclick="forceJob(${jsArg(s.nzo_id)})">${svgIc('force')} ${esc(t('queue.dup.force','download anyway'))}</button>`
-          : `<button class="ghost mini" title="${escA(t('queue.force.title','Download this next (force: starts even while paused)'))}" aria-label="${escA(t('queue.force.title','Download this next (force: starts even while paused)'))}" data-snd="top" onclick="forceJob(${jsArg(s.nzo_id)})">${svgIc('force')}</button>`)+
-        // Buttoned reorder beside the drag: drag does not exist on touch,
-        // and the only hint for it lives in a hover tooltip.
-        (showReorder
-          ? `<button class="ghost mini" title="${escA(t('queue.up.title','Move up the queue'))}" aria-label="${escA(t('queue.up.title','Move up the queue'))}" data-snd="up"${(!qSearch&&(s.index||0)<=firstQ)?' disabled':''} onclick="qMove(${jsArg(s.nzo_id)},-1)">${svgIc('arrow-up')}</button>`+
-            `<button class="ghost mini" title="${escA(t('queue.down.title','Move down the queue'))}" aria-label="${escA(t('queue.down.title','Move down the queue'))}" data-snd="down"${(!qSearch&&(s.index||0)>=lastIdx)?' disabled':''} onclick="qMove(${jsArg(s.nzo_id)},1)">${svgIc('arrow-down')}</button>`
           : '')+
+        // Force and the reorder steps live behind ⋯, the history row's
+        // pattern. Four always-on buttons (one of them disabled at each
+        // end of the list) were most of the row's width; hiding them
+        // until hover kept the width and lost the buttons. The menu is
+        // also the keyboard's way to reorder - drag is pointer-only.
+        (menuArgs?`<button class="ghost mini" aria-haspopup="menu" title="${escA(t('hdr.more','More'))}" aria-label="${escA(t('hdr.more','More'))}" onclick="event.stopPropagation();qRowMenu(event,${menuArgs})">⋯</button>`:'')+
         `<button class="ghost mini qact-del" title="${escA(t('queue.remove.title','Remove from the queue'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`;
     // §129 3e: the live storage pause, if one is holding. Read off the
     // whole-queue payload rather than the slot, because the pause is the
@@ -774,7 +855,8 @@ function renderQueue(){
     // §129: a lane row's word is "Finishing" - the activity sub-line
     // already carries the localized stage token, so the status chip
     // says what the ROW is rather than repeating the stage twice.
-    const tailWord=tail?esc(s.finishing?t('queue.state.finishing','Finishing'):tStatus(s.status)):'';
+    const tm=tail?tailMsg(s):null;
+    if(tm) tm.m=tm.m.charAt(0).toLocaleUpperCase()+tm.m.slice(1);
     // An active row whose activity is a pipeline phase, not a fetch:
     // nothing is on the wire, so bytes-over-rate has no answer and the
     // ETA cell showed a number that could only mislead (or ∞). Say the
@@ -789,28 +871,52 @@ function renderQueue(){
       :dl&&s.activity==='indexwait'?t('queue.act.indexwait.short','index busy'):'';
     // §129 2f: the checkbox renders its state straight from the Set, so
     // selection survives every setHtml tbody re-render by construction.
-    const selBox=`<td class="selcol" onclick="selCellClick(event,'q',this)" ondblclick="event.stopPropagation()"><input type="checkbox" class="rowsel" data-sel="${s.nzo_id}"${qSel.has(s.nzo_id)?' checked':''} onclick="selClick(event,'q',this)" aria-label="${escA(t('sel.row','Select {name}',{name:s.filename||s.name}))}"></td>`;
-    const pipe0={bands:'',meta:'',tip:''};
+    // The lead cell: Pause normally; in select mode (queueCard.selmode,
+    // CSS swaps the two) a round check that renders its state from qSel
+    // (selCheckHtml).
+    // Both are always in the cell so a selection change repaints without
+    // a re-render. The cell keeps .selcol: the column system skips it.
+    const selOn=qSel.has(s.nzo_id);
+    const selBox=`<td class="selcol">${lead}${selCheckHtml('q',s.nzo_id,s.filename||s.name)}</td>`;
+    const pipe0={lanes:'',meta:'',tip:''};
     const isPaused = pz || (paused && !dl && !tail && !isForced(s));
     // While the disk unpack ladder runs the download is over, so a bar
     // parked at 100% says nothing. Once the unpack has a byte total, the
     // bar and its label follow the unpack instead.
     const up=s.activity==='extracting'?s.unpack:null;
     const unpacking=!!(up&&up.total>0);
+    // A repair follows its own banded percentage the same way.
+    const rp=s.activity==='repairing'&&s.repair?+s.repair.pct:null;
+    // A finishing stage with no figure (verify, rename, the move) has
+    // nothing to fill: "100%" there read as done while the row stayed
+    // on the page, so the bar runs indeterminate and drops the number.
+    const indet=tail&&!unpacking&&rp===null;
     const pct = unpacking
       ? Math.max(0, Math.min(100, Math.floor(100*(+up.done||0)/up.total)))
+      : rp!==null ? Math.max(0, Math.min(100, Math.floor(rp)))
       : Math.max(0, Math.min(100, Math.round(+s.percentage || 0)));
     const pipe=dl&&!unpacking?pipeInlineHtml(s,pct):pipe0;
-    // Paused is already the ETA cell's word; saying it again under the bar
-    // only made the row two lines tall.
-    const pstate=(!dl&&!tail&&!isPaused&&!dupHeld(s))?`<div class="pstate">${esc(t('status.Queued','Queued'))}</div>`:'';
-    return `<tr class="qrow${open?' open':''}" data-id="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}">${selBox}<td>${esc(s.filename||s.name)}${tail?'':forceChip(s)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.cat)}${ruleBadge(s)}${pz?' '+pzLabel:''}${tail?` <span class="dim">· ${tailWord}</span>`:''}${defer}</td><td class="nowrap numcol">${fmtMB(s.mb)}</td>
-      <td class="nowrap dim numcol"${tail?` title="${escA(t('queue.left.done','nothing left to download - every byte is in; this row is finishing'))}"`:''}>${tail?'-':fmtMB(s.mbleft)}</td><td class="nowrap mono numcol" title="${escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):isPaused?t('status.Paused','Paused'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'))}">${tail?`<span class="dim">${tailWord}</span>`:actWord?`<span class="dim">${actWord}</span>`:isPaused?`<span class="dim">${esc(t('status.Paused','Paused'))}</span>`:est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity)}</td>
-      <td${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="progrow"><div class="bar${isPaused?' is-paused':''}${pipe.bands?' has-stg':''}"><i style="width:${pct}%"></i>${pipe.bands}</div><span class="pct">${pct}%</span></div>${pipe.meta}${pstate}${actSub(s)}</td>
-      <td class="nowrap u-ta-end">${ctl}</td></tr>`+
-      (open?`<tr class="drawer"><td colspan="7">${drawerHtml(s)}</td></tr>`:'');
-  }).join('')||(qSearch?`<tr><td colspan="7" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
-    :`<tr><td colspan="7" class="dim"><button type="button" class="idlepick" title="${
+    // One wide bar carries the whole progress story, figures inside it:
+    // the percentage at its start, "done / total" at its end. It replaced
+    // separate Size and Left columns that printed the same number on
+    // every queued row, and a thin bar whose percentage floated above it.
+    // Nothing fetched yet is just the total - "0.00 MiB / 16.92 GiB" says
+    // less than "16.92 GiB" does.
+    const doneMB=Math.max(0,(+s.mb||0)-(+s.mbleft||0));
+    const sizeTxt=unpacking?sizePair(up.done/1048576, up.total/1048576)
+      :(tail||doneMB<=0)?fmtMB(s.mb):sizePair(doneMB, s.mb);
+    const etaTitle=escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):isPaused?t('status.Paused','Paused'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'));
+    const etaTxt=tail?'':actWord?`<span class="dim">${actWord}</span>`:isPaused?`<span class="dim">${esc(t('status.Paused','Paused'))}</span>`:est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity);
+    // The activity line ("downloading from …", the whyslow verdict, a
+    // stage running behind) sits under the NAME, where the row has width
+    // to spare, instead of under the bar where it was cut off mid-word.
+    return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(s.filename||s.name)}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${ruleBadge(s)}${pz?' '+pzLabel:''}${defer}${pipe.meta}</div>${actSub(s)}</td>
+      <td class="qprog"${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="qbar${isPaused?' is-paused':''}${dl||tail?' is-active':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}><i${indet?'':` style="width:${pct}%"`}></i>${tail?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`:`<span class="qbar-pct">${pct}%</span>`}<span class="qbar-size">${sizeTxt}</span></div>${pipe.lanes}</td>
+      <td class="nowrap mono numcol" title="${etaTitle}">${etaTxt}</td>
+      <td class="nowrap u-ta-end qacts">${ctl}</td></tr>`+
+      (open?`<tr class="drawer"><td colspan="5">${drawerHtml(s)}</td></tr>`:'');
+  }).join('')||(qSearch?`<tr><td colspan="5" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
+    :`<tr><td colspan="5" class="dim"><button type="button" class="idlepick" title="${
       escA(t('queue.empty.nzblnk','An nzblnk link works too: paste it anywhere on this page.'))}">${
       t('queue.empty.drop','Nothing downloading. Drop a .nzb anywhere, or click here to choose one.')}</button></td></tr>`));
   updateSelBar('q');

@@ -188,7 +188,7 @@ select.ctl:focus{outline:1px solid var(--acc)}
    does not re-flow the whole table (auto layout sizes a column by its
    widest cell). */
 #queue th.numcol,#queue td.numcol{min-width:6.6em}
-#queue th.numcol:nth-child(5),#queue td.numcol:nth-child(5){min-width:5.4em}
+#queue th.numcol:nth-child(4),#queue td.numcol:nth-child(4){min-width:5.4em}
 #queue th.numcol,#queue td.numcol,#usageTbl th:not(:first-child),#usageTbl td:not(:first-child){text-align:end;font-variant-numeric:tabular-nums}
 #queue tbody tr.qrow{transition:background .1s ease}
 #queue tbody tr.qrow:hover{background:color-mix(in srgb,var(--acc) 5%,var(--surface-2))}
@@ -262,3 +262,105 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
    handler, and a real button nested inside that would be a second stop
    leading to the same place. */
 #toast .toastact{color:var(--acc);font-weight:600}
+/* Queue row, one wide bar (after SABnzbd's use of the width): Name |
+   Progress | ETA | actions. The bar is the row's figure - percentage at
+   its start, "done / total" at its end, both inside it - so a separate
+   Size and Left column, and a percentage floating above a 9px sliver,
+   are gone. The fill is a tint, not the solid accent, so the figures
+   read on it in both themes. */
+#queue th.qprogcol{width:38%}
+#queue th.qactcol{width:1%}
+/* ETA and the actions shrink to their content (width:1% + nowrap) so the
+   slack goes to Name: its lines are width:0 below, which gives the auto
+   layout no content width to share the remainder out by, and the ETA
+   column was taking it instead. */
+#queue th.numcol:nth-child(4){width:1%}
+/* The name cell is two quiet lines: the release name, one line and
+   ellipsized (the whole name is its tooltip), then everything ABOUT it -
+   category, media, archive shape, holds and warnings - small, under it.
+   Badges inline after a long dotted name wrapped onto a line of their
+   own anyway, at full badge size. width:0 + min-width:100% keeps the
+   nowrap name from setting the column's width (the .actline trick). */
+#queue td.qname .qnameline{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:0;min-width:100%;line-height:1.4}
+#queue td.qname .qmeta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;margin-top:3px;width:0;min-width:100%;font-size:var(--fs-xs);color:var(--dim)}
+#queue td.qname .qmeta:empty{display:none}
+#queue td.qname .qmeta .qbadge{margin-inline-start:0;padding:0 6px;line-height:1.45}
+#queue td.qname .actline{margin-top:2px}
+#queue td.qname .qmeta .pipemeta{margin-top:0}
+.qbar{position:relative;height:24px;border-radius:var(--radius-sm);overflow:hidden;
+  background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px;
+  font-size:var(--fs-sm);font-variant-numeric:tabular-nums;white-space:nowrap}
+.qbar>i{position:absolute;inset-block:0;inset-inline-start:0;
+  background:color-mix(in srgb,var(--acc) 26%,var(--surface-2));transition:width .5s ease}
+.qbar.is-active>i{background:color-mix(in srgb,var(--acc) 34%,var(--surface-2))}
+.qbar.is-paused>i{background:color-mix(in srgb,var(--warn) 30%,var(--surface-2))}
+/* A finishing stage with no figure: a band sweeps the track instead of
+   a fill parked at 100%. */
+.qbar.is-indet>i{width:35%;inset-inline-start:-35%;transition:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acc) 34%,var(--surface-2)),transparent);
+  animation:qbar-indet 1.6s ease-in-out infinite}
+@keyframes qbar-indet{to{inset-inline-start:100%}}
+/* A finishing row's bar takes its stage's lane colour: verify green,
+   unpack violet, as under the downloading row's bar. */
+.qbar.ph-verify{--qph:var(--ok)}
+.qbar.ph-extract{--qph:var(--acc2)}
+.qbar.ph-verify>i,.qbar.ph-extract>i{background:color-mix(in srgb,var(--qph) 34%,var(--surface-2))}
+.qbar.is-indet.ph-verify>i,.qbar.is-indet.ph-extract>i{
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--qph) 40%,var(--surface-2)),transparent)}
+.qbar>span{position:relative;min-width:0}
+.qbar-pct{font-weight:600;color:var(--fg)}
+.qbar-size{color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.qbar-msg{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.qbar .qbar-size{flex:none}
+.qbar.is-active .qbar-size{color:var(--fg)}
+/* Verify and unpack: one labelled lane each under the download bar, side
+   by side, on the active row only. Same 0-100 scale as the bar above, so
+   a lane short of the bar's figure is that stage trailing the download. */
+.qlanes{display:flex;gap:14px;margin-top:5px;font-size:var(--fs-xs);color:var(--dim);font-variant-numeric:tabular-nums}
+.qlane{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+.qlane-lbl{flex:none}
+.qlane-bar{flex:1;min-width:24px;height:5px;border-radius:var(--radius-pill);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.qlane-bar>i{display:block;height:100%;border-radius:inherit;transition:width .5s ease}
+.qlane.verify .qlane-bar>i{background:var(--ok)}
+.qlane.extract .qlane-bar>i{background:var(--acc2)}
+.qlane-pct{flex:none;min-width:2.6em;text-align:end;color:var(--fg)}
+.qlane.lag .qlane-pct,.qlane.lag .qlane-lbl{color:var(--warn)}
+@media (prefers-reduced-motion:reduce){.qbar>i,.qlane-bar>i{transition:none}
+  .qbar.is-indet>i{animation:none;inset-inline-start:0;width:100%;background:color-mix(in srgb,var(--acc) 14%,var(--surface-2))}
+  .qbar.is-indet.ph-verify>i,.qbar.is-indet.ph-extract>i{background:color-mix(in srgb,var(--qph) 16%,var(--surface-2))}}
+/* The active row is marked by a stripe at its start, not only by its bar. */
+#queue tbody tr.qrow.is-active>td:first-child{box-shadow:inset 2px 0 0 var(--acc)}
+[dir=rtl] #queue tbody tr.qrow.is-active>td:first-child{box-shadow:inset -2px 0 0 var(--acc)}
+/* Row actions: pause, ⋯ (force, move up/down) and remove - borderless
+   until hovered, like icon buttons, so three of them on every row read
+   as a quiet column and not a toolbar per row. */
+#queue td.qacts button.ghost.mini{border-color:transparent;background:transparent}
+#queue td.qacts button.ghost.mini:not(.qact-del):hover,#queue td.qacts button.ghost.mini:not(.qact-del):focus-visible{border-color:var(--line);background:var(--surface-2)}
+#queue td.qacts button.ghost.mini.qact-del:hover,#queue td.qacts button.ghost.mini.qact-del:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 12%,transparent)}
+#queue td.qacts button.ghost.mini + button.ghost.mini:not(.qact-del){margin-inline-start:2px}
+/* Lead cell. Normally the queue's Pause or history's status dot; in
+   select mode (.selmode on the card, selPaint) a round check instead.
+   Both are in the cell, so selecting repaints with no re-render. The
+   check is drawn here - the icon set has no plain tick - as a ring that
+   fills with the accent and a ✓ made of two borders. */
+#queue th.selcol,#queue td.selcol{width:1%;padding-inline-end:2px;cursor:default}
+#queue td.selcol button.ghost.mini{border-color:transparent;background:transparent}
+#queue td.selcol button.ghost.mini:hover,#queue td.selcol button.ghost.mini:focus-visible{border-color:var(--line);background:var(--surface-2)}
+#hist th.selcol,#hist td.selcol{cursor:default;text-align:center}
+#hist td.selcol .sdot{display:inline-block;vertical-align:middle}
+.selcheck{display:none;position:relative;width:18px;height:18px;margin:0 5px;padding:0;min-height:0;min-width:0;
+  border-radius:50%;border:1.5px solid color-mix(in srgb,var(--fg) 35%,var(--line));background:transparent;cursor:pointer;
+  transition:background .12s,border-color .12s}
+.selcheck:hover{border-color:var(--acc)}
+.selcheck[aria-pressed=true],.selcheck[aria-pressed=mixed]{background:var(--acc);border-color:var(--acc)}
+.selcheck[aria-pressed=true]::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;
+  border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.selcheck[aria-pressed=mixed]::after{content:"";position:absolute;left:3.5px;top:6.5px;width:8px;height:2px;background:var(--bg)}
+.card.selmode .selcheck{display:inline-block;vertical-align:middle}
+#queueCard.selmode td.selcol .qact-primary,#histCard.selmode td.selcol .sdot{display:none}
+/* In select mode the whole row is the target, so it says so. */
+.card.selmode #queue tbody tr.qrow,.card.selmode #hist tbody tr.item{cursor:pointer}
+#queue tbody tr.qrow.is-sel>td,#hist tbody tr.item.is-sel>td{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+#queue tbody tr.qrow.is-sel:hover>td,#hist tbody tr.item.is-sel:hover>td{background:color-mix(in srgb,var(--acc) 13%,transparent)}
+#qSelBtn[aria-pressed=true],#hSelBtn[aria-pressed=true]{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,var(--line));background:color-mix(in srgb,var(--acc) 10%,transparent)}

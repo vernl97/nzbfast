@@ -629,15 +629,11 @@ body.dense #dashview .chgrip{display:none}
 .filterbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
 .filterbar button{padding:2px 9px;font-size:var(--fs-sm);line-height:1.6;margin:0}
 .filterbar button.on{border-color:var(--acc);color:var(--acc)}
-/* §129 2f: multi-select. The wall's proven checkbox column, brought to
-   Queue and History, plus the bulk bar that appears once something is
-   selected. The bar is static markup (never re-rendered), so open
-   selects survive the 1 Hz tick. */
-/* The whole cell is the click target (selCellClick), not just the 13px
-   native box - a near-miss used to fall through to the row's onclick and
-   fold the drawer open instead of ticking. The cursor says so. */
-#queue .selcol,#hist .selcol{width:30px;padding-inline-end:0;cursor:pointer;vertical-align:middle}
-#queue .selcol input,#hist .selcol input{display:block;margin:0;cursor:pointer}
+/* §129 2f: multi-select. The lead column of Queue and History, plus the
+   bulk bar that appears once something is selected. The bar is static
+   markup (never re-rendered), so open selects survive the 1 Hz tick.
+   What the lead cell holds, and the select check, are in queue.css. */
+#queue .selcol,#hist .selcol{width:30px;padding-inline-end:0;vertical-align:middle}
 .bulkbar{display:none;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:var(--fs-sm)}
 .bulkbar.on{display:flex}
 .bulkbar .count{color:var(--dim);white-space:nowrap}

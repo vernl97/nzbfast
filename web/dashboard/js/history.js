@@ -824,6 +824,9 @@ function renderHistory(slots){
   const clearableFailed=count('clearable_failed');
   const cbf=document.getElementById('histClearFailed');
   if(cbf) cbf.style.display=(clearableFailed&&cur!=='done'&&cur!=='locked')?'':'none';
+  // Select shows whenever there is a row to pick (see the queue's).
+  const hsb=document.getElementById('hSelBtn');
+  if(hsb) hsb.style.display=(((lastHistSlots||[]).length>0)||selActive('h'))?'':'none';
   // Already filtered and windowed by the daemon.
   const rows=lastHistSlots;
   // §129 2f: same shape of guard as the queue's - never yank a checkbox
@@ -975,14 +978,14 @@ function renderHistory(slots){
         :stillPacked?t('hist.packed','still packed: {name}',{name:s.unpack_blocked_by})
         :t('status.Completed','Completed');
       // §129 2f: keydown fires only when the row ITSELF is the target -
-      // Space on the row's checkbox (or Enter on a row button) must not
+      // Space on the row's select check (or Enter on a row button) must not
       // also fold the details open with a preventDefault that swallows
       // the control's own activation.
-      return `<tr class="item ${cls}" data-id="${escA(s.nzo_id)}" onclick="toggleHistRow(this)" tabindex="0"
+      return `<tr class="item ${cls}${hSel.has(s.nzo_id)?' is-sel':''}" data-id="${escA(s.nzo_id)}" onclick="toggleHistRow(this)" tabindex="0"
         onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();toggleHistRow(this);}"
         ondblclick="openItem(${jsArg(s.nzo_id)},'file')" oncontextmenu="return histMenu(event,${jsArg(s.nzo_id)},${retryable})">
-        <td class="selcol" onclick="selCellClick(event,'h',this)" ondblclick="event.stopPropagation()"><input type="checkbox" class="rowsel" data-sel="${escA(s.nzo_id)}"${hSel.has(s.nzo_id)?' checked':''} onclick="selClick(event,'h',this)" aria-label="${escA(t('sel.row','Select {name}',{name:s.name}))}"></td>
-        <td class="hname"><span class="nm"><span class="caret">▶</span><span class="sdot" role="img" title="${escA(dotLabel)}" aria-label="${escA(dotLabel)}"></span><span class="nmtxt" data-full="${escA(s.name)}">${esc(s.name)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.category)}${originGlyph(s.origin)}${needsPw?` <span class="warn">· ${t('hist.needpw','needs a password')}</span>`:''}${split?` <span class="warn">· ${t('hist.split','part of it did not move')}</span>`:''}${moveFail?` <span class="warn">· ${t('hist.movefail','not moved to its destination')}</span>`:''}${movingNow?` <span class="dim">· ${t('hist.moving','moving to its destination…')}</span>`:''}</span></span></td>
+        <td class="selcol"><span class="sdot" role="img" title="${escA(dotLabel)}" aria-label="${escA(dotLabel)}"></span>${selCheckHtml('h',s.nzo_id,s.name)}</td>
+        <td class="hname"><span class="nm"><span class="caret">▶</span><span class="nmtxt" data-full="${escA(s.name)}">${esc(s.name)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.category)}${originGlyph(s.origin)}${needsPw?` <span class="warn">· ${t('hist.needpw','needs a password')}</span>`:''}${split?` <span class="warn">· ${t('hist.split','part of it did not move')}</span>`:''}${moveFail?` <span class="warn">· ${t('hist.movefail','not moved to its destination')}</span>`:''}${movingNow?` <span class="dim">· ${t('hist.moving','moving to its destination…')}</span>`:''}</span></span></td>
         <td class="hsize"><span class="nowrap">${s.bytes!=null?fmtSize(s.bytes):esc(s.size||'')}</span>${st}</td>
         <td class="hacts u-ta-end">${ctl}</td></tr>`;
     }).join('')

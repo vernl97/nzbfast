@@ -829,6 +829,26 @@ function histMenu(e, id, failed){
   return false;
 }
 
+// The queue row's ⋯ menu (and its right-click): what does not earn an
+// always-on button. Same machinery as histMenu.
+function qRowMenu(e, id, canForce, canUp, canDown){
+  e.preventDefault(); closeMenu();
+  const m=document.createElement('div'); m.id='ctxmenu';
+  m.setAttribute('role','menu');
+  m.setAttribute('aria-label',t('hdr.more','More'));
+  const it=(attrs,body)=>`<button type="button" role="menuitem" ${attrs}>${body}</button>`;
+  m.innerHTML=
+    (canForce?it(`data-snd="top" onclick="closeMenu();forceJob(${jsArg(id)})"`,`${svgIc('force')}&nbsp; ${t('queue.force.title','Download this next (force: starts even while paused)')}`):'')+
+    it(`${canUp?'':'disabled '}data-snd="up" onclick="closeMenu();qMove(${jsArg(id)},-1)"`,`↑&nbsp; ${t('layout.menu.up','Move up')}`)+
+    it(`${canDown?'':'disabled '}data-snd="down" onclick="closeMenu();qMove(${jsArg(id)},1)"`,`↓&nbsp; ${t('layout.menu.down','Move down')}`);
+  document.body.appendChild(m);
+  m.addEventListener('keydown', menuKey);
+  const btn=e.detail===0 ? (e.target.closest&&e.target.closest('button')) : null;
+  placeMenu(m, e, btn);
+  if(btn){ menuOpener=btn; m.querySelector('button:not([disabled])')?.focus(); }
+  return false;
+}
+
 // Where a menu lands. A keyboard-fired open carries no pointer position:
 // clientX/clientY are 0, which used to pin the menu to the top-left
 // corner of the window, nowhere near the control it belongs to. Given an

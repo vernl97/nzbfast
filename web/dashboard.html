@@ -359,6 +359,10 @@ __NZBFAST_UI_SIGNOUT__
   <input id="qSearch" class="mini" type="search" data-i18n-placeholder="queue.search" placeholder="search queue…" aria-label="search queue…"
     oninput="setQSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';setQSearch('')}"
     spellcheck="false">
+  <!-- Select mode: the way into multi-select for anyone without a
+       modifier key or a long press (see selToggle). -->
+  <button type="button" class="ghost" id="qSelBtn" style="display:none" aria-pressed="false"
+    onclick="selModeToggle('q')" data-i18n="col.select">Select</button>
   <button class="ghost" id="qClear" style="display:none"
     data-snd="remove" onclick="clearQueue(this)" data-i18n-title="queue.clear.title"
     title="Remove every download from the queue. Nothing is deleted from disk."
@@ -389,7 +393,7 @@ __NZBFAST_UI_SIGNOUT__
   <button class="ghost mini" data-snd="remove" onclick="qBulkDeleteFiles()" data-i18n-title="sel.qfiles.title" title="Remove the selected downloads from the queue AND delete what they have already written to disk" data-i18n="sel.delfiles">Remove + delete files</button>
   <button class="ghost mini" onclick="selClear('q')" data-i18n="sel.clear">Clear selection</button>
 </div>
-  <div class="cardscroll"><table id="queue"><thead><tr><th class="selcol" onclick="selCellClick(event,'q',this)"><input type="checkbox" id="qSelAll" onclick="selAllClick(this,'q')" data-i18n-title="sel.q.all" title="Select every download listed" aria-label="Select every download listed"></th><th data-i18n="col.name">Name</th><th class="numcol" data-i18n="col.size">Size</th><th class="numcol" data-i18n="col.left">Left</th><th class="numcol" data-i18n="col.eta">ETA</th><th style="width:210px" data-i18n="col.progress">Progress</th><th style="width:110px"></th></tr></thead><tbody></tbody></table>
+  <div class="cardscroll"><table id="queue"><thead><tr><th class="selcol"><button type="button" class="selcheck" id="qSelAll" onclick="selAllToggle('q')" aria-pressed="false" data-i18n-title="sel.q.all" title="Select every download listed" aria-label="Select every download listed"></button></th><th data-i18n="col.name">Name</th><th class="qprogcol" data-i18n="col.progress">Progress</th><th class="numcol" data-i18n="col.eta">ETA</th><th class="qactcol"></th></tr></thead><tbody></tbody></table>
   <div class="u-mt-6px" id="queueMore"></div></div>
   <div class="cardgrip" data-card="queueCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
@@ -401,6 +405,8 @@ __NZBFAST_UI_SIGNOUT__
 <div class="card" id="histCard">
   <h3 data-i18n="hist.title">History <span class="dim u-tt-none_ls-0_fw-400" id="vhsum"></span>
     <span class="h3tools">
+    <button type="button" class="ghost" id="hSelBtn" style="display:none" aria-pressed="false"
+      onclick="selModeToggle('h')" data-i18n="col.select">Select</button>
     <button class="ghost" id="histClear" style="display:none"
       data-snd="remove" onclick="clearHistDone(this)" data-i18n="hist.clear">Clear completed</button>
     <button class="ghost" id="histClearFailed" style="display:none"
@@ -439,7 +445,7 @@ __NZBFAST_UI_SIGNOUT__
   <button class="ghost mini" data-snd="remove" onclick="hBulkDeleteFiles()" data-i18n-title="sel.hfiles.title" title="Remove the selected entries AND delete their downloaded files from disk" data-i18n="sel.delfiles">Remove + delete files</button>
   <button class="ghost mini" onclick="selClear('h')" data-i18n="sel.clear">Clear selection</button>
 </div>
-  <div class="cardscroll"><table id="hist"><thead><tr><th class="selcol" onclick="selCellClick(event,'h',this)"><input type="checkbox" id="hSelAll" onclick="selAllClick(this,'h')" data-i18n-title="sel.h.all" title="Select every history entry listed" aria-label="Select every history entry listed"></th><th data-i18n="col.name">Name</th><th class="hsize" data-i18n="col.size">Size</th><th class="hacts"></th></tr></thead><tbody></tbody></table>
+  <div class="cardscroll"><table id="hist"><thead><tr><th class="selcol"><button type="button" class="selcheck" id="hSelAll" onclick="selAllToggle('h')" aria-pressed="false" data-i18n-title="sel.h.all" title="Select every history entry listed" aria-label="Select every history entry listed"></button></th><th data-i18n="col.name">Name</th><th class="hsize" data-i18n="col.size">Size</th><th class="hacts"></th></tr></thead><tbody></tbody></table>
   <div class="u-mt-6px" id="histMore"></div></div>
   <div class="cardgrip" id="histGrip" data-card="histCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
