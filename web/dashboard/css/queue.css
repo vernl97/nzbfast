@@ -140,7 +140,7 @@ select.ctl:focus{outline:1px solid var(--acc)}
    below them - "Clear completed" and the queue's figures ended a step
    left of the search box and the list. Inside the queue's figures it
    leads the group instead, for the same reason. */
-.card h3>.hlp{float:none;display:inline-grid;vertical-align:2px;margin:0;margin-inline-start:8px}
+.card h3>.hlp{float:none;display:inline-grid;place-items:center;vertical-align:2px;margin:0;margin-inline-start:8px}
 .qstats .hlp{order:-1}
 /* One size for every control in a dashboard card heading: Clear queue,
    Clear completed, Edit in Settings, the benchmark schedule and Run. */
@@ -199,7 +199,8 @@ select.ctl:focus{outline:1px solid var(--acc)}
 #queue button.mini.qact-del:hover,#queue button.mini.qact-del:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 12%,transparent)}
 /* Same quiet shape for the settings-card copy-link (a <button>, so it
    has to unset the accent fill every other button carries). */
-button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .15s}
+button.hlp{display:inline-grid;place-items:center;background:transparent;padding:0;font-weight:600;transition:filter .15s}
+.hlp .ic{width:10px;height:10px;vertical-align:0;stroke-width:2}
 @media(max-width:720px){
   .srv .util{display:none}}
 .mono{font-variant-numeric:tabular-nums}

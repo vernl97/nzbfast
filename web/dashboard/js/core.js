@@ -415,7 +415,7 @@ function injectCardLinks(){
     const h3=c.querySelector('h3');
     if(!h3 || h3.querySelector('.cardlink')) continue;
     const b=document.createElement('button');
-    b.type='button'; b.className='hlp cardlink'; b.textContent='🔗';
+    b.type='button'; b.className='hlp cardlink'; b.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-link"/></svg>';
     b.title=title; b.setAttribute('aria-label',title);
     b.dataset.i18nTitle='set.cardlink.title';
     b.onclick=()=>copyCardLink(c.dataset.sk);

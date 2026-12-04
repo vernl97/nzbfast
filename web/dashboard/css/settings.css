@@ -57,7 +57,7 @@
    cards materialize. (Full template-hydration was considered and
    rejected: ~150 document-wide getElementById consumers assume these
    controls exist.) */
-#settingsview .card.set{content-visibility:auto;contain-intrinsic-size:auto 340px}
+#settingsview .card.set{content-visibility:auto;contain-intrinsic-size:auto 340px;padding-inline:6px}
 /* A match always shows, even one Essential would otherwise have hidden:
    finding a setting and then not being shown it is the worst outcome. */
 body.setess:not(.setsearching) #settingsview .set .row[data-adv]{display:none}

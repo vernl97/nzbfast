@@ -194,7 +194,7 @@ window.nzbfastSyncThemeColor();
    theme rather than a replacement for it, so switching theme keeps your
    shape, density and palette, and a custom colour keeps overriding until
    you clear it. All applied before first paint by the script above. */
-:root{--radius:6px;--radius-sm:3px;--radius-pill:3px}
+:root{--radius:13px;--radius-sm:7px;--radius-pill:99px}
 /* Type scale: six steps, nothing between them. 11 labels and badges,
    12 secondary text, 14 body, 16 section headings, 20 titles, 28
    display. A page that wants another size is asking for a seventh step,
@@ -205,8 +205,8 @@ window.nzbfastSyncThemeColor();
    reading text and the structure above it; Appearance > Interface scale
    still zooms the whole page for anyone who wants it denser. */
 :root{--fs-xs:12px;--fs-sm:13px;--fs-md:15px;--fs-lg:17px;--fs-xl:20px;--fs-xxl:28px;--tap:40px}
-:root[data-corners="square"]{--radius:0;--radius-sm:0}
-:root[data-corners="round"]{--radius:12px;--radius-sm:6px}
+:root[data-corners="square"]{--radius:3px;--radius-sm:3px}
+:root[data-corners="round"]{--radius:20px;--radius-sm:12px}
 /* Border strength. Composed from --fg so one rule covers light and dark:
    the theme flips --fg, and the border follows it. */
 :root[data-border="faint"]{--line:color-mix(in srgb,var(--fg) 6%,transparent)}
@@ -333,6 +333,7 @@ button,input.txt,select.sel,input.search,.chip{border-radius:var(--radius-sm)}
   <g id="i-unforce"><path d="M6.5 6.5 12 12l5.5-5.5M6.5 12.5 12 18l5.5-5.5"/></g>
   <g id="i-retry"><path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.5M20 4v4.5h-4.5"/></g>
   <g id="i-folder"><path d="M3.5 6.5a2 2 0 0 1 2-2h4.2l2 2.2H18.5a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></g>
+  <g id="i-link"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></g>
   <!--
     Job-origin glyphs (TODO §140 / issue #31). The row badge that says
     where a job came from used to be an emoji per origin, with ONE robot
