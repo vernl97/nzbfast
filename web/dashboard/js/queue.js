@@ -1,10 +1,3 @@
-// Whether the queue's columns are in their shipped order (or stacked on a
-// phone, where order does not apply). See spanEta in renderQueue.
-function qColsNatural(){
-  if(typeof colOrder!=='function') return true;
-  if(typeof COL_STACKED!=='undefined'&&COL_STACKED.matches) return true;
-  return colOrder('queue',4).every((ci,i)=>ci===i);
-}
 // The progress bar's word for a download that is not moving, or null.
 // One message, in the bar, instead of a grey "no data for 58s" in the
 // middle plus a "stalled" in the ETA column that said the same thing
@@ -201,7 +194,7 @@ function pipeInlineHtml(s, dlPct){
   // PIPE_LAG behind turns its strip amber and is named in words in the
   // bar; a stage keeping up says nothing, since the strip already shows
   // it. The labelled per-stage detail is the card a click on the bar
-  // opens (togglePipeCard).
+  // opens as a row under this one (togglePipeCard).
   const vp=(v&&v.blocks_total>0)?Math.min(dlPct,100*v.blocks_done/v.blocks_total):null;
   const xp=es>0?Math.min(dlPct,100*ew/es):null;
   const lagOf=k=>g.behind.some(b=>b.k===k);
@@ -726,7 +719,7 @@ function renderQueue(){
   for(const x of runnable){ acc+=x.left; finishMb[x.s.nzo_id]=acc; } // inclusive of self
   const qIdxs=slots.filter(x=>x.status!=='Downloading'&&!isTail(x)).map(x=>x.index||0);
   const firstQ=qIdxs.length?Math.min(...qIdxs):0, lastIdx=qCount(lastQ)-1;
-  const showReorder = qIdxs.length > 1 || (qSearch && qCount(lastQ) > 1);
+  const showReorder = qIdxs.length > 1 || (!!qSearch && qCount(lastQ) > 1);
   setHtml(tb, slots.map((s,i)=>{
     // A downloading row's ETA is its OWN bytes over its OWN rate; only a
     // queued row is estimated from the line (everything ahead of it, over
@@ -764,7 +757,10 @@ function renderQueue(){
     const canForce=!dl&&!tail&&!isForced(s)&&!dupHeld(s);
     const canUp=showReorder&&!(!qSearch&&(s.index||0)<=firstQ);
     const canDown=showReorder&&!(!qSearch&&(s.index||0)>=lastIdx);
-    const menuArgs=(!dl&&!tail&&(canForce||showReorder))?`${jsArg(s.nzo_id)},${canForce},${canUp},${canDown}`:'';
+    // !! on each flag: they print straight into an onclick, and showReorder
+    // is '' (not false) when no search is active - which rendered
+    // qRowMenu(event,"id",true,,) and made the button a syntax error.
+    const menuArgs=(!dl&&!tail&&(canForce||showReorder))?`${jsArg(s.nzo_id)},${!!canForce},${!!canUp},${!!canDown}`:'';
     // Pause / resume leads the row, where the checkbox was - it is the
     // one control every row has, so it gets the one fixed slot. The
     // downloading row has it too: the daemon's per-job pause winds the
@@ -889,19 +885,7 @@ function renderQueue(){
     // says what the ROW is rather than repeating the stage twice.
     const tm=tail?tailMsg(s):null;
     if(tm) tm.m=tm.m.charAt(0).toLocaleUpperCase()+tm.m.slice(1);
-    // An active row whose activity is a pipeline phase, not a fetch:
-    // nothing is on the wire, so bytes-over-rate has no answer and the
-    // ETA cell showed a number that could only mislead (or ∞). Say the
-    // phase instead - same words actLine puts under the bar, no second
-    // vocabulary. Fetch-shaped stalls (connecting, waiting, capacity)
-    // keep the time: the download is still the thing being waited on.
     const stall=tail?null:stallMsg(s,est.kind);
-    const actWord=dl&&['verifying','repairing','extracting'].includes(s.activity)
-      ?actLine(s)
-      // finalizing's actLine is now a whole sentence (tailwrite); the
-      // cell keeps the short word.
-      :dl&&s.activity==='finalizing'?t('queue.act.finalizing','moving files')
-      :dl&&s.activity==='indexwait'?t('queue.act.indexwait.short','index busy'):'';
     // §129 2f: the checkbox renders its state straight from the Set, so
     // selection survives every setHtml tbody re-render by construction.
     // The lead cell: Pause normally; in select mode (queueCard.selmode,
@@ -938,8 +922,14 @@ function renderQueue(){
     const doneMB=Math.max(0,(+s.mb||0)-(+s.mbleft||0));
     const sizeTxt=unpacking?sizePair(up.done/1048576, up.total/1048576)
       :(tail||doneMB<=0)?fmtMB(s.mb):sizePair(doneMB, s.mb);
-    const etaTitle=escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):isPaused?t('status.Paused','Paused'):dl&&(stall||est.kind==='stalled')?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'));
-    const etaTxt=tail?'':actWord?`<span class="dim">${actWord}</span>`:isPaused?`<span class="dim">${esc(t('status.Paused','Paused'))}</span>`:stall||est.kind==='stalled'?'<span class="dim">\u2014</span>':fmtEta(est.kind==='eta'?est.secs:Infinity);
+    // There is no ETA column: every row says its time inside its bar. A
+    // live row says "12m left" after its speed (liveTxt); a queued row
+    // says when it will be READY - the cumulative estimate, after
+    // everything ahead of it has drained the line (jobEta) - since its
+    // own download time is not what anyone waits on. A stalled, paused
+    // or finishing row has no honest time, and its bar says why instead.
+    const qTime=s.status==='Queued'&&!isPaused&&est.kind==='eta'&&Number.isFinite(est.secs)
+      ?`<span class="qbar-live" title="${escA(t('queue.eta.queued','estimated finish, once the items ahead complete'))}"> \u00b7 ${esc(t('queue.readyin','ready in {t}',{t:fmtEta(est.secs)}))}</span>`:'';
     const actBar=stall?stall.text:(!tail&&s.activity!=='fetching')?actLine(s):'';
     // A job that is moving says how fast and how long at the START of its
     // bar, where the eye lands: "15% · 42 MB/s · 12m left". The running
@@ -948,26 +938,28 @@ function renderQueue(){
     // which is the figure people look for there. Only for a clean fetch:
     // a stall, a setup step or a pipeline phase keeps its own message.
     const liveRow=dl&&!tail&&!stall&&!actBar&&!isPaused&&!unpacking&&est.kind==='eta';
-    // The live row's bar says the time left itself, so its ETA cell is
-    // empty - and the bar takes that cell over instead of leaving a hole
-    // beside it. Only while the columns sit in their shipped order (or
-    // are stacked on a phone): colApplyRows leaves spanned rows alone,
-    // so under a user's own column order a spanned row would not follow
-    // the permutation and its cells would land under the wrong headings.
-    const spanEta=liveRow&&qColsNatural();
     const liveTxt=liveRow
       ?`<span class="qbar-live"> \u00b7 ${fmtRate((+s.job_bps||0)/1e6)} \u00b7 ${t('queue.timeleft','{t} left',{t:fmtEta(est.secs)})}</span>`:'';
     // The whyslow verdict sits under the NAME, where the row has width
     // to spare, while non-fetching activity info sits in the middle of
     // the progress bar (.qbar-mid).
     const why=whyChip(s);
+    // A queued job that has not fetched a byte is not "0%": an empty
+    // track with a percentage looked exactly like a download stuck at its
+    // start. It gets a dashed outline instead of a track - a slot not yet
+    // taken - and says what is true: queued, and its place in line. A
+    // queued job that already holds bytes (resumed, re-queued) keeps its
+    // fill and figure, because that progress is real.
+    const fresh=s.status==='Queued'&&!tail&&!isPaused&&!actBar&&pct===0&&doneMB<=0;
+    const freshTxt=fresh?`${esc(t('status.Queued','Queued'))}${Number.isFinite(+s.index)?' \u00b7 '+esc(t('queue.pos','#{n}',{n:(+s.index)+1})):''}`:'';
     return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(s.filename||s.name)}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${ruleBadge(s)}${pz?' '+pzLabel:''}${defer}${pipe.meta}</div></td>
-      <td class="qprog"${spanEta?' colspan="2"':''}${pipe.tip?` title="${escA(pipe.tip+' \u00b7 '+t('pipe.open','click for the per-stage detail'))}"`:''}><div class="qbar${pipe.cls}${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}${pipe.cls?` onclick="event.stopPropagation();togglePipeCard()"`:''}><i${indet?'':` style="width:${pct}%"`}></i>${tail?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`:`<span class="qbar-pct">${pct}%${liveTxt}</span>${actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:(pipe.lag||why)?`<span class="qbar-mid qbar-note">${pipe.lag?`<span class="qbar-lag">${esc(pipe.lag)}</span>`:''}${pipe.lag&&why?' \u00b7 ':''}${why}</span>`:''}`}<span class="qbar-size">${sizeTxt}</span>${pipe.strips}</div></td>${spanEta?'':`
-      <td class="nowrap mono numcol" title="${etaTitle}">${liveRow?'':etaTxt}</td>`}
+      <td class="qprog"${pipe.tip?` title="${escA(pipe.tip+' \u00b7 '+t('pipe.open','click for the per-stage detail'))}"`:''}><div class="qbar${pipe.cls}${fresh?' is-fresh':''}${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}${pipe.cls?` onclick="event.stopPropagation();togglePipeCard()"`:''}>${fresh?'':`<i${indet?'':` style="width:${pct}%"`}></i>`}${tail?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,'')+(wtail?' \u00b7 '+t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`:`${fresh?`<span class="qbar-pct qbar-q">${freshTxt}${qTime}</span>`:`<span class="qbar-pct">${pct}%${liveTxt}${qTime}</span>`}${actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:(pipe.lag||why)?`<span class="qbar-mid qbar-note">${pipe.lag?`<span class="qbar-lag">${esc(pipe.lag)}</span>`:''}${pipe.lag&&why?' \u00b7 ':''}${why}</span>`:''}`}<span class="qbar-size">${sizeTxt}</span>${pipe.strips}</div></td>
       <td class="nowrap u-ta-end qacts">${ctl}</td></tr>`+
-      (open?`<tr class="drawer"><td colspan="5">${drawerHtml(s)}</td></tr>`:'');
-  }).join('')||(qSearch?`<tr><td colspan="5" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
-    :`<tr><td colspan="5" class="dim"><button type="button" class="idlepick" title="${
+      // The bar's per-stage detail, right under the row whose bar opened it.
+      (pipeCardOn&&pipe.cls?`<tr class="qpipe"><td colspan="4">${pipeDetailHtml(lastStats)}</td></tr>`:'')+
+      (open?`<tr class="drawer"><td colspan="4">${drawerHtml(s)}</td></tr>`:'');
+  }).join('')||(qSearch?`<tr><td colspan="4" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
+    :`<tr><td colspan="4" class="dim"><button type="button" class="idlepick" title="${
       escA(t('queue.empty.nzblnk','An nzblnk link works too: paste it anywhere on this page.'))}">${
       t('queue.empty.drop','Nothing downloading. Drop a .nzb anywhere, or click here to choose one.')}</button></td></tr>`));
   updateSelBar('q');

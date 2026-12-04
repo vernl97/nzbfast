@@ -77,7 +77,6 @@
   #queue tbody tr,#hist tbody tr,#idx tbody tr{display:block;padding:10px 2px;border-top:1px solid var(--line)}
   #queue tbody tr:hover,#queue tbody tr.qrow:hover,#hist tbody tr:hover,#idx tbody tr:hover{background:none}
   #queue td,#hist td,#idx td{display:inline-block;border:none;padding:1px 12px 1px 0;vertical-align:middle}
-  #queue td.numcol{text-align:start}
   /* §129 2f: queue/history cells sit one over from before - the select
      checkbox is the new first column. It floats at the row's start so
      the name flows beside it rather than under it. */

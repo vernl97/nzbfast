@@ -191,13 +191,6 @@ select.ctl:focus{outline:1px solid var(--acc)}
 .qstats #qClear:hover,.qstats #qClear:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,transparent)}
 .pstate{font-size:var(--fs-sm);margin-top:3px;color:var(--dim);font-variant-numeric:tabular-nums}
 #queue button.mini:disabled{opacity:.3;cursor:default}
-/* Figure columns keep a floor wide enough for the usual widest value
-   ("999,99 GiB", "23h 59m"), so a row finishing or a size gaining a digit
-   does not re-flow the whole table (auto layout sizes a column by its
-   widest cell). */
-#queue th.numcol,#queue td.numcol{min-width:6.6em}
-#queue th.numcol:nth-child(4),#queue td.numcol:nth-child(4){min-width:5.4em}
-#queue th.numcol,#queue td.numcol{text-align:end;font-variant-numeric:tabular-nums}
 #queue tbody tr.qrow{transition:background .1s ease}
 #queue tbody tr.qrow:hover{background:color-mix(in srgb,var(--acc) 5%,var(--surface-2))}
 #queue button.mini.qact-primary{color:var(--fg);border-color:color-mix(in srgb,var(--fg) 22%,var(--line))}
@@ -278,11 +271,10 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
    read on it in both themes. */
 #queue th.qprogcol{width:55%}
 #queue th.qactcol{width:1%}
-/* ETA and the actions shrink to their content (width:1% + nowrap) so the
-   slack goes to Name: its lines are width:0 below, which gives the auto
-   layout no content width to share the remainder out by, and the ETA
-   column was taking it instead. */
-#queue th.numcol:nth-child(4){width:1%}
+/* The actions shrink to their content (width:1% + nowrap) so the slack
+   goes to Name: its lines are width:0 below, which gives the auto layout
+   no content width to share the remainder out by. There is no ETA
+   column: each row says its time inside its bar. */
 /* The name cell is two quiet lines: the release name, one line and
    ellipsized (the whole name is its tooltip), then everything ABOUT it -
    category, media, archive shape, holds and warnings - small, under it.
@@ -332,6 +324,11 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
   box-shadow:inset -2px 0 0 var(--qph)}
 .qbar.is-indet.ph-verify>i,.qbar.is-indet.ph-extract>i{
   background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--qph) 40%,var(--surface-2)),transparent)}
+/* A queued job with nothing fetched yet: a dashed outline, no track and
+   no fill - a slot waiting to be taken, not a download stuck at 0%. */
+.qbar.is-fresh{background:transparent;box-shadow:none;box-sizing:border-box;
+  border:1px dashed color-mix(in srgb,var(--dim) 45%,transparent)}
+.qbar.is-fresh .qbar-q{font-weight:400;color:var(--dim)}
 .qbar>span{position:relative;min-width:0}
 .qbar-pct{flex:none;font-weight:600;color:var(--fg)}
 .qbar-live{font-weight:400}
@@ -340,6 +337,11 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
 .qbar-msg{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .qbar .qbar-size{flex:none}
 .qbar.is-active .qbar-size{color:var(--fg)}
+/* The bar's per-stage detail, as a row under the download it belongs to
+   (pipeDetailHtml): a quiet heading, then one labelled lane per stage. */
+#queue tbody tr.qpipe>td{padding:4px 12px 12px;padding-inline-start:50px;border-top:0}
+#queue tr.qpipe .qpipe-h{font-size:var(--fs-sm);font-weight:600;margin-bottom:6px}
+#queue tr.qpipe .qpipe-h .dim{font-weight:400}
 /* Verify and unpack as two 3px strips along the bottom of the download's
    bar (pipeInlineHtml), verify above unpack, each on a faint full-width
    track so it reads as a gauge. The fill stays the download's. The bar

@@ -384,15 +384,11 @@ __NZBFAST_UI_SIGNOUT__
   <button class="ghost mini" data-snd="remove" onclick="qBulkDeleteFiles()" data-i18n-title="sel.qfiles.title" title="Remove the selected downloads from the queue AND delete what they have already written to disk" data-i18n="sel.delfiles">Remove + delete files</button>
   <button class="ghost mini" onclick="selClear('q')" data-i18n="sel.clear">Clear selection</button>
 </div>
-  <div class="cardscroll"><table id="queue"><thead><tr><th class="selcol"><button type="button" class="selcheck" id="qSelAll" onclick="selAllToggle('q')" aria-pressed="false" data-i18n-title="sel.q.all" title="Select every download listed" aria-label="Select every download listed"></button></th><th data-i18n="col.name">Name</th><th class="qprogcol" data-i18n="col.progress">Progress</th><th class="numcol" data-i18n="col.eta">ETA</th><th class="qactcol"></th></tr></thead><tbody></tbody></table>
+  <div class="cardscroll"><table id="queue"><thead><tr><th class="selcol"><button type="button" class="selcheck" id="qSelAll" onclick="selAllToggle('q')" aria-pressed="false" data-i18n-title="sel.q.all" title="Select every download listed" aria-label="Select every download listed"></button></th><th data-i18n="col.name">Name</th><th class="qprogcol" data-i18n="col.progress">Progress</th><th class="qactcol"></th></tr></thead><tbody></tbody></table>
   <div class="u-mt-6px" id="queueMore"></div></div>
   <div class="cardgrip" data-card="queueCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
 
-<div class="card half" id="pipecard" style="display:none" data-fixedh="1">
-  <h3 data-i18n="pipe.title">In progress <span class="dim u-tt-none_ls-0_fw-400" data-i18n="pipe.sub">· Running together</span></h3>
-  <div id="lanes"></div>
-</div>
 <div class="card" id="histCard">
   <h3 data-i18n="hist.title">History <span class="dim u-tt-none_ls-0_fw-400" id="vhsum"></span>
     <span class="h3tools">

@@ -58,6 +58,21 @@ function colQueueV4(cols){
   }
   return cols;
 }
+// The queue's ETA column went away (every row says its time inside its
+// bar), so Name | Progress | ETA | actions became Name | Progress |
+// actions. Same carry-by-name as colQueueV4: ETA's place and width drop
+// out, the actions column moves from index 3 to 2.
+function colQueueV5(cols){
+  const c=cols&&cols.queue; if(!c||typeof c!=='object') return cols||{};
+  const map={0:0,1:1,3:2};
+  if(Array.isArray(c.ord)) c.ord=c.ord.filter(ci=>ci in map).map(ci=>map[ci]);
+  if(c.w&&typeof c.w==='object'){
+    const w={};
+    for(const [k,v] of Object.entries(c.w)) if(+k in map && map[+k]>0) w[map[+k]]=v;
+    c.w=w;
+  }
+  return cols;
+}
 function layoutPrefs(){
   try{
     const p=JSON.parse(localStorage.layoutPrefs);
@@ -80,9 +95,10 @@ function layoutPrefs(){
       p.stack=(p.stack&&typeof p.stack==='object')?p.stack:{}; p.balance=p.balance===true;
       p.speedPos=p.speedPos==='card'?'card':'bar';
       if(!p.qcols4){ p.cols=colQueueV4(p.cols); p.qcols4=true; saveLayoutPrefs(p); }
+      if(!p.qcols5){ p.cols=colQueueV5(p.cols); p.qcols5=true; saveLayoutPrefs(p); }
       return p; }
   }catch(e){}
-  return {v:4, order:[], hidden:[], chartH:{}, density:{}, cols:{}, stack:{}, balance:false, speedPos:'bar', qcols4:true};
+  return {v:4, order:[], hidden:[], chartH:{}, density:{}, cols:{}, stack:{}, balance:false, speedPos:'bar', qcols4:true, qcols5:true};
 }
 function speedPos(){ return layoutPrefs().speedPos==='card'?'card':'bar'; }
 function syncHeroActive(){
@@ -811,7 +827,7 @@ function movableCards(){
   // which folds it in by id - so "not movable" is exactly what this
   // exclusion means, and no more.
   return [...document.querySelectorAll('#dashview>.card')]
-    .filter(c=>c.id && c.id!=='welcomeCard' && c.id!=='heroCard' && c.id!=='pipecard');
+    .filter(c=>c.id && c.id!=='welcomeCard' && c.id!=='heroCard');
 }
 // A card can be off the dashboard for reasons that are nothing to do
 // with the user's own layout: a body class the app sets, or an inline
@@ -848,12 +864,8 @@ function systemHidden(c){
   // `#watchCard.hasgu` rule), and treating it as hidden here would drop
   // an on-screen card out of the arrows: the inverse bug.
   if(c.id==='watchCard' && b.contains('nowatch') && !c.classList.contains('hasgu')) return true;
-  // §129 4c: the cards that can only read zero until a job has run.
-  // (#tiles is on that CSS rule too but is not a .card, so it never
-  // reaches any of this.)
-  if(b.contains('nojobs') && c.id==='pipecard') return true;
   // And the cards that ship display:none and are turned on by a tick
-  // with something to put in them - #rescard, #pipecard, #provcard. The
+  // with something to put in them - #rescard, #provcard. The
   // inline style IS the state here (the tick writes it), so reading it
   // back is not a layout probe.
   return c.style.display==='none';

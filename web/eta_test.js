@@ -77,8 +77,10 @@ is(jobEta(Q, 100, null), { kind: 'unknown' }, '...nor without a backlog figure')
 is(fmtEta(0.2), '1s', 'a sub-second wait is 1s, not 0s');
 is(fmtEta(0), '-', 'nothing is a dash');
 is(fmtEta(Infinity), '-', 'no rate is a dash');
-is(fmtEta(59.6), '1m 0s', 'the rollover still carries');
-is(fmtEta(3661), '1h 1m', 'hours');
+is(fmtEta(59.6), '1m 00s', 'the rollover still carries');
+is(fmtEta(3661), '1h 01m', 'hours');
+is(fmtEta(6*3600+9*60), '6h 09m', 'minutes are padded so the width holds while it counts down');
+is(fmtEta(12*60+5), '12m 05s', 'seconds too');
 
 if (failed) { console.error(failed + ' failed'); process.exit(1); }
 console.log('eta_test: ok');

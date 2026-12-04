@@ -1730,11 +1730,16 @@ function fmtEta(sec){
   // A real, positive wait never reads "0s": a row with 33 MiB left did
   // for minutes, which is a countdown claiming to have finished. The
   // floor is one second.
+  // The smaller unit is zero-padded ("6h 04m", "12m 05s") so a countdown
+  // keeps its width while it ticks: "6h 10m" -> "6h 9m" -> "5h 59m"
+  // changed length every few polls, and everything after it on the line
+  // jumped with it. Only an hour or minute rollover changes the width.
+  const p2=n=>(n<10?'0':'')+n;
   const s=Math.max(1,Math.round(sec));
   if(s<60) return s+'s';
-  if(s<3600) return Math.floor(s/60)+'m '+(s%60)+'s';
+  if(s<3600) return Math.floor(s/60)+'m '+p2(s%60)+'s';
   const m=Math.round(s/60);
-  return Math.floor(m/60)+'h '+(m%60)+'m';
+  return Math.floor(m/60)+'h '+p2(m%60)+'m';
 }
 // How long THIS row has left, or why it cannot say. One place, so the row
 // cell and the hero card cannot disagree, and a pure function of the slot

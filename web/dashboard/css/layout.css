@@ -102,7 +102,6 @@ button.qstat-btn.qfree-alert.bad:hover,button.qstat-btn.qfree-alert.bad:focus-vi
 #dashview[data-dashtab="overview"] #sysAlert{display:none!important}
 #dashview[data-dashtab="system"] #heroTiles,
 #dashview[data-dashtab="system"] #queueCard,
-#dashview[data-dashtab="system"] #pipecard,
 #dashview[data-dashtab="system"] #histCard,
 #dashview[data-dashtab="system"] #browseCard,
 #dashview[data-dashtab="system"] #watchCard,
@@ -350,7 +349,7 @@ body.firstrun #hiddenBar{display:none}
    nothing may be written into the user's saved card layout. And the
    class is removed for good the moment a job exists - TODO §129 4c's
    contract is that telemetry, once shown, is never taken away again. */
-body.nojobs #tiles,body.nojobs #pipecard{display:none}
+body.nojobs #tiles{display:none}
 /* §129 4c. One row shape for both halves: a start route and a settings
    recommendation are the same thing on screen - a title, a line of why,
    and one control - so they share it rather than drifting apart. */
@@ -719,7 +718,7 @@ body.dense #dashview .chgrip{display:none}
 /* Lanes stack full-width - each stage spans the card, like on a phone.
    The overlapping bars read better stacked than in side-by-side columns,
    so we pin one column at every width instead of auto-fitting. */
-#lanes{display:grid;grid-template-columns:1fr;gap:6px}
+.lanes{display:grid;grid-template-columns:1fr;gap:6px}
 .lane{font-size:var(--fs-sm)}
 .lane .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
 .lane .lbl{color:var(--dim);text-transform:capitalize}
