@@ -574,7 +574,12 @@ function pipeline(s,mbps,queued,done,failed){
   // A connection held open between downloads is not idle to the daemon,
   // but a chart of it is a flat line at 0 MB/s. Show the chart only once
   // something in its window has actually moved.
-  const moved = speedHist.some(v=>v>0.005);
+  // The window is the whole session (it only scrolls once it is full),
+  // so "anything ever moved" kept a finished download's burst on screen
+  // as a dead picture until a reload. The last minute is the test: a
+  // download that ended a minute ago takes the chart with it, and the
+  // next one brings it back.
+  const moved = speedHist.slice(-60).some(v=>v>0.005);
   document.getElementById('provChartWrap').style.display = anyLive&&moved?'':'none';
   if(servers.length){
     provc.style.display='';
