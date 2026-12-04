@@ -1190,7 +1190,7 @@ async function readJson(r){
 // out to an address the caller picked (notify_test) or that are
 // irreversible (shutdown) require it, so a page you merely visit cannot
 // fire them with an <img> or a link prefetch.
-async function api(mode, extra, authKey, post){
+async function api(mode, extra, authKey, post, signal){
   // A launch handoff still in flight: the key is one round trip away, so
   // hold rather than send a request that is certain to be refused.
   if (authKey == null && keyHandoff) await keyHandoff;
@@ -1223,7 +1223,7 @@ async function api(mode, extra, authKey, post){
   let r;
   try {
     r = await fetch(`/api?mode=${mode}${extra||''}`,
-      {method: post?'POST':'GET', headers: hdrs});
+      {method: post?'POST':'GET', headers: hdrs, signal});
   } catch(e) { return fetchFail(); }
   const j = await readJson(r);
   // authKey set = an explicit one-shot credential (the apikey bootstrap):

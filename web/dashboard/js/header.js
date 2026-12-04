@@ -444,6 +444,12 @@ addEventListener('visibilitychange',()=>{
 async function tick(){
   if(ticking) return;                 // never stack overlapping polls
   ticking=true;
+  // A poll that never answers (half-open socket after the tab or laptop
+  // slept, a proxy dropping the connection) used to leave `ticking` set
+  // for good: every later tick returned above and the graph froze until a
+  // reload. Abort it so the finally below always runs.
+  const pollAbort=new AbortController();
+  const pollTimer=setTimeout(()=>pollAbort.abort(), 15000);
   // Cheap: a handful of localStorage reads and a string compare, and it
   // repaints only on a change. See `watchPresetState`.
   try{ watchPresetState(); }catch(_){}
@@ -462,7 +468,7 @@ async function tick(){
     // daemon's first-ever event still reaches a page already watching.
     const r=await api('dashboard',
       `&queue_rev=${qrevSent}&history_rev=${hrevSent}`
-      +(dashEHave?`&events=${dashESeq}`:'')+qwin+win);
+      +(dashEHave?`&events=${dashESeq}`:'')+qwin+win, undefined, false, pollAbort.signal);
     // A declined key is not an outage. While key entry is turned down
     // the daemon answers every poll with a 403 body, but the payload
     // fields are missing, the throw below fires, and the catch painted
@@ -857,6 +863,6 @@ async function tick(){
       +`<button class="ghost mini" onclick="tick()">${esc(t('status.daemonDown.now','try now'))}</button>`);
     syncHeroActive();
     if(!wasOffline){ wasOffline=true; snd('conn', false); say('conn',t('say.connLost','Connection to nzbfast lost.')); }
-  }finally{ ticking=false; }
+  }finally{ clearTimeout(pollTimer); ticking=false; }
 }
 
