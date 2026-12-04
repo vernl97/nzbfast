@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Vis",
  "set.ui.cards.showcard": "Vis {card}",
  "set.ui.cards.up": "Flytt {card} opp",
+ "set.ui.cleantitle": "Ryddige utgivelsestitler",
+ "set.ui.cleantitle.hint": "Vis film (år) eller serie · episode i stedet for hele filnavnet",
  "set.ui.customcss": "Din egen CSS",
  "set.ui.drop": "Slippområder",
  "set.ui.drop.big.add": "Større: Legg i kø",

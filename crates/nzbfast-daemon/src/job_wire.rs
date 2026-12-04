@@ -269,6 +269,7 @@ pub fn job_json(j: &Job) -> Value {
         "identity_name": j.identity_name,
         "identity_imdb": j.identity_imdb,
         "identity_src": j.identity_src,
+        "arr_title": j.arr_title,
         "auto_retry_at": j.auto_retry_at,
         "auto_retry_why": j.auto_retry_why,
         "pp_params": j.pp_params,
@@ -618,6 +619,7 @@ pub fn job_from_json(v: &Value) -> Option<Job> {
         identity_name: s("identity_name").unwrap_or_default(),
         identity_imdb: s("identity_imdb").unwrap_or_default(),
         identity_src: s("identity_src").unwrap_or_default(),
+        arr_title: s("arr_title").unwrap_or_default(),
         auto_retry_at: v.get("auto_retry_at").and_then(Value::as_u64),
         auto_retry_why: s("auto_retry_why").filter(|w| !w.is_empty()),
         pp_params: v

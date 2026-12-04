@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Göster",
  "set.ui.cards.showcard": "{card} kartını göster",
  "set.ui.cards.up": "{card} kartını yukarı taşı",
+ "set.ui.cleantitle": "Temiz sürüm adları",
+ "set.ui.cleantitle.hint": "Tam dosya adı yerine film (yıl) veya dizi · bölüm göster",
  "set.ui.customcss": "Kendi CSS dosyan",
  "set.ui.drop": "Bırakma alanları",
  "set.ui.drop.big.add": "Daha büyük: Kuyruğa ekle",

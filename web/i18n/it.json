@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Mostra",
  "set.ui.cards.showcard": "Mostra {card}",
  "set.ui.cards.up": "Sposta {card} in alto",
+ "set.ui.cleantitle": "Titoli puliti",
+ "set.ui.cleantitle.hint": "Mostra film (anno) o serie · episodio invece del nome file completo",
  "set.ui.customcss": "Il tuo CSS",
  "set.ui.drop": "Aree di rilascio",
  "set.ui.drop.big.add": "Più grande: Aggiungi alla coda",

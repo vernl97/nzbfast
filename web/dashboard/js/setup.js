@@ -1570,6 +1570,7 @@ document.getElementById('ui_prov_sort').value=provSortSecs();
 document.getElementById('ui_herohist').checked=heroHist();
 loadLookControls();
 document.getElementById('ui_addask').checked=adEnabled();
+const ctEl=document.getElementById('ui_cleantitle'); if(ctEl) ctEl.checked=cleanTitleEnabled();
 document.getElementById('ui_droplayout').value=localStorage.nzbfastDropLayout||'lr';
 document.getElementById('ui_dropem').value=localStorage.nzbfastDropEmphasis||'eq';
 document.getElementById('ui_lang').value=LOCALES.includes(localStorage.nzbfastLocale)?localStorage.nzbfastLocale:'auto';

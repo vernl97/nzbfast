@@ -175,7 +175,7 @@ function sizePair(aMB, bMB){
 }
 function pipeInlineHtml(s, dlPct){
   const st=lastStats;
-  if(!st||!st.active) return {strips:'',cls:'',lag:'',meta:'',tip:''};
+  if(!st||!st.active) return {strips:'',cls:'',lag:'',lagTip:'',meta:'',tip:''};
   const parts=[`${t('lane.download','downloading')} ${gb(st.downloaded)} / ${gb(st.total)} ${unit('GB')}`];
   const v=st.verify;
   if(v && v.blocks_total>0)
@@ -203,10 +203,12 @@ function pipeInlineHtml(s, dlPct){
     vp!==null?strip('verify',vp):''}${xp!==null?strip('extract',xp):''}</span>`:'';
   const cls=strips?' has-strips'+(vp!==null&&xp!==null?' has-2strips':''):'';
   const word={verify:t('lane.verify','verifying'),extract:t('lane.extract','unpacking')};
-  const lag=g.behind.map(b=>t('lane.behind','{s} {n}% behind',{s:word[b.k],n:b.n})).join(' \u00b7 ');
+  const pctOf={verify:vp,extract:xp};
+  const lag=g.behind.map(b=>`${word[b.k]} ${Math.round(pctOf[b.k]||0)}%`).join(' \u00b7 ');
+  const lagTip=g.behind.map(b=>t('lane.behind','{s} {n}% behind',{s:word[b.k],n:b.n})).join(' \u00b7 ');
   // Bad blocks are the one fact the layers cannot show, so they keep a word.
   const meta=g.bad?` <span class="bad pipemeta">${esc(t('lane.bad','{n} bad',{n:g.bad}))}</span>`:'';
-  return {strips, cls, lag, meta, tip:parts.join(' \u00b7 ')};
+  return {strips, cls, lag, lagTip, meta, tip:parts.join(' \u00b7 ')};
 }
 function whyChip(s){
   // The verdict is about SPEED, so it sits in the middle of the bar, on
@@ -610,7 +612,7 @@ function renderQueue(){
   const qsm=document.getElementById('qSelBtn');
   if(qsm) qsm.style.display=(qCount(lastQ)>0||selActive('q'))?'':'none';
   // With fewer than five rows searching is pointless; the box returns at five, or while a filter is set.
-  const qsi=document.getElementById('qSearch');
+  const qsi=document.getElementById('qSearchWrap')||document.getElementById('qSearch');
   if(qsi) qsi.style.display=(qCount(lastQ)<5&&!qSearch)?'none':'';
   paintPauseHint();
   paintQueueFree();
@@ -760,7 +762,9 @@ function renderQueue(){
     // !! on each flag: they print straight into an onclick, and showReorder
     // is '' (not false) when no search is active - which rendered
     // qRowMenu(event,"id",true,,) and made the button a syntax error.
-    const menuArgs=(!dl&&!tail&&(canForce||showReorder))?`${jsArg(s.nzo_id)},${!!canForce},${!!canUp},${!!canDown}`:'';
+    const menuArgs=dl
+      ? `${jsArg(s.nzo_id)},false,false,false,true`
+      : (!tail?`${jsArg(s.nzo_id)},${!!canForce},${!!canUp},${!!canDown},false`:'');
     // Pause / resume leads the row, where the checkbox was - it is the
     // one control every row has, so it gets the one fixed slot. The
     // downloading row has it too: the daemon's per-job pause winds the
@@ -775,7 +779,7 @@ function renderQueue(){
       : dl ? `<button class="ghost mini qact-primary" title="${escA(pauseCost)}" aria-label="${escA(t('queue.pause.title','Pause this item'))}" data-snd="off" onclick="qOp('pause',${jsArg(s.nzo_id)})">${svgIc('pause')}</button>`
       : `<button class="ghost mini qact-primary" title="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" aria-label="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" data-snd="${pz?'on':'off'}" onclick="qOp(${jsArg(pz?'resume':'pause')},${jsArg(s.nzo_id)})">${svgIc(pz?'play':'pause')}</button>`;
     const ctl = dl
-      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini qact-del" title="${escA(stopTitle)}" data-snd="remove" aria-label="${escA(stopTitle)}" onclick="stopJob(${jsArg(s.nzo_id)})">${svgIc('close')}</button>`
+      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini" aria-haspopup="menu" title="${escA(t('hdr.more','More'))}" aria-label="${escA(t('hdr.more','More'))}" onclick="event.stopPropagation();qRowMenu(event,${menuArgs})">⋯</button><button class="ghost mini qact-del" title="${escA(stopTitle)}" data-snd="remove" aria-label="${escA(stopTitle)}" onclick="stopJob(${jsArg(s.nzo_id)})">${svgIc('close')}</button>`
       : tail
       ? `<button class="ghost mini qact-del" title="${escA(t('queue.remove.finishing.title','Remove this job. It has already downloaded - this stops the work it is finishing and drops it from the queue.'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" onclick="qOp('delete',${jsArg(s.nzo_id)})">${svgIc('close')}</button>`
       : // A held duplicate gets the same button with its NAME on it.
@@ -897,7 +901,7 @@ function renderQueue(){
     // a re-render. The cell keeps .selcol: the column system skips it.
     const selOn=qSel.has(s.nzo_id);
     const selBox=`<td class="selcol">${lead}${selCheckHtml('q',s.nzo_id,s.filename||s.name)}</td>`;
-    const pipe0={strips:'',cls:'',lag:'',meta:'',tip:''};
+    const pipe0={strips:'',cls:'',lag:'',lagTip:'',meta:'',tip:''};
     const isPaused = pz || (paused && !dl && !tail && !isForced(s));
     // While the disk unpack ladder runs the download is over, so a bar
     // parked at 100% says nothing. Once the unpack has a byte total, the
@@ -952,7 +956,7 @@ function renderQueue(){
     // text for a row that is not fetching still takes the bar's middle
     // (.qbar-mid), since that row has no figures to show there.
     const why=whyChip(s);
-    const lagTxt=pipe.lag?`<span class="qlag">${esc(pipe.lag)}</span>`:'';
+    const lagTxt=pipe.lag?`<span class="qlag"${pipe.lagTip?` title="${escA(pipe.lagTip)}"`:''}>${esc(pipe.lag)}</span>`:'';
     // A queued job that has not fetched a byte is not "0%": an empty
     // track with a percentage looked exactly like a download stuck at its
     // start. It gets a dashed outline instead of a track - a slot not yet
@@ -960,7 +964,8 @@ function renderQueue(){
     // queued job that already holds bytes (resumed, re-queued) keeps its
     // fill and figure, because that progress is real.
     const fresh=s.status==='Queued'&&!tail&&!isPaused&&!actBar&&pct===0&&doneMB<=0;
-    const freshTxt=fresh?`${esc(t('status.Queued','Queued'))}${Number.isFinite(+s.index)?' \u00b7 '+esc(t('queue.pos','#{n}',{n:(+s.index)+1})):''}`:'';
+    const qPos=Number.isFinite(+s.index)?(qSearch?(+s.index)+1:Math.max((+s.index)+1,i+1)):null;
+    const freshTxt=fresh?`${esc(t('status.Queued','Queued'))}${qPos!==null?' \u00b7 '+esc(t('queue.pos','#{n}',{n:qPos})):''}`:'';
     const lbl=tail
       ?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,'')+(wtail?' \u00b7 '+t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`
       :fresh?`<span class="qbar-pct qbar-q">${freshTxt}${qTime}</span>`
@@ -975,7 +980,7 @@ function renderQueue(){
     // cut. No second copy where there is no fill edge: a fresh row has
     // no fill, and an indeterminate one is a sweeping band.
     const onFill=fresh||indet?'':`<span class="qbar-txt on-fill" aria-hidden="true">${lblAll}</span>`;
-    return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(s.filename||s.name)}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${ruleBadge(s)}${defer}${pipe.meta}${lagTxt}${why}</div></td>
+    return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(displayTitle(s.filename||s.name, s.identity_name, s.arr_title))}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${originGlyph(s.origin)}${ruleBadge(s)}${defer}${pipe.meta}${lagTxt}${why}</div></td>
       <td class="qprog"${pipe.tip?` title="${escA(pipe.tip+' \u00b7 '+t('pipe.open','click for the per-stage detail'))}"`:''}><div class="qbar${pipe.cls}${fresh?' is-fresh':''}${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" style="--p:${indet?0:pct}%" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}${pipe.cls?` onclick="event.stopPropagation();togglePipeCard()"`:''}>${fresh?'':'<i></i>'}<span class="qbar-txt">${lblAll}</span>${onFill}${pipe.strips}</div></td>
       <td class="nowrap u-ta-end qacts">${ctl}</td></tr>`+
       // The bar's per-stage detail, right under the row whose bar opened it.

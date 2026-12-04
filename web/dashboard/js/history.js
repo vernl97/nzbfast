@@ -11,7 +11,7 @@
 function histFailed(s){ return s.status!=='Completed'&&s.status!=='Moving'; }
 const HIST_BUCKETS=[
   ['all',    ()=>true],
-  ['done',   s=>!histFailed(s)],
+  ['done',   s=>!histFailed(s)&&!s.password_required],
   ['failed', s=>histFailed(s)],
   ['locked', s=>!!s.password_required],
 ];
@@ -895,9 +895,6 @@ function renderHistory(slots){
       // when/how long centred, size right) and every sentence goes under
       // the name with the badges, where the queue puts its own.
       const notes=sub.join('');
-      const stTxt=failed?t('status.Failed','Failed'):t('status.Completed','Completed');
-      const sizeTxt=s.bytes!=null?fmtSize(s.bytes):esc(s.size||'');
-      const bar=`<div class="qbar hbar ${failed?'is-fail':'is-done'}"><span class="qbar-txt"><span class="qbar-mid qbar-ctr hbar-st">${esc(stTxt)}</span><span class="qbar-size">${sizeTxt}</span></span></div>`;
       // Completed, but something in it is still packed (no unpacker for
       // the format). Not a failure - every byte arrived - but the folder
       // does not hold what the user expects, so it is neither green nor
@@ -905,9 +902,9 @@ function renderHistory(slots){
       const stillPacked=!failed&&s.unpack_blocked_by;
       // A password-locked download is NOT a green success: every byte
       // arrived, but the folder does not hold what the user expects
-      // until the 🔑 is used - same amber as still-packed, and the name
-      // row says why so sound-off users are not left with a green
-      // "Completed" they cannot open.
+      // until the 🔑 is used - same amber as still-packed, and the bar
+      // says why so users are not left with a green "Completed" they
+      // cannot open.
       const needsPw=!failed&&s.password_required;
       // UX §18: the move to the completed folder stopped part way, so
       // the payload is in two directories at once and `Location` names
@@ -926,7 +923,20 @@ function renderHistory(slots){
       // are still travelling - say so instead of naming a folder the
       // payload has not reached yet.
       const movingNow=!failed&&!moveFail&&s.move_pending;
-      const cls=failed?'fail':((stillPacked||needsPw||split||moveFail)?'warnrow':'done');
+      const isWarn=stillPacked||needsPw||split||moveFail;
+      const barCls=failed?'is-fail':isWarn?'is-warn':'is-done';
+      const stTxt=failed?t('status.Failed','Failed'):needsPw?t('hist.f.locked','Needs password'):t('status.Completed','Completed');
+      const sizeTxt=s.bytes!=null?fmtSize(s.bytes):esc(s.size||'');
+      let barMeta='';
+      if(failed&&s.fail_message){
+        const reason=firstClause(s.fail_message);
+        barMeta=`<span class="hbar-meta" title="${escA(s.fail_message)}">${esc(reason)}</span>`;
+      }else if(s.completed){
+        const when=histWhen(s,false);
+        if(when) barMeta=`<span class="hbar-meta" title="${escA(histWhen(s,true))}">${esc(when)}</span>`;
+      }
+      const bar=`<div class="qbar hbar ${barCls}"><span class="qbar-txt">${barMeta}<span class="qbar-mid qbar-ctr hbar-st">${esc(stTxt)}</span><span class="qbar-size">${sizeTxt}</span></span></div>`;
+      const cls=failed?'fail':(isWarn?'warnrow':'done');
       // role=img + aria-label on the dot: the pass/fail verdict was
       // colour alone (green/red/amber CSS on .sdot), invisible to a
       // screen reader and to colour-blind users' AT alike.
@@ -948,7 +958,7 @@ function renderHistory(slots){
         onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();toggleHistRow(this);}"
         ondblclick="openItem(${jsArg(s.nzo_id)},'file')" oncontextmenu="return histMenu(event,${jsArg(s.nzo_id)},${retryable})">
         <td class="selcol"><span class="sdot" role="img" title="${escA(dotLabel)}" aria-label="${escA(dotLabel)}"></span>${selCheckHtml('h',s.nzo_id,s.name)}</td>
-        <td class="hname"><span class="nm"><span class="hnamecol"><span class="nmtxt" data-full="${escA(s.name)}">${esc(s.name)}</span><span class="hbadges">${identName(s)}${catBadge(s.category)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${originGlyph(s.origin)}${needsPw?` <span class="warn">· ${t('hist.needpw','needs a password')}</span>`:''}${split?` <span class="warn">· ${t('hist.split','part of it did not move')}</span>`:''}${moveFail?` <span class="warn">· ${t('hist.movefail','not moved to its destination')}</span>`:''}${movingNow?` <span class="dim">· ${t('hist.moving','moving to its destination…')}</span>`:''}${notes}</span></span></span></td>
+        <td class="hname"><span class="nm"><span class="hnamecol"><span class="nmtxt" data-full="${escA(s.name)}">${esc(displayTitle(s.name, s.identity_name, s.arr_title))}</span><span class="hbadges">${identName(s)}${catBadge(s.category)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${originGlyph(s.origin)}${split?` <span class="warn">· ${t('hist.split','part of it did not move')}</span>`:''}${moveFail?` <span class="warn">· ${t('hist.movefail','not moved to its destination')}</span>`:''}${movingNow?` <span class="dim">· ${t('hist.moving','moving to its destination…')}</span>`:''}${notes}</span></span></span></td>
         <td class="hprog">${bar}</td>
         <td class="hacts u-ta-end">${ctl}</td></tr>`;
     }).join('')
@@ -1066,8 +1076,9 @@ function histTitles(){
   // never get the hover card below; where the card runs it carries the
   // whole name already, and two tooltips for one name is one too many.
   for(const n of tb.querySelectorAll('tbody .nmtxt')){
-    if(HOVER_FINE.matches||n.scrollWidth<=n.clientWidth+1) n.removeAttribute('title');
-    else n.title=n.dataset.full||n.textContent.trim();
+    const full=n.dataset.full||n.textContent.trim();
+    if(HOVER_FINE.matches||(n.scrollWidth<=n.clientWidth+1&&n.textContent.trim()===full)) n.removeAttribute('title');
+    else n.title=full;
   }
   // §186d ...and one level up, the same rule for the ROW's own title.
   // It taught the row's actions on every row, which meant the browser

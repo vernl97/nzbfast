@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Visa",
  "set.ui.cards.showcard": "Visa {card}",
  "set.ui.cards.up": "Flytta {card} uppåt",
+ "set.ui.cleantitle": "Rena releasetitlar",
+ "set.ui.cleantitle.hint": "Visa film (år) eller serie · avsnitt i stället för hela filnamnet",
  "set.ui.customcss": "Din egen CSS",
  "set.ui.drop": "Släppytor",
  "set.ui.drop.big.add": "Större: Lägg i kön",

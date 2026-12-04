@@ -269,7 +269,9 @@
 #hist th.hprogcol{width:55%}
 /* The figures bar is the queue's .qbar, at rest: no fill, just the track. */
 #hist .hbar .hbar-st{font-weight:600}
+#hist .hbar .hbar-meta{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #hist .hbar.is-done .hbar-st{color:var(--ok)}
+#hist .hbar.is-warn .hbar-st{color:var(--warn)}
 #hist .hbar.is-fail .hbar-st{color:var(--bad)}
 #hist th.hacts{width:var(--actcolw,120px)}
 /* The ellipsis is on .nmtxt; this is the backstop for everything else
@@ -303,7 +305,7 @@
 /* Completed names stay in plain ink even with colouring on: the dot
    before the name already says "done", and a list of green links read
    as a list of links. Colour is kept for what needs a second look. */
-body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
+body.histcolor #hist tbody tr.fail .nmtxt{color:color-mix(in srgb,var(--bad) 50%,var(--fg))}
 /* Status still readable with colour off, and for anyone who cannot use
    hue alone - the drawer spells it out in words either way. */
 #hist .sdot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dim)}

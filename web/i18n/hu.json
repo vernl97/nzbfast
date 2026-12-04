@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Látszik",
  "set.ui.cards.showcard": "{card} megjelenítése",
  "set.ui.cards.up": "{card} mozgatása felfelé",
+ "set.ui.cleantitle": "Letisztult kiadáscímek",
+ "set.ui.cleantitle.hint": "Film (év) vagy sorozat · epizód megjelenítése a teljes fájlnév helyett",
  "set.ui.customcss": "Saját CSS",
  "set.ui.drop": "Ejtési területek",
  "set.ui.drop.big.add": "Nagyobb: Várólistára",

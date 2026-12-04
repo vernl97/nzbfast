@@ -1187,6 +1187,67 @@ function applyHistColor(on){
   HIST_COLOR=!!on;
   document.body.classList.toggle('histcolor', HIST_COLOR);
 }
+function cleanTitleEnabled(){ return localStorage.nzbfastCleanTitle==='1'; }
+function setCleanTitle(on){
+  localStorage.nzbfastCleanTitle=on?'1':'0';
+  renderQueue();
+  renderHistory();
+  toast(t('toast.savedBrowser','Saved for this browser.'));
+}
+// Format noisy Usenet release stems into "Movie Name (Year)" or "Show · S01E02"
+// when the user enables "Clean release titles". Falls back to raw if nothing matches.
+function cleanTitle(raw){
+  if(!raw) return '';
+  const s=String(raw).trim().replace(/\.nzb$/i,'').trim();
+  const norm=x=>x.replace(/[._]+/g,' ').replace(/[\s\-(\[]+$/,'').replace(/\s+/g,' ').trim();
+  let m=s.match(/^(.+?)[\s._-]+(S\d{1,2}E\d{1,3}(?:[-–]?E\d{1,3})*)(?=[\s._-]|$)/i);
+  if(m){
+    let show=norm(m[1]);
+    const ym=show.match(/^(.+?)\s+(?:\(?(19\d\d|20\d\d)\)?)$/);
+    if(ym&&ym[1].trim()) show=`${ym[1].trim()} (${ym[2]})`;
+    return `${show} \u00b7 ${m[2].toUpperCase()}`;
+  }
+  m=s.match(/^(.+?)[\s._-]+(19\d\d|20\d\d)[.\s_-](\d{2})[.\s_-](\d{2})(?=[\s._-]|$)/);
+  if(m){
+    const show=norm(m[1]);
+    if(show) return `${show} \u00b7 ${m[2]}-${m[3]}-${m[4]}`;
+  }
+  m=s.match(/^(.+?)[\s._-]+S(\d{1,2})(?=[\s._-]+(?:2160p|1080p|720p|480p|WEB|BluRay|HDTV|DVDRip|REMUX|COMPLETE|x264|x265|H\.?264|H\.?265|HEVC|AV1|PROPER|REPACK|MULTI)|$)/i);
+  if(m){
+    const show=norm(m[1]);
+    if(show) return `${show} \u00b7 S${m[2]}`;
+  }
+  m=s.match(/^(.+?)\s*\((19\d\d|20\d\d)\)/);
+  if(m){
+    const title=norm(m[1]);
+    if(title) return `${title} (${m[2]})`;
+  }
+  const techRe=/^(?:2160p|1080p|720p|480p|4K|UHD|WEB|BluRay|BDRip|BRRip|HDTV|DVDRip|REMUX|MULTI|x264|x265|H\.?264|H\.?265|HEVC|AV1|AAC|AC3|DDP|DTS|Atmos|TrueHD|HDR|DV|PROPER|REPACK|INTERNAL|EXTENDED|DIRECTORS|UNRATED|HYBRID|MA|IMAX)/i;
+  const yrs=[];
+  const yre=/[\s._-]+(19\d\d|20\d\d)(?=[\s._-]|$)/g;
+  let ym;
+  while((ym=yre.exec(s))!==null){
+    const before=norm(s.slice(0,ym.index));
+    if(!before) continue;
+    const after=s.slice(ym.index+ym[0].length).replace(/^[\s._-]+/,'');
+    yrs.push({before,year:ym[1],tech:techRe.test(after),hasAfter:!!after});
+  }
+  const pick=yrs.filter(y=>y.tech).pop()||yrs.filter(y=>y.hasAfter).pop()||yrs.pop();
+  if(pick) return `${pick.before} (${pick.year})`;
+  return raw;
+}
+function displayTitle(raw, ident, arrTitle){
+  const r=raw||'';
+  if(!cleanTitleEnabled()) return r;
+  if(arrTitle) return arrTitle;
+  const c=cleanTitle(r);
+  if(c!==r) return c;
+  if(ident){
+    const ci=cleanTitle(ident);
+    if(ci!==ident) return ci;
+  }
+  return r;
+}
 // Chip tints, one switch each. Body classes rather than a re-render: the
 // tint classes are already on every chip in the queue AND the history,
 // so flipping a class on <body> recolours both instantly and cannot fall

@@ -348,9 +348,9 @@ __NZBFAST_UI_SIGNOUT__
     title="What is still to download across the whole queue - click to show or hide the burn-down chart"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg><span id="qleftTxt"></span><svg class="ic burnchev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
   <button type="button" class="qstat qstat-btn dim mono" id="qfree" onclick="goSetting('disk')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drive"/></svg><span id="qfreeTxt"></span></button>
   <!-- GitHub #97: search the WHOLE queue, not the page on screen. -->
-  <input id="qSearch" class="mini" type="search" data-i18n-placeholder="queue.search" placeholder="search queue…" aria-label="search queue…"
+  <span class="hsearch" id="qSearchWrap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><input id="qSearch" class="mini" type="search" data-i18n-placeholder="queue.search" data-i18n-aria="queue.search" placeholder="search queue…" aria-label="search queue…"
     oninput="setQSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';setQSearch('')}"
-    spellcheck="false">
+    spellcheck="false"></span>
   <!-- Select mode: the way into multi-select for anyone without a
        modifier key or a long press (see selToggle). -->
   <button type="button" class="ghost iconbtn" id="qSelBtn" style="display:none" aria-pressed="false"
@@ -394,8 +394,8 @@ __NZBFAST_UI_SIGNOUT__
     <!-- The status chips sit beside the title, on its own line no longer. -->
     <span class="filterbar" id="histFilter"></span>
     <span class="h3tools">
-    <input id="histSearch" class="mini" type="search" data-i18n-placeholder="hist.search" placeholder="search history…" aria-label="search history…"
-      oninput="setHistSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';setHistSearch('')}" spellcheck="false">
+    <span class="hsearch" id="histSearchWrap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><input id="histSearch" class="mini" type="search" data-i18n-placeholder="hist.search" data-i18n-aria="hist.search" placeholder="search history…" aria-label="search history…"
+      oninput="setHistSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';setHistSearch('')}" spellcheck="false"></span>
     <button type="button" class="ghost iconbtn" id="hSelBtn" style="display:none" aria-pressed="false"
       onclick="selModeToggle('h')" data-i18n-title="col.select" title="Select" aria-label="Select"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-circle"/></svg><span class="sr-only" data-i18n="col.select">Select</span></button>
     <button type="button" class="ghost iconbtn" id="histClear" style="display:none"
@@ -1627,6 +1627,8 @@ __NZBFAST_UI_SIGNOUT__
     <input type="number" class="txt" id="s_history_rows" min="1" max="200" style="max-width:110px" onchange="setCfg('history_rows',this.value)"></div>
   <div class="row"><label data-i18n="set.ui.histcolor">Colour History names</label>
     <input type="checkbox" id="s_history_color_names" onchange="setCfg('history_color_names',this.checked?1:0);applyHistColor(this.checked)"></div>
+  <div class="row"><label data-i18n="set.ui.cleantitle">Clean release titles<span class="hint" data-i18n="set.ui.cleantitle.hint">Show movie (year) or show · episode instead of the full filename</span></label>
+    <input type="checkbox" id="ui_cleantitle" onchange="setCleanTitle(this.checked)"></div>
   <div class="row"><label data-i18n="set.ui.mediachipcolor">Colour the codec chip</label>
     <input type="checkbox" id="s_media_chip_color" onchange="setCfg('media_chip_color',this.checked?1:0);applyChipColor()"></div>
   <div class="row"><label data-i18n="set.ui.shapechipcolor">Colour the archive chip</label>

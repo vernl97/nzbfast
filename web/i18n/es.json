@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Mostrar",
  "set.ui.cards.showcard": "Mostrar {card}",
  "set.ui.cards.up": "Mover {card} arriba",
+ "set.ui.cleantitle": "Títulos limpios",
+ "set.ui.cleantitle.hint": "Mostrar película (año) o serie · episodio en lugar del nombre de archivo completo",
  "set.ui.customcss": "Tu propio CSS",
  "set.ui.drop": "Zonas de arrastre",
  "set.ui.drop.big.add": "Más grande: Añadir a la cola",

@@ -98,7 +98,8 @@ function qShowMore(){
 // whole queue. The pager means the matches: that is qMatched.
 function qCount(q){
   const n=q&&(qSearch?q.noofslots_total:q.noofslots);
-  return typeof n==='number' ? n : qMatched(q);
+  if(typeof n==='number') return qSearch?n:Math.max(n,qTableSlots(q).length);
+  return qMatched(q);
 }
 // Rows the caller's search matched, before the window.
 function qMatched(q){
@@ -704,7 +705,7 @@ async function tick(){
       const left=parseFloat(act.mbleft)||0, est=jobEta(act,mbps,left);
       setHtml('active',
         `<div style="display:flex;justify-content:space-between;font-size:var(--fs-md)">
-           <span style="min-width:0">${esc(act.filename||act.name)}${isTail(act)?'':forceChip(act)}</span>
+           <span style="min-width:0" title="${escA(act.filename||act.name)}">${esc(displayTitle(act.filename||act.name, act.identity_name, act.arr_title))}${isTail(act)?'':forceChip(act)}</span>
            <span class="dim mono">${isTail(act)
              // Pinned to a finishing job (nothing is downloading behind
              // it): "100% · 0:00:00 left" beside a full bar is the
@@ -752,8 +753,10 @@ async function tick(){
     } else setHtml('active','');
     syncHeroActive();
 
-    document.getElementById('qcount').textContent=qCount(q)
-      ?`${tn('queue.count',qCount(q),'{n} item','{n} items')}${runLeft>0&&mbps>0?` · ${t('queue.timeleft','{t} left',{t:fmtEta(queueEtaSecs(q,runLeft,mbps))})}`:''}`:'';
+    const qTotal=qCount(q);
+    const pausedN=(!paused&&!qTruncated(q))?(q.slots||[]).filter(s=>s.status==='Paused').length:0;
+    document.getElementById('qcount').textContent=qTotal
+      ?`${tn('queue.count',qTotal,'{n} item','{n} items')}${pausedN>0&&pausedN<qTotal?` \u00b7 ${pausedN} ${t('status.paused','paused')}`:''}${runLeft>0&&mbps>0?` \u00b7 ${t('queue.timeleft','{t} left',{t:fmtEta(queueEtaSecs(q,runLeft,mbps))})}`:''}`:'';
     lastQ=q; lastStats=st; lastMbps=mbps;
     // Per-job server contribution baseline: snapshot the cumulative
     // per-server byte counters when a job goes active; the drawer shows

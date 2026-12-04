@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "表示",
  "set.ui.cards.showcard": "{card} を表示",
  "set.ui.cards.up": "{card} を上へ移動",
+ "set.ui.cleantitle": "タイトルを簡潔に表示",
+ "set.ui.cleantitle.hint": "完全なファイル名の代わりに「映画 (年)」や「番組 · エピソード」を表示",
  "set.ui.customcss": "自分の CSS",
  "set.ui.drop": "ドロップ領域",
  "set.ui.drop.big.add": "広く：キューに追加",

@@ -95,13 +95,17 @@ button.qstat-btn.qfree-alert.bad{color:var(--bad);background:color-mix(in srgb,v
 button.qstat-btn.qfree-alert.bad:hover,button.qstat-btn.qfree-alert.bad:focus-visible{color:var(--bad);background:color-mix(in srgb,var(--bad) 22%,transparent);border-color:color-mix(in srgb,var(--bad) 58%,transparent)}
 .qstats button.ghost{margin:0;height:26px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center}
 .qstats button.ghost.iconbtn,#dashview .h3tools button.ghost.iconbtn{width:26px;padding:0;justify-content:center}
-#histCard #histSearch{margin:0;height:26px;padding:2px 8px;font-size:var(--fs-sm);font-weight:400;
-  text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
+.hsearch{position:relative;display:inline-flex;align-items:center}
+.hsearch>.ic{position:absolute;inset-inline-start:7px;width:13px;height:13px;color:var(--dim);pointer-events:none;opacity:.75}
+#histCard #histSearch,.qstats #qSearch{margin:0;height:26px;padding:2px 8px;padding-inline-start:25px;
+  font-size:var(--fs-sm);font-weight:400;text-transform:none;letter-spacing:0;
+  width:155px;max-width:165px;min-width:110px;background:transparent;color:var(--fg);
+  border:1px solid var(--line);border-radius:var(--radius-sm);transition:border-color .14s,background-color .14s}
+#histCard #histSearch::placeholder,.qstats #qSearch::placeholder{color:var(--dim);opacity:.8}
+#histCard #histSearch:focus,.qstats #qSearch:focus{border-color:var(--acc);background:var(--surface-2)}
 /* The two card-header search boxes are pills with a visible caret; the
    square focus ring around the pill is dropped (the caret says it is active). */
 #histSearch:focus-visible,#qSearch:focus-visible{outline:none}
-.qstats #qSearch{margin:0;height:26px;padding:2px 8px;font-size:var(--fs-sm);font-weight:400;
-  text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
 #dashview[data-dashtab="overview"] #rescard,
 #dashview[data-dashtab="overview"] #provcard,
 #dashview[data-dashtab="overview"] #sysAlert{display:none!important}

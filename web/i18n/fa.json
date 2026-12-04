@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "نمایش",
  "set.ui.cards.showcard": "نمایش {card}",
  "set.ui.cards.up": "انتقال {card} به بالا",
+ "set.ui.cleantitle": "نام‌های تمیز انتشار",
+ "set.ui.cleantitle.hint": "نمایش فیلم (سال) یا سریال · قسمت به‌جای نام کامل پرونده",
  "set.ui.customcss": "CSS خودت",
  "set.ui.drop": "نواحی رها کردن",
  "set.ui.drop.big.add": "بزرگ‌تر: افزودن به صف",

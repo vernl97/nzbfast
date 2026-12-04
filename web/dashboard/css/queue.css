@@ -151,7 +151,7 @@ select.ctl:focus{outline:1px solid var(--acc)}
 #dashview .card .hlp:hover{opacity:1}
 /* Empty-state polish for Queue and History. */
 #queueCard.is-empty #queue thead,#histCard.is-empty #hist thead{display:none}
-#queueCard.is-empty #qSearch,#histCard.is-empty #histFilter,#histCard.is-empty #histSearch{display:none}
+#queueCard.is-empty #qSearch,#queueCard.is-empty #qSearchWrap,#histCard.is-empty #histFilter,#histCard.is-empty #histSearch,#histCard.is-empty #histSearchWrap{display:none}
 #queueCard.is-empty #queue td,#histCard.is-empty #hist td{border:0;padding:4px 0}
 /* Both empty cards read the same: heading, 8px, message flush with it. The
    queue's 26px stats float otherwise made its heading line taller than
@@ -317,6 +317,19 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
   background:color-mix(in srgb,var(--dim) 22%,var(--surface-2));transition:width .5s ease}
 .qbar.is-active{--qink:var(--bg)}
 .qbar.is-active>i{background:var(--acc)}
+/* Light mode: use a soft pastel fill matching the light-mode pills with
+   --fg ink, instead of a heavy dark-cobalt block. Keep dark and contrast
+   themes solid. */
+:root[data-theme="light"] .qbar.is-active:not(.is-stalled){--qink:var(--fg);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 30%,var(--line))}
+:root[data-theme="light"] .qbar.is-active:not(.is-stalled):not(.is-indet)>i{
+  background:color-mix(in srgb,var(--acc) 22%,var(--surface))}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]):not([data-theme="contrast"]) .qbar.is-active:not(.is-stalled){--qink:var(--fg);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 30%,var(--line))}
+  :root:not([data-theme="dark"]):not([data-theme="contrast"]) .qbar.is-active:not(.is-stalled):not(.is-indet)>i{
+    background:color-mix(in srgb,var(--acc) 22%,var(--surface))}
+}
 /* Stalled: a muted amber, not a solid alarm. The track carries a faint
    tint and the fill a half-strength amber, so the label keeps the normal
    ink (--fg) rather than flipping to --bg; the amber text of the stall
@@ -343,6 +356,13 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
 .qbar.ph-verify>i,.qbar.ph-extract>i{background:var(--qph)}
 .qbar.is-indet.ph-verify>i,.qbar.is-indet.ph-extract>i{
   background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--qph) 40%,var(--surface-2)),transparent)}
+:root[data-theme="light"] .qbar.ph-verify:not(.is-indet)>i,:root[data-theme="light"] .qbar.ph-extract:not(.is-indet)>i{
+  background:color-mix(in srgb,var(--qph) 22%,var(--surface))}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]):not([data-theme="contrast"]) .qbar.ph-verify:not(.is-indet)>i,
+  :root:not([data-theme="dark"]):not([data-theme="contrast"]) .qbar.ph-extract:not(.is-indet)>i{
+    background:color-mix(in srgb,var(--qph) 22%,var(--surface))}
+}
 /* A queued job with nothing fetched yet: a dashed outline, no track and
    no fill - a slot waiting to be taken, not a download stuck at 0%. */
 .qbar.is-fresh{background:transparent;box-shadow:none;box-sizing:border-box;
@@ -368,16 +388,17 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
    grows by the strips' height and its text moves up clear of them. A
    lagging strip, and its words in the bar, turn amber. The bar is the
    switch for the per-stage card (togglePipeCard), hence the pointer. */
-.qbar.has-strips{height:30px;cursor:pointer}
-.qbar.has-strips .qbar-txt{bottom:6px}
-.qbar.has-2strips{height:33px}
-.qbar.has-2strips .qbar-txt{bottom:9px}
-.qstrips{position:absolute!important;inset-inline:0;bottom:0;display:flex;flex-direction:column;gap:1px;pointer-events:none}
-.qstrip{display:block;height:3px;background:color-mix(in srgb,var(--fg) 9%,transparent)}
+.qbar.has-strips{height:28px;cursor:pointer}
+.qbar.has-strips>i,.qbar.has-strips .qbar-txt{bottom:4px}
+.qbar.has-2strips{height:32px}
+.qbar.has-2strips>i,.qbar.has-2strips .qbar-txt{bottom:8px}
+.qstrips{position:absolute!important;inset-inline:0;bottom:0;display:flex;flex-direction:column;gap:1px;
+  padding-top:1px;background:var(--surface-2);pointer-events:none}
+.qstrip{display:block;height:3px;background:color-mix(in srgb,var(--fg) 5%,transparent)}
 .qstrip>i{display:block;height:100%;transition:width .5s ease}
-.qstrip.verify>i{background:var(--ok)}
-.qstrip.extract>i{background:var(--acc2)}
-.qstrip.lag>i{background:var(--warn)}
+.qstrip.verify>i{background:var(--p1)}
+.qstrip.extract>i{background:var(--p4)}
+.qstrip.lag>i{background:var(--p2)}
 /* A lagging stage's words, with the speed verdict, under the name. */
 #queue .qmeta .qlag{color:var(--warn)}
 @media (prefers-reduced-motion:reduce){.qbar>i,.qstrip>i,.qbar-txt.on-fill{transition:none}

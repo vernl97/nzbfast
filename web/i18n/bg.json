@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Показвай",
  "set.ui.cards.showcard": "Показвай {card}",
  "set.ui.cards.up": "Премести {card} нагоре",
+ "set.ui.cleantitle": "Изчистени заглавия",
+ "set.ui.cleantitle.hint": "Показвай филм (година) или сериал · епизод вместо цялото име на файла",
  "set.ui.customcss": "Собствен CSS",
  "set.ui.drop": "Зони за пускане",
  "set.ui.drop.big.add": "По-голяма: Добави в опашката",

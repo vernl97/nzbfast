@@ -2328,6 +2328,8 @@
  "set.ui.cards.show": "Prikaži",
  "set.ui.cards.showcard": "Prikaži {card}",
  "set.ui.cards.up": "Pomakni {card} gore",
+ "set.ui.cleantitle": "Čisti nazivi izdanja",
+ "set.ui.cleantitle.hint": "Prikaži film (godina) ili seriju · epizodu umjesto cijelog naziva datoteke",
  "set.ui.customcss": "Vlastiti CSS",
  "set.ui.drop": "Područja za ispuštanje",
  "set.ui.drop.big.add": "Veće: Dodaj u red čekanja",

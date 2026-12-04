@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Show",
  "set.ui.cards.showcard": "Show {card}",
  "set.ui.cards.up": "Move {card} up",
+ "set.ui.cleantitle": "Clean release titles",
+ "set.ui.cleantitle.hint": "Show movie (year) or show · episode instead of the full filename",
  "set.ui.customcss": "Your own CSS",
  "set.ui.drop": "Drop zones",
  "set.ui.drop.big.add": "Bigger: Add to queue",

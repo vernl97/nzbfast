@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Εμφάνιση",
  "set.ui.cards.showcard": "Εμφάνιση {card}",
  "set.ui.cards.up": "Μετακίνηση {card} πάνω",
+ "set.ui.cleantitle": "Καθαροί τίτλοι κυκλοφοριών",
+ "set.ui.cleantitle.hint": "Εμφάνιση ταινίας (έτος) ή σειράς · επεισόδιο αντί για ολόκληρο το όνομα αρχείου",
  "set.ui.customcss": "Το δικό σου CSS",
  "set.ui.drop": "Περιοχές απόθεσης",
  "set.ui.drop.big.add": "Μεγαλύτερη: Πρόσθεση στην ουρά",

@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Näytä",
  "set.ui.cards.showcard": "Näytä {card}",
  "set.ui.cards.up": "Siirrä {card} ylös",
+ "set.ui.cleantitle": "Siistit julkaisunimet",
+ "set.ui.cleantitle.hint": "Näytä elokuva (vuosi) tai sarja · jakso koko tiedostonimen sijaan",
  "set.ui.customcss": "Oma CSS",
  "set.ui.drop": "Pudotusalueet",
  "set.ui.drop.big.add": "Suurempi: Lisää jonoon",

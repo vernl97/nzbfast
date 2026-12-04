@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Vis",
  "set.ui.cards.showcard": "Vis {card}",
  "set.ui.cards.up": "Flyt {card} op",
+ "set.ui.cleantitle": "Rene udgivelsestitler",
+ "set.ui.cleantitle.hint": "Vis film (år) eller serie · episode i stedet for hele filnavnet",
  "set.ui.customcss": "Din egen CSS",
  "set.ui.drop": "Slipområder",
  "set.ui.drop.big.add": "Større: Føj til kø",

@@ -2328,6 +2328,8 @@
  "set.ui.cards.show": "הצגה",
  "set.ui.cards.showcard": "הצגת {card}",
  "set.ui.cards.up": "הזזת {card} למעלה",
+ "set.ui.cleantitle": "כותרות נקיות",
+ "set.ui.cleantitle.hint": "הצגת סרט (שנה) או סדרה · פרק במקום שם הקובץ המלא",
  "set.ui.customcss": "ה-CSS שלך",
  "set.ui.drop": "אזורי גרירה",
  "set.ui.drop.big.add": "גדול יותר: הוסף לתור",

@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Zeigen",
  "set.ui.cards.showcard": "{card} zeigen",
  "set.ui.cards.up": "{card} nach oben verschieben",
+ "set.ui.cleantitle": "Bereinigte Titel",
+ "set.ui.cleantitle.hint": "Film (Jahr) oder Serie · Episode statt des vollständigen Dateinamens anzeigen",
  "set.ui.customcss": "Eigenes CSS",
  "set.ui.drop": "Ablagebereiche",
  "set.ui.drop.big.add": "Größer: In die Warteschlange",

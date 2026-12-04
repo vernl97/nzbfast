@@ -2328,6 +2328,8 @@
  "set.ui.cards.show": "Показувати",
  "set.ui.cards.showcard": "Показувати {card}",
  "set.ui.cards.up": "Перемістити {card} вгору",
+ "set.ui.cleantitle": "Короткі назви релізів",
+ "set.ui.cleantitle.hint": "Показувати фільм (рік) або серіал · серію замість повної назви файлу",
  "set.ui.customcss": "Власний CSS",
  "set.ui.drop": "Зони перетягування",
  "set.ui.drop.big.add": "Більший: Додати до черги",

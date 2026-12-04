@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Afficher",
  "set.ui.cards.showcard": "Afficher {card}",
  "set.ui.cards.up": "Déplacer {card} vers le haut",
+ "set.ui.cleantitle": "Titres épurés",
+ "set.ui.cleantitle.hint": "Afficher film (année) ou série · épisode au lieu du nom de fichier complet",
  "set.ui.customcss": "Ton propre CSS",
  "set.ui.drop": "Zones de dépôt",
  "set.ui.drop.big.add": "Plus grand : Ajouter à la file",

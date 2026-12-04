@@ -2328,6 +2328,8 @@
  "set.ui.cards.show": "Pokaż",
  "set.ui.cards.showcard": "Pokaż {card}",
  "set.ui.cards.up": "Przesuń {card} w górę",
+ "set.ui.cleantitle": "Czyste tytuły wydań",
+ "set.ui.cleantitle.hint": "Pokazuj film (rok) lub serial · odcinek zamiast pełnej nazwy pliku",
  "set.ui.customcss": "Własny CSS",
  "set.ui.drop": "Obszary upuszczania",
  "set.ui.drop.big.add": "Większy: Dodaj do kolejki",

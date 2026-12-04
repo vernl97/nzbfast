@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Tonen",
  "set.ui.cards.showcard": "{card} tonen",
  "set.ui.cards.up": "{card} omhoog verplaatsen",
+ "set.ui.cleantitle": "Opschonen van releasetitels",
+ "set.ui.cleantitle.hint": "Toon film (jaar) of serie · aflevering in plaats van de volledige bestandsnaam",
  "set.ui.customcss": "Je eigen CSS",
  "set.ui.drop": "Sleepvakken",
  "set.ui.drop.big.add": "Groter: Toevoegen aan wachtrij",

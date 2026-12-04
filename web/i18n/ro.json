@@ -2282,6 +2282,8 @@
  "set.ui.cards.show": "Afișează",
  "set.ui.cards.showcard": "Afișează {card}",
  "set.ui.cards.up": "Mută {card} mai sus",
+ "set.ui.cleantitle": "Titluri curate",
+ "set.ui.cleantitle.hint": "Afișează film (an) sau serial · episod în loc de numele complet al fișierului",
  "set.ui.customcss": "CSS-ul tău",
  "set.ui.drop": "Zone de plasare",
  "set.ui.drop.big.add": "Mai mare: Adaugă în coadă",

@@ -490,6 +490,16 @@ async function gbRefresh(btn){ await busy(btn,t('busy.checking','Checking…'), 
   gbLoad(0);
 }); }
 
+// Queue-row counterpart of changeCat: same prompt, but the per-row
+// change_cat arm that the bulk selector already uses.
+async function queueCat(id){
+  const cats=((await api('get_cats')).categories||[]).filter(c=>c!=='*');
+  const cat=await askText({text:t('prompt.cat',"Move to category - the files move to that category's folder.\nExisting: {cats}\n(leave empty for no category)",{cats:cats.join(', ')||t('drawer.nocat','none')}), options:cats});
+  if(cat===null) return;
+  const j=await api('change_cat',`&value=${encodeURIComponent(id)}&value2=${encodeURIComponent(cat.trim())}`);
+  if(j.status){ toast(t('toast.catchanged','Category changed.')); tick(); }
+  else toast(tErr(j.error)||t('toast.catfail','Move failed.'), true);
+}
 async function changeCat(id){
   const cats=((await api('get_cats')).categories||[]).filter(c=>c!=='*');
   // The list goes to the field as well as into the sentence: the
@@ -831,16 +841,30 @@ function histMenu(e, id, failed){
 
 // The queue row's ⋯ menu (and its right-click): what does not earn an
 // always-on button. Same machinery as histMenu.
-function qRowMenu(e, id, canForce, canUp, canDown){
+function qRowMenu(e, id, canForce, canUp, canDown, isActive){
   e.preventDefault(); closeMenu();
   const m=document.createElement('div'); m.id='ctxmenu';
   m.setAttribute('role','menu');
   m.setAttribute('aria-label',t('hdr.more','More'));
   const it=(attrs,body)=>`<button type="button" role="menuitem" ${attrs}>${body}</button>`;
-  m.innerHTML=
-    (canForce?it(`data-snd="top" onclick="closeMenu();forceJob(${jsArg(id)})"`,`${svgIc('force')}&nbsp; ${t('queue.force.title','Download this next (force: starts even while paused)')}`):'')+
-    it(`${canUp?'':'disabled '}data-snd="up" onclick="closeMenu();qMove(${jsArg(id)},-1)"`,`↑&nbsp; ${t('layout.menu.up','Move up')}`)+
-    it(`${canDown?'':'disabled '}data-snd="down" onclick="closeMenu();qMove(${jsArg(id)},1)"`,`↓&nbsp; ${t('layout.menu.down','Move down')}`);
+  const parts=[];
+  if(!isActive){
+    if(canForce) parts.push(it(`data-snd="top" onclick="closeMenu();forceJob(${jsArg(id)})"`,`${svgIc('force')}&nbsp; ${t('queue.force.title','Download this next (force: starts even while paused)')}`));
+    if(canUp||canDown){
+      parts.push(it(`${canUp?'':'disabled '}data-snd="up" onclick="closeMenu();qMove(${jsArg(id)},-1)"`,`↑&nbsp; ${t('layout.menu.up','Move up')}`));
+      parts.push(it(`${canDown?'':'disabled '}data-snd="down" onclick="closeMenu();qMove(${jsArg(id)},1)"`,`↓&nbsp; ${t('layout.menu.down','Move down')}`));
+    }
+    if(parts.length) parts.push('<hr>');
+  }
+  parts.push(
+    it(`onclick="closeMenu();queueCat(${jsArg(id)})"`,`${svgIc('folder')}&nbsp; ${t('menu.changecat','Change category…')}`),
+    it(`onclick="closeMenu();unlockJob(${jsArg(id)})"`,`${svgIc('key')}&nbsp; ${t('drawer.pw.set','Set password')}`),
+    it(`onclick="closeMenu();dlNzb(${jsArg(id)})"`,`${svgIc('dl')}&nbsp; ${t('drawer.getnzb','Download .nzb')}`),
+    it(`onclick="closeMenu();jobReport(${jsArg(id)})"`,`${svgIc('report')}&nbsp; ${t('menu.report','Create report')}`),
+    '<hr>',
+    it(`class="danger" data-snd="remove" onclick="closeMenu();qDelFiles(${jsArg(id)})"`,`${svgIc('trash')}&nbsp; ${t('menu.removefiles','Remove & delete files')}`)
+  );
+  m.innerHTML=parts.join('');
   document.body.appendChild(m);
   m.addEventListener('keydown', menuKey);
   const btn=e.detail===0 ? (e.target.closest&&e.target.closest('button')) : null;

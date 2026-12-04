@@ -2328,6 +2328,8 @@
  "set.ui.cards.show": "Zobraziť",
  "set.ui.cards.showcard": "Zobraziť {card}",
  "set.ui.cards.up": "Presunúť {card} nahor",
+ "set.ui.cleantitle": "Čisté názvy vydaní",
+ "set.ui.cleantitle.hint": "Zobraziť film (rok) alebo seriál · časť namiesto celého názvu súboru",
  "set.ui.customcss": "Vlastné CSS",
  "set.ui.drop": "Oblasti na pustenie",
  "set.ui.drop.big.add": "Väčšia: Pridať do frontu",

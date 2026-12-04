@@ -1490,6 +1490,7 @@ fn m_addfile(
                             params.get("script").map(String::as_str),
                             ctx.via_add_only,
                         );
+                        nzbfast_daemon::giveup::spawn_arr_title_lookup(d, &id, &origin);
                         if stream {
                             json!({
                                 "status": true, "nzo_ids": [id],
@@ -1567,6 +1568,7 @@ fn m_addurl(
                             params.get("script").map(String::as_str),
                             ctx.via_add_only,
                         );
+                        nzbfast_daemon::giveup::spawn_arr_title_lookup(d, &id, &origin);
                         if stream {
                             json!({
                                 "status": true, "nzo_ids": [id],

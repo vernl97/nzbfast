@@ -2374,6 +2374,8 @@
  "set.ui.cards.show": "Prikaži",
  "set.ui.cards.showcard": "Prikaži {card}",
  "set.ui.cards.up": "Premakni {card} navzgor",
+ "set.ui.cleantitle": "Čisti naslovi izdaj",
+ "set.ui.cleantitle.hint": "Prikaži film (leto) ali serijo · epizodo namesto celotnega imena datoteke",
  "set.ui.customcss": "Lasten CSS",
  "set.ui.drop": "Območji za spust",
  "set.ui.drop.big.add": "Večje: Dodaj v čakalno vrsto",

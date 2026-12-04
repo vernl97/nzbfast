@@ -2420,6 +2420,8 @@
  "set.ui.cards.show": "إظهار",
  "set.ui.cards.showcard": "إظهار {card}",
  "set.ui.cards.up": "نقل {card} لأعلى",
+ "set.ui.cleantitle": "أسماء الإصدارات النظيفة",
+ "set.ui.cleantitle.hint": "عرض الفيلم (السنة) أو المسلسل · الحلقة بدلاً من اسم الملف الكامل",
  "set.ui.customcss": "CSS الخاص بك",
  "set.ui.drop": "مناطق الإفلات",
  "set.ui.drop.big.add": "أكبر: أضِف إلى قائمة الانتظار",
