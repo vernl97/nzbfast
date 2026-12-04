@@ -751,18 +751,11 @@ function renderHistory(slots){
     failed:t('hist.f.failed','Failed'), locked:t('hist.f.locked','Needs password')};
   // An empty bucket stays out of the way - but never hide the one in
   // force, or the active chip vanishes and the empty list reads as a bug.
-  // Never while the search box has focus: rewriting the bar recreates
-  // the input and takes the caret with it (same guard the queue uses
-  // for its focused controls).
-  const hsFocused=document.activeElement&&document.activeElement.id==='histSearch';
-  if(!hsFocused)
+  // The search box lives in the card header beside Select (static
+  // markup), so rewriting the chips can no longer take its caret away.
   setHtml('histFilter', HIST_BUCKETS.filter(([k])=>k==='all'||k===cur||count(k)>0)
     .map(([k])=>`<button class="ghost${k===cur?' on':''}" aria-pressed="${k===cur}"`
-      +` onclick="setHistFilter(${jsArg(k)})">${labels[k]} <span class="dim">${count(k)}</span></button>`).join('')
-    +`<input id="histSearch" class="mini" type="search" value="${escA(histSearch)}"`
-    +` placeholder="${escA(t('hist.search','search history…'))}"`
-    +` aria-label="${escA(t('hist.search','search history…'))}"`
-    +` oninput="setHistSearch(this.value)" style="margin-inline-start:auto;max-width:180px">`);
+      +` onclick="setHistFilter(${jsArg(k)})">${labels[k]} <span class="dim">${count(k)}</span></button>`).join(''));
   // The header's one-click clears appear only when they have work to do -
   // and each counts what its own sweep will take, which is NOT its
   // chip's count: the Completed and Failed chips both include the
@@ -840,37 +833,26 @@ function renderHistory(slots){
                    :t('hist.retry.title','Retry: the journal resumes from what already downloaded'));
       const retryable=failed&&!rotted;
       const actSig=(s.password_required?'k':'')+((leadSearch||rotted)?'f':'')+(retryable?'r':'');
-      const ctl=(s.password_required?`<button class="ghost mini" title="${escA(t('hist.unlock.title','Archive is password-protected: enter the password to unpack the verified volumes'))}" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">${svgIc('key')} ${t('hist.unlock','unlock')}</button>`:'')+
-        ((leadSearch||rotted)?`<button class="ghost mini" title="${escA(t('hist.find.title','Search the wall and your indexers for another release of this title'))}" onclick="event.stopPropagation();findAnother(${jsArg(s.nzo_id)})">${svgIc('search')} ${t('hist.find','find another')}</button>`:'')+
+      const ctl=(s.password_required?`<button class="ghost mini" aria-label="${escA(t('hist.unlock','unlock'))}" title="${escA(t('hist.unlock.title','Archive is password-protected: enter the password to unpack the verified volumes'))}" onclick="event.stopPropagation();unlockJob(${jsArg(s.nzo_id)})">${svgIc('key')}</button>`:'')+
+        ((leadSearch||rotted)?`<button class="ghost mini" aria-label="${escA(t('hist.find','find another'))}" title="${escA(t('hist.find.title','Search the wall and your indexers for another release of this title'))}" onclick="event.stopPropagation();findAnother(${jsArg(s.nzo_id)})">${svgIc('search')}</button>`:'')+
         // U8: when the daemon's one useful move is a settings row or
         // the output folder, put that control ON the row - the same
         // verbs the drawer's histFixBtn offers, so the row and drawer
         // stay one action system. The dimmed Retry beside it keeps its
         // "fix the cause first" title; now the fix is one click left.
-        ((act==='servers'||act==='retention')?`<button class="ghost mini" title="${escA(t('hist.act.servers.title','Open the server list - this failure was decided by your own server setup'))}" onclick="event.stopPropagation();goSetting('servers')">${svgIc('settings')} ${t('hist.act.servers','Server settings')}</button>`:'')+
-        (act==='path'?`<button class="ghost mini" title="${escA(t('hist.act.folder.title','Open this job’s output folder, where the evidence is'))}" onclick="event.stopPropagation();openItem(${jsArg(s.nzo_id)},'folder')">${svgIc('folder')} ${t('hist.act.folder','Show the folder')}</button>`:'')+
-        (retryable?`<button class="ghost mini${retryDim?' dimbtn':''}" title="${escA(retryTip)}" onclick="event.stopPropagation();retryJob(${jsArg(s.nzo_id)})">${svgIc('retry')} ${t('hist.retry','retry')}</button>`:'')+
-        `<button class="ghost mini" title="${escA(t('hist.del.title','Remove this entry from history. The download itself stays in its own folder.'))}" aria-label="${escA(t('hist.del.title','Remove this entry from history. The download itself stays in its own folder.'))}" data-snd="remove" onclick="event.stopPropagation();delHist(${jsArg(s.nzo_id)})">${svgIc('close')}</button>`+
+        ((act==='servers'||act==='retention')?`<button class="ghost mini" aria-label="${escA(t('hist.act.servers','Server settings'))}" title="${escA(t('hist.act.servers.title','Open the server list - this failure was decided by your own server setup'))}" onclick="event.stopPropagation();goSetting('servers')">${svgIc('settings')}</button>`:'')+
+        (act==='path'?`<button class="ghost mini" aria-label="${escA(t('hist.act.folder','Show the folder'))}" title="${escA(t('hist.act.folder.title','Open this job’s output folder, where the evidence is'))}" onclick="event.stopPropagation();openItem(${jsArg(s.nzo_id)},'folder')">${svgIc('folder')}</button>`:'')+
+        (retryable?`<button class="ghost mini${retryDim?' dimbtn':''}" aria-label="${escA(t('hist.retry','retry'))}" title="${escA(retryTip)}" onclick="event.stopPropagation();retryJob(${jsArg(s.nzo_id)})">${svgIc('retry')}</button>`:'')+
         // The same menu the right-click opens - as a visible button,
         // because touch has no right-click and four of these actions
         // (play, show in folder, change category, delete files) had no
         // other route at all.
-        `<button class="ghost mini" aria-haspopup="menu" title="${escA(t('hist.more.title','More: play, show in folder, change category, create report, remove with files'))}" aria-label="${escA(t('hist.more.title','More: play, show in folder, change category, create report, remove with files'))}" onclick="event.stopPropagation();histMenu(event,${jsArg(s.nzo_id)},${retryable})">⋯</button>`;
+        `<button class="ghost mini" aria-haspopup="menu" title="${escA(t('hist.more.title','More: play, show in folder, change category, create report, remove with files'))}" aria-label="${escA(t('hist.more.title','More: play, show in folder, change category, create report, remove with files'))}" onclick="event.stopPropagation();histMenu(event,${jsArg(s.nzo_id)},${retryable})">⋯</button>`+
+        `<button class="ghost mini" title="${escA(t('hist.del.title','Remove this entry from history. The download itself stays in its own folder.'))}" aria-label="${escA(t('hist.del.title','Remove this entry from history. The download itself stays in its own folder.'))}" data-snd="remove" onclick="event.stopPropagation();delHist(${jsArg(s.nzo_id)})">${svgIc('close')}</button>`;
       if(actSamples[actSig]===undefined) actSamples[actSig]=ctl;
-      // The sub-line under the size: when it finished, then how long it
-      // took and how fast. The when carries its full stamp on hover -
-      // the row has no room for a spelled-out date.
+      // Notes under the name, beside the badges. The when / how long / how
+      // fast of the download now live in the drawer.
       const sub=[];
-      const when=histWhen(s);
-      // §186 The cell is a fixed width now, so this line wraps rather
-      // than widening the row: each fact is nowrap, the break goes
-      // between them. The sentences below are left to wrap normally.
-      // Each fact carries a glyph, so "10:45 · 11m 10s · 36 MB/s" stops
-      // being three bare figures to decode: the clock is when it
-      // finished, the arrow is the download leg (how long, how fast).
-      if(when) sub.push(`<span class="nowrap hfact" title="${escA(histWhen(s,true))}">${svgIc('clock')}${esc(when)}</span>`);
-      if(s.elapsed_secs>0.5&&s.downloaded_bytes>0)
-        sub.push(`<span class="nowrap hfact">${svgIc('dl')}${esc(`${fmtEta(s.elapsed_secs)} · ${fmtRate(s.downloaded_bytes/1e6/s.elapsed_secs)}`)}</span>`);
       // TODO 200: the time AFTER the download, when it is the story.
       // Gary's card read "22s - 16 MB/s" for a job that took 27
       // wall-clock minutes: the figure above is the network leg only,
@@ -909,7 +891,13 @@ function renderHistory(slots){
       // (see the [data-rspace] loop in tick).
       if(failed&&s.fail_action==='space')
         sub.push(`<span data-rspace="${escA(s.nzo_id)}">${histRowSpace(s)}</span>`);
-      const st=sub.length?`<span class="dim histsub">${sub.join(' · ')}</span>`:'';
+      // Same shape as a queue row: the figures sit in the bar (status left,
+      // when/how long centred, size right) and every sentence goes under
+      // the name with the badges, where the queue puts its own.
+      const notes=sub.join('');
+      const stTxt=failed?t('status.Failed','Failed'):t('status.Completed','Completed');
+      const sizeTxt=s.bytes!=null?fmtSize(s.bytes):esc(s.size||'');
+      const bar=`<div class="qbar hbar ${failed?'is-fail':'is-done'}"><span class="qbar-txt"><span class="qbar-mid qbar-ctr hbar-st">${esc(stTxt)}</span><span class="qbar-size">${sizeTxt}</span></span></div>`;
       // Completed, but something in it is still packed (no unpacker for
       // the format). Not a failure - every byte arrived - but the folder
       // does not hold what the user expects, so it is neither green nor
@@ -960,12 +948,11 @@ function renderHistory(slots){
         onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();toggleHistRow(this);}"
         ondblclick="openItem(${jsArg(s.nzo_id)},'file')" oncontextmenu="return histMenu(event,${jsArg(s.nzo_id)},${retryable})">
         <td class="selcol"><span class="sdot" role="img" title="${escA(dotLabel)}" aria-label="${escA(dotLabel)}"></span>${selCheckHtml('h',s.nzo_id,s.name)}</td>
-        <td class="hname"><span class="nm"><span class="caret">▶</span><span class="nmtxt" data-full="${escA(s.name)}">${esc(s.name)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.category)}${originGlyph(s.origin)}${needsPw?` <span class="warn">· ${t('hist.needpw','needs a password')}</span>`:''}${split?` <span class="warn">· ${t('hist.split','part of it did not move')}</span>`:''}${moveFail?` <span class="warn">· ${t('hist.movefail','not moved to its destination')}</span>`:''}${movingNow?` <span class="dim">· ${t('hist.moving','moving to its destination…')}</span>`:''}</span></span></td>
-        <td class="hsize numcol nowrap">${s.bytes!=null?fmtSize(s.bytes):esc(s.size||'')}</td>
-        <td class="hmeta">${st}</td>
+        <td class="hname"><span class="nm"><span class="hnamecol"><span class="nmtxt" data-full="${escA(s.name)}">${esc(s.name)}</span><span class="hbadges">${identName(s)}${catBadge(s.category)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${originGlyph(s.origin)}${needsPw?` <span class="warn">· ${t('hist.needpw','needs a password')}</span>`:''}${split?` <span class="warn">· ${t('hist.split','part of it did not move')}</span>`:''}${moveFail?` <span class="warn">· ${t('hist.movefail','not moved to its destination')}</span>`:''}${movingNow?` <span class="dim">· ${t('hist.moving','moving to its destination…')}</span>`:''}${notes}</span></span></span></td>
+        <td class="hprog">${bar}</td>
         <td class="hacts u-ta-end">${ctl}</td></tr>`;
     }).join('')
-      ||`<tr><td colspan="5" class="dim">${(count('all')||histSearch||cur!=='all')
+      ||`<tr><td colspan="4" class="dim">${(count('all')||histSearch||cur!=='all')
           ? t('hist.noneFilter','nothing with this status')
           : t('hist.none.empty','Nothing has finished yet. Completed downloads show up here, newest first.')}</td></tr>`);
   updateSelBar('h');
@@ -1023,7 +1010,7 @@ function fitHistActs(samples){
   // so setting one here would only make the two disagree.
   const actsTh=tb.querySelector('thead th.hacts');
   const actsCi=actsTh && actsTh.dataset.ci!=null ? +actsTh.dataset.ci : 3;
-  if(colPrefs('hist').w[actsCi]!=null){ tb.style.removeProperty('--hactw'); return; }
+  if(colPrefs('hist').w[actsCi]!=null){ document.documentElement.style.removeProperty('--actcolw'); return; }
   const cs=getComputedStyle(cell);
   const key=LOCALE+'|'+cs.font+'|';
   let p=document.getElementById('hactprobe');
@@ -1046,15 +1033,15 @@ function fitHistActs(samples){
   // samples with it - keep the width the rows on screen were measured
   // for, and still redo the cap below, which is what a resize moves.
   if(!need) need=histActNeed;
-  if(!need){ tb.style.removeProperty('--hactw'); return; }
+  if(!need){ document.documentElement.style.removeProperty('--actcolw'); return; }
   histActNeed=need;
-  const NAME_FLOOR=72;                            // caret, dot, a few characters
+  const NAME_FLOOR=72;                            // dot, a few characters
   let lead=0;
   for(const th of tb.tHead.rows[0].cells)
     if(th.classList.contains('selcol')) lead+=th.getBoundingClientRect().width;
-  const sizeTh=tb.querySelector('thead th.hsize');
-  const metaTh=tb.querySelector('thead th.hmeta');
-  const room=tb.clientWidth-lead-(sizeTh?sizeTh.getBoundingClientRect().width:0)-(metaTh?metaTh.getBoundingClientRect().width:0)-NAME_FLOOR;
+  const sizeTh=tb.querySelector('thead th.hprogcol');
+  const metaTh=null;
+  const room=tb.clientWidth-lead-(sizeTh?sizeTh.getBoundingClientRect().width:0)-NAME_FLOOR;
   const want=Math.ceil(need+parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight));
   // Take the width only where taking it BUYS the single line. Where it
   // does not - a dense 360px column with a failed row in it - the strip
@@ -1063,8 +1050,10 @@ function fitHistActs(samples){
   // hands nothing over for nothing. (It is also how the column gets
   // SMALLER than the stylesheet: a history of finished rows carries two
   // buttons, wants 77px, and gives the name the other 73.)
-  if(want<=room) tb.style.setProperty('--hactw', want+'px');
-  else tb.style.removeProperty('--hactw');
+  // The width is shared with the queue (--actcolw) so both bars line
+  // up; a row needing more than that takes the wider value for both.
+  if(want<=room) document.documentElement.style.setProperty('--actcolw', Math.max(120,want)+'px');
+  else document.documentElement.style.removeProperty('--actcolw');
 }
 // §186c Tooltips, only where they are earned. A `title` on text you can
 // already read is noise that also delays the one that matters, so the
@@ -1092,15 +1081,6 @@ function histTitles(){
   for(const tr of tb.querySelectorAll('tbody tr.item')){
     if(HOVER_FINE.matches) tr.removeAttribute('title');
     else tr.title=t('hist.row.title3','Click the row for details. Every action is on the row itself: ⋯ opens the rest. Double-click plays, right-click opens the same menu.');
-  }
-  // The timing line is an inline span: it does not clip ITSELF, the cell
-  // does (dense puts every history cell on one line), so the cell is
-  // what has to be asked whether anything was lost. Measure the span
-  // instead and the answer is always no.
-  for(const td of tb.querySelectorAll('tbody td.hsize')){
-    const sub=td.querySelector('.histsub'); if(!sub) continue;
-    if(td.scrollWidth>td.clientWidth+1) sub.title=sub.textContent.trim();
-    else sub.removeAttribute('title');
   }
 }
 

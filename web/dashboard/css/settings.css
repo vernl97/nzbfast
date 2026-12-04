@@ -328,7 +328,7 @@ input.txt.sm{max-width:120px}
    2px line, 8px markers, recessive axes - and every colour is a theme
    token so light, dark and high-contrast all come out of the same code. */
 .lphase{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);margin-bottom:8px;min-height:18px}
-.lphase .lspin{flex:0 0 auto;width:9px;height:9px;border-radius:var(--radius-pill);background:var(--acc);
+.lphase .lspin{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--acc);
   box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 70%,transparent);animation:lpulse 1.6s ease-out infinite}
 /* A finished run stops pulsing - the panel should not keep implying work. */
 .lphase.done .lspin{animation:none;background:var(--dim);box-shadow:none}

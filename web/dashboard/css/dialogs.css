@@ -235,12 +235,17 @@
 #hist tbody tr.item{cursor:pointer}
 #hist tbody tr.item.open td{border-bottom:none}
 #hist .nm{display:flex;align-items:center;gap:7px}
-/* The caret is the affordance: a row that opens has to look like one. */
-#hist .caret{flex:0 0 auto;width:9px;color:var(--dim);transition:transform .12s;font-size:var(--fs-xs)}
-#hist tbody tr.item.open .caret{transform:rotate(90deg)}
+/* One leading mark per row, like the queue: the status dot. The row opens
+   on click; the open state is the drawer under it. */
 /* min-width:0 lets the flex item actually shrink, so the ellipsis can
    engage outside dense too instead of the name widening the table. */
 #hist .nmtxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* Same two-line name cell as the queue (#queue .qname): the name alone on
+   its line, badges and notes beneath, in the queue's order. */
+#hist .hnamecol{display:flex;flex-direction:column;min-width:0;flex:1}
+#hist .hbadges{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;margin-top:3px;font-size:var(--fs-xs);color:var(--dim)}
+#hist .hbadges:empty{display:none}
+#hist .hbadges .qbadge{margin-inline-start:0;padding:0 6px;line-height:1.45}
 /* §186 A row is a width BUDGET, not a sum. Auto layout hands every
    column its content minimum, and the name's minimum is the WHOLE name
    - the nowrap above is what defeats the overflow-wrap:anywhere on the
@@ -261,9 +266,12 @@
    holding a percentage are all ignored, and the column silently falls
    back to an even share of the leftover (measured 19 Aug). */
 #hist{table-layout:fixed}
-#hist th.hsize,#hist td.hsize{width:100px;text-align:end;font-variant-numeric:tabular-nums}
-#hist th.hmeta{width:250px}
-#hist th.hacts{width:var(--hactw,150px)}
+#hist th.hprogcol{width:55%}
+/* The figures bar is the queue's .qbar, at rest: no fill, just the track. */
+#hist .hbar .hbar-st{font-weight:600}
+#hist .hbar.is-done .hbar-st{color:var(--ok)}
+#hist .hbar.is-fail .hbar-st{color:var(--bad)}
+#hist th.hacts{width:var(--actcolw,120px)}
 /* The ellipsis is on .nmtxt; this is the backstop for everything else
    in the cell, clipped at its own column rather than painted over the
    next one. */
@@ -282,7 +290,7 @@
 #hist td.hacts{white-space:normal}
 /* Touch: every button is a 44px target under (pointer:coarse), so the
    same three buttons need 169px there. */
-@media(pointer:coarse){#hist th.hacts{width:var(--hactw,176px)}}
+@media(pointer:coarse){#hist th.hacts{width:var(--actcolw,176px)}}
 /* A floor under the table, so the name reduces but never vanishes: a
    stored column width (the resize handles persist them) can outrun a
    window narrowed afterwards, and past this the card scrolls sideways
@@ -298,12 +306,10 @@
 body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
 /* Status still readable with colour off, and for anyone who cannot use
    hue alone - the drawer spells it out in words either way. */
-#hist .sdot{flex:0 0 auto;width:7px;height:7px;border-radius:var(--radius-pill);background:var(--dim)}
+#hist .sdot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dim)}
 #hist tr.done .sdot{background:var(--ok)}
 #hist tr.fail .sdot{background:var(--bad)}
 #hist tr.warnrow .sdot{background:var(--warn)}
-#hist .hfact{display:inline-flex;align-items:center;gap:4px}
-#hist .hfact .ic{width:12px;height:12px;opacity:.7;flex:none}
 .histdet{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:var(--fs-sm)}
 .histdet dt{color:var(--dim);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
 /* min-width:0 because a grid item defaults to min-width:auto, so a <dd>
@@ -485,3 +491,6 @@ body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
 .langflash{border-radius:var(--radius-sm);animation:langflash 2.2s ease-out 1}
 @keyframes langflash{0%,55%{background:color-mix(in srgb,var(--acc) 22%,transparent)}
   100%{background:transparent}}
+/* No column headings, like the queue: the bar says what each figure is. */
+#hist>thead th{height:0;padding-top:0;padding-bottom:0;border:0;font-size:0;line-height:0;overflow:hidden;visibility:hidden}
+#hist>thead .selcheck,#hist>thead .colrs{display:none}

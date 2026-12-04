@@ -269,7 +269,8 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
    separate Size and Left column, and a percentage floating above a 9px
    sliver, are gone. */
 #queue th.qprogcol{width:55%}
-#queue th.qactcol{width:1%}
+/* Same width as #hist th.hacts, so the two bars start and end on one line. */
+#queue th.qactcol{width:var(--actcolw,120px)}
 /* The actions shrink to their content (width:1% + nowrap) so the slack
    goes to Name: its lines are width:0 below, which gives the auto layout
    no content width to share the remainder out by. There is no ETA
@@ -349,6 +350,8 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
 .qbar.is-fresh .qbar-q{font-weight:400;color:var(--dim)}
 .qbar-txt>span{min-width:0}
 .qbar-pct{flex:none;font-weight:600;color:var(--fg)}
+/* A paused or held row: the percentage is as quiet as the "Paused" beside it. */
+.qbar-pct.qbar-pct-held{font-weight:400;color:var(--dim)}
 .qbar-live{font-weight:400}
 .qbar-mid{flex:1 1 auto;text-align:center;overflow:hidden;text-overflow:ellipsis;color:var(--fg);opacity:.82}
 .qbar-msg{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:400}
@@ -395,10 +398,12 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
    Both are in the cell, so selecting repaints with no re-render. The
    check is drawn here - the icon set has no plain tick - as a ring that
    fills with the accent and a ✓ made of two borders. */
-#queue th.selcol,#queue td.selcol{width:1%;padding-inline-end:2px;cursor:default}
+#queue th.selcol,#queue td.selcol{width:42px;padding-inline-end:2px;cursor:default}
 #queue td.selcol button.ghost.mini{border-color:transparent;background:transparent}
 #queue td.selcol button.ghost.mini:hover,#queue td.selcol button.ghost.mini:focus-visible{border-color:var(--line);background:var(--surface-2)}
-#hist th.selcol,#hist td.selcol{cursor:default;text-align:center}
+/* Same 42px lead column as the queue, with the dot centred under the
+   queue's 28px play/pause button, so both lists' marks and names line up. */
+#hist th.selcol,#hist td.selcol{width:42px;cursor:default;text-align:start;padding-inline:22px 13px}
 #hist td.selcol .sdot{display:inline-block;vertical-align:middle}
 .selcheck{display:none;position:relative;width:18px;height:18px;margin:0 5px;padding:0;min-height:0;min-width:0;
   border-radius:50%;border:1.5px solid color-mix(in srgb,var(--fg) 35%,var(--line));background:transparent;cursor:pointer;
@@ -420,3 +425,27 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
 /* Collapsed, not display:none: the th cells still carry the column widths. */
 #queue>thead th{height:0;padding-top:0;padding-bottom:0;border:0;font-size:0;line-height:0;overflow:hidden;visibility:hidden}
 #queue>thead .selcheck,#queue>thead .colrs{display:none}
+
+/* Queue and History: every entry sits in an outlined box - a hairline all
+   the way round, shared with its neighbours - instead of only a rule between
+   rows. Desktop only; the phone layout stacks rows as blocks and keeps its
+   own separators. An open entry and its detail row read as one box. */
+@media(min-width:641px){
+  #queue tbody tr.qrow>td,#hist tbody tr.item>td{
+    border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    background:color-mix(in srgb,var(--surface-2) 35%,transparent)}
+  #queue tbody tr.qrow:hover>td,#hist tbody tr.item:hover>td{background:var(--surface-2)}
+  #queue tbody tr.qrow>td:first-child,#hist tbody tr.item>td:first-child{border-inline-start:1px solid var(--line)}
+  #queue tbody tr.qrow>td:last-child,#hist tbody tr.item>td:last-child{border-inline-end:1px solid var(--line)}
+  #queue tbody tr.qrow.open>td,#hist tbody tr.item.open>td{border-bottom:0}
+  #queue tbody tr.drawer>td,#queue tbody tr.qpipe>td,#hist tbody tr.drawer>td{
+    border:1px solid var(--line);border-top:1px dashed var(--line);
+    background:color-mix(in srgb,var(--surface-2) 35%,transparent)}
+}
+
+/* No rule above the Queue and History cards: the entries are boxed now, so
+   the header line is the only one left at the top. */
+#queueCard,#histCard{border-top:0}
+
+/* History's status chips ride in the card header, next to the title. */
+#histCard h3 #histFilter{display:inline-flex;vertical-align:middle;margin:0 0 0 14px;font-weight:400;font-size:var(--fs-sm)}

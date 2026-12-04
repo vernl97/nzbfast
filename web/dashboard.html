@@ -391,13 +391,17 @@ __NZBFAST_UI_SIGNOUT__
 
 <div class="card" id="histCard">
   <h3 data-i18n="hist.title">History <span class="dim u-tt-none_ls-0_fw-400" id="vhsum"></span>
+    <!-- The status chips sit beside the title, on its own line no longer. -->
+    <span class="filterbar" id="histFilter"></span>
     <span class="h3tools">
+    <input id="histSearch" class="mini" type="search" data-i18n-placeholder="hist.search" placeholder="search history…" aria-label="search history…"
+      oninput="setHistSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';setHistSearch('')}" spellcheck="false">
     <button type="button" class="ghost iconbtn" id="hSelBtn" style="display:none" aria-pressed="false"
       onclick="selModeToggle('h')" data-i18n-title="col.select" title="Select" aria-label="Select"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-circle"/></svg><span class="sr-only" data-i18n="col.select">Select</span></button>
-    <button class="ghost" id="histClear" style="display:none"
-      data-snd="remove" onclick="clearHistDone(this)" data-i18n="hist.clear">Clear completed</button>
-    <button class="ghost" id="histClearFailed" style="display:none"
-      data-snd="remove" onclick="clearHistFailed(this)" data-i18n="hist.clearfailed">Clear failed</button>
+    <button type="button" class="ghost iconbtn" id="histClear" style="display:none"
+      data-snd="remove" onclick="clearHistDone(this)" data-i18n-title="hist.clear" title="Clear completed" aria-label="Clear completed"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg><span class="sr-only" data-i18n="hist.clear">Clear completed</span></button>
+    <button type="button" class="ghost iconbtn" id="histClearFailed" style="display:none"
+      data-snd="remove" onclick="clearHistFailed(this)" data-i18n-title="hist.clearfailed" title="Clear failed" aria-label="Clear failed"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg><span class="sr-only" data-i18n="hist.clearfailed">Clear failed</span></button>
     </span></h3>
   <div class="chartwrap" style="height:46px;margin-bottom:8px;display:none"><canvas id="vhChart" data-i18n-title="hist.vh.title" title="Bad PAR2 blocks per download, oldest → newest - a rising tail means articles are arriving damaged"></canvas></div>
   <!-- Downloads whose record was deleted but whose files are still on
@@ -421,7 +425,6 @@ __NZBFAST_UI_SIGNOUT__
      dismissal remembers WHICH failure was newest, so it only comes back
      for genuinely new failures - never as a nag. -->
   <div id="divNudge" class="dim" style="display:none;font-size:var(--fs-sm);margin-bottom:8px"></div>
-  <div class="filterbar" id="histFilter"></div>
 <!-- §129 2f: bulk actions for the checked history rows. Delete rides the
      API's comma-separated value= in one call (trash-aware server-side,
      same as the per-row ✕); retry loops the single-item op per row. -->
@@ -432,7 +435,7 @@ __NZBFAST_UI_SIGNOUT__
   <button class="ghost mini" data-snd="remove" onclick="hBulkDeleteFiles()" data-i18n-title="sel.hfiles.title" title="Remove the selected entries AND delete their downloaded files from disk" data-i18n="sel.delfiles">Remove + delete files</button>
   <button class="ghost mini" onclick="selClear('h')" data-i18n="sel.clear">Clear selection</button>
 </div>
-  <div class="cardscroll"><table id="hist"><thead><tr><th class="selcol"><button type="button" class="selcheck" id="hSelAll" onclick="selAllToggle('h')" aria-pressed="false" data-i18n-title="sel.h.all" title="Select every history entry listed" aria-label="Select every history entry listed"></button></th><th data-i18n="col.name">Name</th><th class="hsize numcol" data-i18n="col.size">Size</th><th class="hmeta" data-i18n="col.finished">Finished</th><th class="hacts"></th></tr></thead><tbody></tbody></table>
+  <div class="cardscroll"><table id="hist"><thead><tr><th class="selcol"><button type="button" class="selcheck" id="hSelAll" onclick="selAllToggle('h')" aria-pressed="false" data-i18n-title="sel.h.all" title="Select every history entry listed" aria-label="Select every history entry listed"></button></th><th data-i18n="col.name">Name</th><th class="hprogcol" data-i18n="col.finished">Finished</th><th class="hacts"></th></tr></thead><tbody></tbody></table>
   <div class="u-mt-6px" id="histMore"></div></div>
   <div class="cardgrip" id="histGrip" data-card="histCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>

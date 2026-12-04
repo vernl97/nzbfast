@@ -47,7 +47,7 @@ body:not(.dense) #provcard .cardscroll{flex:1 1 auto}
 /* Without a box, the heading is what marks a section: one step up the
    scale from the text under it, not just bolder. Trailing .dim spans
    (counts, windows) stay at body size so the title leads. */
-.card h3{display:flow-root;margin:0 0 12px;font-size:var(--fs-lg);letter-spacing:-.005em;color:var(--fg);font-weight:650}
+.card h3{display:flow-root;margin:0 0 12px;font-size:var(--fs-xl);letter-spacing:-.005em;color:var(--fg);font-weight:650}
 .card h3>.dim,.card h3>.h3tools{font-size:var(--fs-md)}
 .card h3 .qstats{font-size:var(--fs-sm)}
 .card h3 .dim{font-weight:400}
@@ -95,6 +95,11 @@ button.qstat-btn.qfree-alert.bad{color:var(--bad);background:color-mix(in srgb,v
 button.qstat-btn.qfree-alert.bad:hover,button.qstat-btn.qfree-alert.bad:focus-visible{color:var(--bad);background:color-mix(in srgb,var(--bad) 22%,transparent);border-color:color-mix(in srgb,var(--bad) 58%,transparent)}
 .qstats button.ghost{margin:0;height:26px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center}
 .qstats button.ghost.iconbtn,#dashview .h3tools button.ghost.iconbtn{width:26px;padding:0;justify-content:center}
+#histCard #histSearch{margin:0;height:26px;padding:2px 8px;font-size:var(--fs-sm);font-weight:400;
+  text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
+/* The two card-header search boxes are pills with a visible caret; the
+   square focus ring around the pill is dropped (the caret says it is active). */
+#histSearch:focus-visible,#qSearch:focus-visible{outline:none}
 .qstats #qSearch{margin:0;height:26px;padding:2px 8px;font-size:var(--fs-sm);font-weight:400;
   text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
 #dashview[data-dashtab="overview"] #rescard,
@@ -605,9 +610,7 @@ body.dense #idx th:first-child{width:52%}
    order of loss as every other width, just less of it to go round.
    These were th:nth-child(2){width:55%}, which sizes whichever column
    was last dragged into second place rather than the name. */
-body.dense #hist th.hsize{width:86px}
-body.dense #hist th.hmeta{width:170px}
-body.dense #hist th.hacts{width:var(--hactw,132px)}
+body.dense #hist th.hacts{width:var(--actcolw,120px)}
 body.dense .hero{align-items:center;gap:14px}
 body.dense .hero>div:first-child{width:auto;display:flex;align-items:baseline;gap:8px}
 /* The judder guard from the comfortable hero, at dense's type. Dense

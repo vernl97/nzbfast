@@ -132,6 +132,10 @@ async function toggleHistRow(tr){
     + (s.unpack_blocked_by&&!failed
         ? ` <span class="warn">· ${esc(t('hist.packed','still packed: {name}',{name:s.unpack_blocked_by}))}</span>`:'')]];
   if(s.completed) rows.push([t('hist.finished','Finished'), esc(histWhen(s,true))]);
+  // How long the download leg took and how fast: the facts the row's bar
+  // used to carry on its left, moved here so the bar reads like the queue's.
+  if(s.elapsed_secs>0.5&&s.downloaded_bytes>0)
+    rows.push([t('wall.download','Download'), esc(`${fmtEta(s.elapsed_secs)} · ${fmtRate(s.downloaded_bytes/1e6/s.elapsed_secs)}`)]);
   // TODO 200: the two legs side by side, whenever the tail ran at all.
   // The list row only speaks up when the tail dominates; the drawer is
   // the whole record, so here it is always.
@@ -439,7 +443,7 @@ async function toggleHistRow(tr){
   }
   const d=document.createElement('tr');
   d.className='drawer';
-  d.innerHTML=`<td colspan="5"><dl class="histdet">${
+  d.innerHTML=`<td colspan="4"><dl class="histdet">${
     rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl></td>`;
   tr.classList.add('open');
   tr.after(d);

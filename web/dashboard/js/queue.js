@@ -964,7 +964,7 @@ function renderQueue(){
     const lbl=tail
       ?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,'')+(wtail?' \u00b7 '+t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`
       :fresh?`<span class="qbar-pct qbar-q">${freshTxt}${qTime}</span>`
-      :`<span class="qbar-pct">${pct}%${qTime}</span>${pz?pzLabel:actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:liveEta}`;
+      :`<span class="qbar-pct${pz?' qbar-pct-held':''}">${pct}%${qTime}</span>${pz?pzLabel:actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:liveEta}`;
     // The size closes every bar, at its end: part of the label, so it
     // takes the fill's ink too once the fill reaches it.
     const lblAll=`${lbl}<span class="qbar-size">${sizeTxt}</span>`;
