@@ -113,7 +113,6 @@ body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
 /* Usage & System reads top to bottom whatever order the cards sit in the
    DOM (both carry a saved Downloads-era position): what is wrong, the
    providers, then this machine. */
-#dashview[data-dashtab="system"]{max-width:1120px}
 #dashview[data-dashtab="system"] #sysAlert{order:0}
 #dashview[data-dashtab="system"] #provcard{order:1}
 #dashview[data-dashtab="system"] #rescard{order:2}
@@ -135,12 +134,12 @@ body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
   background:transparent;color:var(--dim);font-size:17px;line-height:1;cursor:pointer}
 .pqnote .sa-x:hover,.pqnote .sa-x:focus-visible{color:var(--fg);background:var(--surface-2)}
 /* Usage: three totals, then the fortnight as bars beside them. */
-.usetop{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 32px;flex-wrap:wrap;margin:2px 0 14px}
+.usetop{display:flex;align-items:flex-end;gap:12px 40px;flex-wrap:wrap;margin:2px 0 14px}
 .usetot{display:flex;gap:32px;flex:none}
 .usetot .ut{display:flex;flex-direction:column;gap:2px}
 .usetot .k{color:var(--dim);font-size:var(--fs-sm)}
 .usetot .v{font-size:var(--fs-xl);font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.usetop .usechart{flex:1 1 280px;height:56px;max-width:520px;margin-inline-start:auto}
+.usetop .usechart{flex:1 1 280px;height:56px;max-width:560px;margin-inline-start:auto}
 /* Folded detail: provider quality by post age, benchmark history. */
 details.pqmore,details.benchmore{margin-top:10px;font-size:var(--fs-sm)}
 details.pqmore>summary,details.benchmore>summary{cursor:pointer;color:var(--dim);width:max-content;max-width:100%}
