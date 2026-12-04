@@ -199,6 +199,8 @@ function renderQuality(q){
   // "one backbone" advice is dropped then - it blames the network for
   // failures the login caused.
   const ref=adv.find(a=>a.code==='refused');
+  // A fault moves this section to the top of Usage & System (layout.css).
+  card.classList.toggle('has-fault', !!ref || failShare>=0.1);
   if(ref){
     const lead=tn('pq.head.refused',ref.n,'Sign-in refused on {n} download','Sign-in refused on {n} downloads',{host:ref.host});
     const refLines=adv.filter(a=>a.code!=='one_backbone'&&a.code!=='refused').map(lineFor).join('');

@@ -374,7 +374,7 @@ body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
 .card.capped .cardscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:auto}
 /* Sticky works against the scrolling ancestor, so the header stays
    without the table having to stop being a table. */
-.card.capped .cardscroll thead th{position:sticky;top:0;background:var(--surface);z-index:1}
+.card.capped .cardscroll thead th{position:sticky;top:0;background:var(--bg);z-index:1}
 /* Expanded detail panel under a row. */
 .gbdet{grid-column:1/-1;padding:10px 12px 4px;font-size:var(--fs-sm);color:var(--dim);
   border-top:1px solid var(--line);margin-top:6px}

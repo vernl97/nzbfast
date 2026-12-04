@@ -1,13 +1,18 @@
-/* Native-feel: views fade+rise in; cards lift a hair under a fine pointer. */
+/* Native-feel: views fade+rise in. */
 .viewanim{animation:viewin .22s ease}
 @keyframes viewin{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-@media(pointer:fine){
-  .card{transition:transform .16s ease,border-color .16s ease}
-  .card:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--line) 55%,var(--acc))}
-}
 @keyframes clickflash{0%{box-shadow:0 0 0 3px var(--acc);filter:brightness(1.4)}100%{box-shadow:0 0 0 7px rgba(0,0,0,0)}}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin:14px 0;
-  box-shadow:0 1px 2px rgba(0,0,0,.15)}
+/* Sections, not cards. Every block sits on the page itself: a hairline
+   above, its heading, its content - no fill, border, radius or shadow.
+   A box around everything says nothing about any one thing, and the
+   boxes were the loudest shape on the page (two white slabs around a
+   one-line queue and a one-row history). Grouping is carried by the
+   heading and by space; the rule only marks where one topic ends.
+   It used to lift on hover too, which told the pointer a container was
+   clickable when nothing in it was. Class name kept: layout, drag,
+   hide, dense and settings all key on .card. */
+.card{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:16px 2px 6px;margin:14px 0;
+  box-shadow:none}
 /* Wide-screen pairing: the card column is a flex-wrap flow. Every child
    is its own full-width row by default; a .half card takes ~half and
    pairs with an adjacent .half once the viewport is wide enough - below
@@ -16,7 +21,7 @@
    stay flat #dashview children, so drag-reorder / hide are untouched.
    gap replaces the per-card margin; #dashview being a flex container
    also stops margin-collapse, so the 16px under <header> is the top gap. */
-#dashview{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px}
+#dashview{display:flex;flex-wrap:wrap;align-items:flex-start;gap:22px 40px}
 #dashview>*{flex:1 1 100%;min-width:0;margin:0}
 #dashview>.half{flex:1 1 420px}
 body:not(.dense) #dashview>.half{align-self:stretch;display:flex;flex-direction:column}
@@ -101,6 +106,9 @@ body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
 #dashview[data-dashtab="system"] #provcard{order:1}
 #dashview[data-dashtab="system"] #usageCard{order:2}
 #dashview[data-dashtab="system"] #qualCard{order:3}
+/* ...unless it holds a fault (refused sign-in, or a tenth of the window
+   failed): then it is the first thing on the page, above the charts. */
+#dashview[data-dashtab="system"] #qualCard.has-fault{order:0}
 #dashview[data-dashtab="system"] #rescard{order:4}
 #dashview[data-dashtab="system"] #benchCard{order:5}
 #dashview[data-dashtab="system"] #setupCard{order:6}

@@ -61,7 +61,7 @@
   /* Long release names wrap instead of pushing the % / ETA off-screen. */
   #active>div{flex-wrap:wrap;gap:2px 10px}
   #active span{min-width:0;overflow-wrap:anywhere}
-  .card{padding:14px 13px;margin:12px 0}
+  .card{padding:14px 2px 4px;margin:12px 0}
   .tile .val{font-size:var(--fs-xl)}
   table{font-size:var(--fs-sm)}
   /* Card-header toolbar drops under the title and wraps. */

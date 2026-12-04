@@ -149,25 +149,23 @@ select.ctl:focus{outline:1px solid var(--acc)}
 /* baseline, not center: the scroller below carries a few px of empty
    space under its table, so centring the two boxes left the sentence
    riding higher than the title beside it. */
-#histCard.is-empty{display:flex;flex-direction:row;align-items:baseline;gap:14px;padding:10px 18px}
+#histCard.is-empty{display:flex;flex-direction:row;align-items:baseline;gap:14px;padding:12px 2px}
 #histCard.is-empty h3{margin:0;flex:none}
 /* ...and the cell must be baseline too: a middle-aligned cell gives the
    table no text baseline to offer the row above. */
 #histCard.is-empty #hist td{vertical-align:baseline}
 /* The empty "show more" slot under the table kept its 6px top margin,
    which sat the line 7px above the card's centre. */
-#histCard.is-empty #histMore:empty{display:none}
+#histCard.is-empty #histMore:empty,#queueCard.is-empty #queueMore:empty{display:none}
 #histCard.is-empty .cardscroll{flex:1;min-width:0;overflow:visible}
 #histCard.is-empty .cardgrip{display:none}
 /* Nothing in it to click, so nothing answers the pointer: the row-hover
    tint turned the one line of text into a grey box that read as a search
-   field, and the card's hover lift gave it an accent outline no other
-   resting card has. */
+   field. */
 #histCard.is-empty tbody tr:hover{background:none}
-#histCard.is-empty:hover{transform:none;border-color:var(--line)}
 /* ...and the ? goes to the far right, vertically centred, not beside the title. */
 #histCard.is-empty{position:relative}
-#histCard.is-empty h3 .hlp{position:absolute;float:none;margin:0;inset-inline-end:16px;top:50%;transform:translateY(-50%)}
+#histCard.is-empty h3 .hlp{position:absolute;float:none;margin:0;inset-inline-end:2px;top:50%;transform:translateY(-50%)}
 .qstats #qClear:hover,.qstats #qClear:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,transparent)}
 .pstate{font-size:var(--fs-sm);margin-top:3px;color:var(--dim);font-variant-numeric:tabular-nums}
 #queue button.mini:disabled{opacity:.3;cursor:default}

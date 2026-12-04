@@ -799,6 +799,12 @@ body.nosearch #sortwrap,body.nosearch #more{display:none!important}
 }
 /* Title Case nav, same as the dashboard header (labels are lowercase in i18n). */
 .nav .pill{text-transform:capitalize}
+/* Destinations are tabs, not pills - same rule as the dashboard header. */
+.bar .nav{gap:4px 18px}
+.bar .nav a.pill{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;
+  padding:5px 1px 4px;color:var(--dim);font-weight:550}
+.bar .nav a.pill:hover{background:none;color:var(--fg);border-bottom-color:var(--line)}
+.bar .nav a.pill.on{background:none;color:var(--fg);border-bottom-color:var(--acc)}
 </style>
 <!-- Your own CSS, from `custom.css` in the config folder - the same file
      the dashboard links, so one stylesheet themes both pages. Last in the

@@ -206,6 +206,17 @@ header a.pill:hover,header button.pill:not(.upd):hover,
 header button.ghost:hover,header select.ctl:hover,header .qsplit-btn:hover{
   background:var(--ctl-bg-hi);border-color:var(--ctl-line-hi);color:var(--fg)}
 header a.pill.on{background:var(--ctl-bg-on);border-color:var(--acc);color:var(--fg)}
+/* Destinations are tabs, not pills. The pill shape belongs to things you
+   filter or tag (history filters, format and category chips) and to the
+   controls on the right; when the four places you can GO wore it too,
+   the main navigation read as one more row of filter chips. A tab is
+   text with an underline under the current one: no fill, no box. Same
+   rule in wall.html, so the nav does not change shape between pages. */
+header .nav{gap:4px 18px}
+header .nav a.pill{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;
+  padding:5px 1px 4px;color:var(--dim);font-weight:550}
+header .nav a.pill:hover{background:none;color:var(--fg);border-bottom-color:var(--line)}
+header .nav a.pill.on{background:none;color:var(--fg);border-bottom-color:var(--acc)}
 /* Unified queue status + pause/menu split pill in the header. */
 .qsplit{display:inline-flex;align-items:stretch;flex:none}
 .qsplit #pauseBtn{border-start-end-radius:0;border-end-end-radius:0;margin:0}
