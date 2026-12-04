@@ -325,14 +325,14 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
 /* Verify and unpack: one labelled lane each under the download bar, side
    by side, on the active row only. Same 0-100 scale as the bar above, so
    a lane short of the bar's figure is that stage trailing the download. */
-.qlanes{display:flex;gap:14px;margin-top:5px;font-size:var(--fs-xs);color:var(--dim);font-variant-numeric:tabular-nums}
+.qlanes{display:flex;gap:16px;margin-top:6px;font-size:var(--fs-xs);color:var(--dim);font-variant-numeric:tabular-nums}
 .qlane{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
 .qlane-lbl{flex:none}
-.qlane-bar{flex:1;min-width:24px;height:5px;border-radius:var(--radius-pill);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.qlane-bar{flex:1;min-width:24px;height:6px;border-radius:var(--radius-pill);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 .qlane-bar>i{display:block;height:100%;border-radius:inherit;transition:width .5s ease}
 .qlane.verify .qlane-bar>i{background:var(--ok)}
 .qlane.extract .qlane-bar>i{background:var(--acc2)}
-.qlane-pct{flex:none;min-width:2.6em;text-align:end;color:var(--fg)}
+.qlane-pct{flex:none;min-width:2.6em;text-align:end;font-weight:500;color:var(--fg)}
 .qlane.lag .qlane-pct,.qlane.lag .qlane-lbl{color:var(--warn)}
 @media (prefers-reduced-motion:reduce){.qbar>i,.qlane-bar>i{transition:none}
   .qbar.is-indet>i{animation:none;inset-inline-start:0;width:100%;background:color-mix(in srgb,var(--acc) 14%,var(--surface-2))}

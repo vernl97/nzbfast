@@ -94,6 +94,7 @@ button.qstat-btn.qfree-alert.warn:hover,button.qstat-btn.qfree-alert.warn:focus-
 button.qstat-btn.qfree-alert.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent);border-color:color-mix(in srgb,var(--bad) 38%,transparent)}
 button.qstat-btn.qfree-alert.bad:hover,button.qstat-btn.qfree-alert.bad:focus-visible{color:var(--bad);background:color-mix(in srgb,var(--bad) 22%,transparent);border-color:color-mix(in srgb,var(--bad) 58%,transparent)}
 .qstats button.ghost{margin:0;height:26px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center}
+.qstats button.ghost.iconbtn,#dashview .h3tools button.ghost.iconbtn{width:26px;padding:0;justify-content:center}
 .qstats #qSearch{margin:0;height:26px;padding:2px 8px;font-size:var(--fs-sm);font-weight:400;
   text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
 #dashview[data-dashtab="overview"] #rescard,
@@ -808,9 +809,11 @@ button.whychip:hover .ic,button.whychip:focus-visible .ic{opacity:1}
 /* The footer line rides the bottom of the window on a short page; on a long
    one it simply follows the content. */
 .wrap{min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column}
-.wrap>.dashfoot{margin-top:auto;padding-top:18px}
+#dashview,#settingsview{padding-bottom:18px}
+.wrap>.dashfoot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
 /* The footer is the last thing on the page: no extra 40px under it. */
 .wrap{padding-bottom:8px}
 .wrap>.dashfoot{padding-bottom:0}
 .syssep{display:inline-block;width:14px}
-.dashfoot .sysbar .syschev{display:none}
+.dashfoot .sysbar .syschev{opacity:0;transition:opacity .14s ease}
+.dashfoot .sysbar:hover .syschev,.dashfoot .sysbar:focus-visible .syschev{opacity:.85}

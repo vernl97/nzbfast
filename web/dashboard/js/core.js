@@ -1302,7 +1302,11 @@ function reportRefusal(j){
 // its (often multi-second) action runs, then restore it - so a click always
 // visibly "does something", even before results arrive.
 async function busy(btn, label, fn){
-  if(btn){ btn.dataset.lbl = btn.textContent; btn._lblHtml = btn.querySelector('svg')?btn.innerHTML:null; btn.disabled = true; btn.textContent = label; }
+  const iconOnly = btn && btn.classList.contains('iconbtn');
+  if(btn){
+    btn.disabled = true;
+    if(!iconOnly){ btn.dataset.lbl = btn.textContent; btn._lblHtml = btn.querySelector('svg')?btn.innerHTML:null; btn.textContent = label; }
+  }
   try { return await fn(); }
   catch(e){
     // A refusal from mustOk() has already said everything there is to
@@ -1321,7 +1325,7 @@ async function busy(btn, label, fn){
     toast(e&&e.message?e.message:tErr('unknown'), true);
     throw e;
   }
-  finally { if(btn){ btn.disabled = false; if(btn._lblHtml!=null) btn.innerHTML = btn._lblHtml; else btn.textContent = btn.dataset.lbl; } }
+  finally { if(btn){ btn.disabled = false; if(!iconOnly){ if(btn._lblHtml!=null) btn.innerHTML = btn._lblHtml; else btn.textContent = btn.dataset.lbl; } } }
 }
 // Single place that paints the header Pause control and the page's paused
 // class from the `paused` global, so the optimistic flips below and the

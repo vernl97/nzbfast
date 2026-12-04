@@ -172,7 +172,7 @@ function updateSysSummary(H, servers, srefs, agg){
     if(servers.length===1){
       const sv=servers[0];
       const host=provName(sv.host);
-      const pct=sv.completion_pct!=null?` ${esc(t('prov.completion','{pct} complete',{pct:(sv.completion_pct>=99.95?'100':num(sv.completion_pct,1))+'%'}))}`:'';
+      const pct=sv.completion_pct!=null?` · ${esc(t('prov.completion','{pct} complete',{pct:(sv.completion_pct>=99.95?'100':num(sv.completion_pct,1))+'%'}))}`:'';
       const mx=effectiveServerMax(sv);
       const detail=connText(sv.idle?0:sv.connected, mx, srvMax[sv.host]||0);
       parts.push(`${host} (${detail}${pct})`);

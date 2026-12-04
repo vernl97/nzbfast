@@ -359,12 +359,11 @@ __NZBFAST_UI_SIGNOUT__
     spellcheck="false">
   <!-- Select mode: the way into multi-select for anyone without a
        modifier key or a long press (see selToggle). -->
-  <button type="button" class="ghost" id="qSelBtn" style="display:none" aria-pressed="false"
-    onclick="selModeToggle('q')" data-i18n="col.select">Select</button>
-  <button class="ghost" id="qClear" style="display:none"
+  <button type="button" class="ghost iconbtn" id="qSelBtn" style="display:none" aria-pressed="false"
+    onclick="selModeToggle('q')" data-i18n-title="col.select" title="Select" aria-label="Select"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-circle"/></svg><span class="sr-only" data-i18n="col.select">Select</span></button>
+  <button type="button" class="ghost iconbtn" id="qClear" style="display:none"
     data-snd="remove" onclick="clearQueue(this)" data-i18n-title="queue.clear.title"
-    title="Remove every download from the queue. Nothing is deleted from disk."
-    data-i18n="queue.clear">Clear queue</button>
+    title="Remove every download from the queue. Nothing is deleted from disk." aria-label="Clear queue"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg><span class="sr-only" data-i18n="queue.clear">Clear queue</span></button>
 </span>
 </h3>
   <div class="chartwrap" style="height:52px;margin-bottom:8px;display:none"><canvas id="burnChart" data-i18n-title="queue.burn.title" title="What is still to download across the whole queue - the burn-down to zero"></canvas></div>
@@ -403,8 +402,8 @@ __NZBFAST_UI_SIGNOUT__
 <div class="card" id="histCard">
   <h3 data-i18n="hist.title">History <span class="dim u-tt-none_ls-0_fw-400" id="vhsum"></span>
     <span class="h3tools">
-    <button type="button" class="ghost" id="hSelBtn" style="display:none" aria-pressed="false"
-      onclick="selModeToggle('h')" data-i18n="col.select">Select</button>
+    <button type="button" class="ghost iconbtn" id="hSelBtn" style="display:none" aria-pressed="false"
+      onclick="selModeToggle('h')" data-i18n-title="col.select" title="Select" aria-label="Select"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-circle"/></svg><span class="sr-only" data-i18n="col.select">Select</span></button>
     <button class="ghost" id="histClear" style="display:none"
       data-snd="remove" onclick="clearHistDone(this)" data-i18n="hist.clear">Clear completed</button>
     <button class="ghost" id="histClearFailed" style="display:none"
