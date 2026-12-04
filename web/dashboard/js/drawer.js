@@ -100,7 +100,7 @@ function originGlyph(o){
   const ic=originIcon(o);
   const l=o?originLabel(o):'';
   if(!ic||!l) return '';
-  return ` <span class="obadge" title="${escA(t('drawer.origin','Source')+' '+l)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#${ic}"/></svg></span>`;
+  return ` <span class="obadge" title="${escA(t('drawer.source','Source')+' '+l)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#${ic}"/></svg></span>`;
 }
 // "Create report" lived in history's ⋯ menu and nowhere else. A menu
 // item is found by people already looking for it, and this is the one
@@ -369,7 +369,7 @@ function drawerHtml(s){
     // horizontal metadata strip instead of stacking separate lines.
     const meta=[];
     for(const x of srv) meta.push(`<span class="dmeta-item">${esc(x.host.replace(/^(news|reader)\./,''))} <b>${fmtBytes(x.b)}</b> <span class="dim">· ${(100*x.b/tot).toFixed(0)}%</span></span>`);
-    if(dol) meta.push(`<span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.origin','Source')}</span><span>${originIconHtml(s.origin)}${esc(dol)}</span></span>`);
+    if(dol) meta.push(`<span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.source','Source')}</span><span>${originIconHtml(s.origin)}${esc(dol)}</span></span>`);
     if(v.blocks_total>0) meta.push(`<span class="dmeta-item"><span class="dmeta-lbl">${t('lane.verify','verifying')}</span><span>${v.blocks_done}/${v.blocks_total} ${t('drawer.blocks','blocks')}${v.blocks_bad?` · <span class="bad">${t('lane.bad','{n} bad',{n:v.blocks_bad})}</span>`:' · '+t('tile.clean','clean')}</span></span>`);
     const mline=meta.length?`<div class="dsec dmeta">${meta.join('')}</div>`:'';
     // TODO 304 stage 2: this branch is where a BACKGROUND fetch lands -
@@ -407,7 +407,7 @@ function drawerHtml(s){
     return `<div class="u-fs-sm">${t('drawer.finishing','Downloaded: {phase}.',{phase:esc(tStatus(s.status))})}</div>`
       +vline
       +`<div class="dsec">${jfHtml(s.nzo_id,false,true)}</div>`
-      +(dol?`<div class="dim u-fs-sm_mt-7px">${t('drawer.origin','Source')} ${originIconHtml(s.origin)}${esc(dol)}</div>`:'')
+      +(dol?`<div class="dim u-fs-sm_mt-7px">${t('drawer.source','Source')} ${originIconHtml(s.origin)}${esc(dol)}</div>`:'')
       +mediaWarnBlock(s.media)+altSwitchBlock(s)+healthDetail(s.health, s.nzo_id)
       +drawerFooter(s,false);
   }
@@ -424,8 +424,8 @@ function drawerHtml(s){
         (prios.some(([,n])=>s.priority===n)?'':`<option selected disabled>${t('queue.dup','held (duplicate)')}</option>`)+
         prios.map(([v,n,l])=>`<option value="${v}"${s.priority===n?' selected':''}>${l}</option>`).join('')}</select></span>
       <span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.size','Size')}</span><span class="mono">${fmtMB(s.mb)}</span></span>
-      <span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.category','Category')}</span><span>${esc(s.cat==='*'?t('drawer.nocat','None'):s.cat)}</span></span>
-      ${dol?`<span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.origin','Source')}</span><span>${originIconHtml(s.origin)}${esc(dol)}</span></span>`:''}
+      <span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.category','Category')}</span><span>${esc(s.cat==='*'?t('drawer.nocat','none'):s.cat)}</span></span>
+      ${dol?`<span class="dmeta-item"><span class="dmeta-lbl">${t('drawer.source','Source')}</span><span>${originIconHtml(s.origin)}${esc(dol)}</span></span>`:''}
       ${nzbName?`<span class="dmeta-item" title="${escA(s.nzb_path)}"><span class="dmeta-lbl">${t('drawer.nzbfile','NZB file')}</span><span class="mono dmeta-nzb">${esc(nzbName)}</span></span>`:''}
     </div>`+
     (dupHeld(s)?`<div class="dim u-fs-sm_mt-5px">${t('drawer.dup.hint','Picking a priority downloads this copy anyway: it releases the hold as well as setting the priority. ⏫ does both in one click.')}</div>`:'')+
