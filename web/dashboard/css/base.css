@@ -141,7 +141,7 @@ a.pill:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
    running - so red never fires on a healthy quiet queue. */
 .pill.off::before,.pill.down::before{background:var(--bad);animation:none}
 /* Status chip strip: one chip per active BACKGROUND subsystem
-   (stats.busy). The statusPill stays the queue's authority; these are
+   (stats.busy). The queue controls stay the queue's authority; these are
    the work that used to be invisible. A chip is only on screen while its
    subsystem is running, so the dot reads ON = green; the dim default is
    kept for ephemeral upkeep (measuring, maintenance, moving, list sync)
@@ -227,11 +227,6 @@ header .nav a.pill.on{background:none;color:var(--fg);border-bottom-color:var(--
 .qsplit{display:inline-flex;align-items:stretch;flex:none}
 .qsplit #pauseBtn{border-start-end-radius:0;border-end-end-radius:0;margin:0}
 .qsplit #qMenuBtn{border-start-end-radius:var(--radius-sm);border-end-end-radius:var(--radius-sm)}
-header #statusPill{margin:0;margin-inline-end:4px;border:0;border-radius:0;
-  background:transparent;color:var(--dim);
-  min-width:0;padding:0 2px;font-variant-numeric:tabular-nums;
-  display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-header #statusPill::before{margin-inline-end:0}
 .qsplit-btn{display:inline-flex;align-items:center;justify-content:center;height:30px;
   border:1px solid var(--ctl-line);border-radius:0;
   margin-inline-start:-1px;padding:0 8px;font:inherit;font-size:var(--fs-sm);line-height:1;cursor:pointer}
@@ -283,7 +278,6 @@ html body.speed-in-bar.speed-peek #evLegend:not([style*="display: none"]):not([s
 .hdr-speed.idle .spd-pill{border:1px solid var(--ctl-line);border-radius:var(--radius-sm);background:var(--ctl-bg)}
 .hdr-speed.idle .spd-pill:hover{background:var(--ctl-bg-hi);border-color:var(--ctl-line-hi)}
 /* Status pill is read-only status text. */
-#statusPill{cursor:default}
 /* Title Case for top-level nav pills (labels are lowercase in i18n). */
 #navDash,#navSystem,#navWall,#setPill{text-transform:capitalize}
 .spd-pill{position:relative;display:inline-flex;align-items:stretch;height:100%;border:0;
@@ -318,7 +312,6 @@ body.paused .hero .num,body.paused #speed,body.paused #speedChart{opacity:.5}
    `button.warn` look, so it reads as a STATE the page is in and not as
    one more warning action. */
 body.paused #pauseBtn,body.paused .qsplit .qsplit-btn{color:var(--warn);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,transparent)}
-body.paused #statusPill{color:var(--warn);background:transparent;border-color:transparent}
 body.paused #pauseBtn:hover,body.paused .qsplit .qsplit-btn:hover{background:color-mix(in srgb,var(--warn) 30%,transparent)}
 #tip{position:fixed;pointer-events:none;background:var(--surface-2);border:1px solid var(--line);
   border-radius:var(--radius-sm);padding:5px 9px;font-size:var(--fs-sm);font-variant-numeric:tabular-nums;
@@ -428,6 +421,6 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
       colour and fill carry the state instead. */
 html{scrollbar-gutter:stable}
 body{font-variant-numeric:tabular-nums}
-body.paused #pauseBtn,body.paused #statusPill,body.paused .qsplit .qsplit-btn{font-weight:inherit}
+body.paused #pauseBtn,body.paused .qsplit .qsplit-btn{font-weight:inherit}
 /* Reserve the line for text slots that fill in after load. */
 .keyerr,.addest{min-height:1.4em}

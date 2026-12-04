@@ -131,7 +131,7 @@ function histWindowExtra(){
   return x;
 }
 // Header status chip strip: one chip per active BACKGROUND subsystem
-// (stats.busy tokens). The statusPill next to it stays the queue's
+// (stats.busy tokens). The queue controls next to it stay the queue's
 // authority; a token missing from this map still renders (dim, raw
 // token) so a newer daemon never hides work from an older page.
 // Label is ONE or TWO words: this strip shares the header with the nav
@@ -329,8 +329,8 @@ function navMenu(e){
   return r;
 }
 function queueMenu(e){
-  const pill=document.getElementById('statusPill');
-  if(pill && pill.classList.contains('down')) return false;
+  // An unreachable daemon gets no menu of requests that cannot be made.
+  if(wasOffline) return false;
   const dlNow=!!(lastQ && lastQ.slots && lastQ.slots.some(s=>s.status==='Downloading'));
   const rows=[];
   if(paused){
@@ -471,10 +471,6 @@ async function tick(){
     // same way back in as the strip. The daemon answering also settles
     // any earlier real outage.
     if(authFail(r)){
-      const kp=document.getElementById('statusPill');
-      kp.textContent=t('status.keyneeded','API key needed');
-      kp.className='pill stale';
-      kp.style.display='';
       setHtml('active',
         `<span class="bad">${esc(t('status.keyneeded','API key needed'))}</span> `
         +`<span class="dim">${esc(t('key.needed','This daemon needs its API key before the dashboard can show anything. Settings > Security has it on the machine running nzbfast.'))}</span> `
@@ -497,13 +493,6 @@ async function tick(){
     // toggleOffline is only ever a head start on this line.
     offline=!!q.offline;
     paintNet();
-    const pill=document.getElementById('statusPill');
-    // `pause_int` is SAB's "minutes:seconds" since 31 Aug 2026 (it was
-    // bare whole minutes before, which is not SAB's shape - see
-    // sabcompat/units.rs). `parseInt` stops at the colon and so
-    // still yields the MINUTES this name is about; it is spelled out
-    // here because the field looks like a plain number and is not.
-    const pmin=parseInt(q.pause_int)||0;
     // §129 4c: the first job ends the second empty state, and it ends it
     // HERE - the poll is what sees it arrive. checkWelcome re-reads the
     // daemon's own sticky `jobs_ever` rather than this page guessing
@@ -511,71 +500,9 @@ async function tick(){
     // fires once and never puts anything back.
     if(document.body.classList.contains('nojobs')
        && ((q.slots||[]).length || (q.noofslots|0))) checkWelcome();
-    // The queue's own `status` is the SABnzbd-compat field, and there a
-    // non-empty queue reads "Downloading" whether or not anything is
-    // moving - so a single paused or dedupe-held row left this pill
-    // claiming a live download, pulsing green, with the speed at zero.
-    // The *arrs keep that field as SAB defines it; the pill answers the
-    // question it actually asks, off the slots.
     const downloading = !!(q.slots && q.slots.some(s=>s.status==='Downloading'));
-    // The last job of a queue spends its whole tail with nothing on the
-    // wire, and a pill reading "idle" over a job that is repairing or
-    // unpacking is the same untruth as a row reading "downloading" over
-    // it. Only consulted when nothing is actually downloading: while a
-    // tail overlaps the next job's fetch, the download is the headline.
     const tailNow = (!downloading && q.slots) ? q.slots.find(isTail) : null;
-    // The same untruth one layer earlier: a job can spend minutes in a
-    // pipeline phase while its STATUS still reads Downloading (activity
-    // carries the truth), and the pill said "downloading" over a wire
-    // with nothing on it. When the one active job is in such a phase,
-    // borrow the tail vocabulary - the status.* words the pill already
-    // speaks - rather than minting new ones. Only when it is alone:
-    // beside a second job that is fetching, the download is the
-    // headline, same rule as the tail above.
-    const dlNow = downloading ? q.slots.filter(s=>s.status==='Downloading') : [];
-    const postWord = dlNow.length===1
-      ? {verifying:'Verifying',repairing:'Repairing',extracting:'Extracting',finalizing:'Moving'}[dlNow[0].activity]||'' : '';
     const busy = downloading || !!tailNow;
-    // A held queue is not "idle": the scheduler is refusing to start
-    // (low disk / spent quota) and saying so beats a pill that reads
-    // like nothing is wrong. The strip in the queue card carries the
-    // numbers; the pill carries the word.
-    // A pause nobody in the room made needs to say so: a schedule entry
-    // fired and the queue stopped, which looks exactly like a deliberate
-    // pause and sent people hunting for a fault. The daemon names the
-    // source and, when it can promise one, the time it comes back.
-    const psched = paused && q.pause_source==='schedule';
-    const pwhen = psched && q.resume_at ? fmtClock(q.resume_at) : '';
-    // §129 3e: the same reasoning as the schedule case, for the pause
-    // nobody made at all. A queue that stopped because the output drive
-    // stopped keeping up looks exactly like a deliberate pause, and the
-    // one thing the user needs is the sentence that sends them to the
-    // drive instead of to their ISP. The evidence hangs off the tooltip
-    // and the drawer; the pill carries the claim.
-    const pstore = paused && q.pause_source==='storage' && q.storage_pause;
-    // The other pause that is not the whole story: Force priority runs
-    // through a queue pause, so while a forced download is on the wire the
-    // pill must not claim a queue that is standing still. The daemon names
-    // the jobs (`pause_exempt`); the tooltip says why and how to stop one.
-    const pforce = paused && Array.isArray(q.pause_exempt) && q.pause_exempt.length>0;
-    pill.title = pstore ? storageEvidence(q.storage_pause)
-      : pforce ? forcePillTitle(q)
-      : '';
-    const held = visibleHold(q) && !busy;
-    const showPill = paused || held || !!tailNow || !!postWord;
-    pill.textContent = paused? t('status.paused','paused')+(
-        pstore? ` · ${t('queue.storage.reason','output storage is not keeping up')}`
-        : pwhen? ` · ${t('status.paused.sched','by your schedule until {t}',{t:pwhen})}`
-        : psched? ` · ${t('status.paused.sched.open','by your schedule')}`
-        : pmin? ` · ${t('status.minleft','{n}m left',{n:pmin})}` : '')
-        + (pforce? ` · ${t('status.paused.force','forced downloads keep running')}` : '')
-      : (held ? t('status.held','held')
-      : tailNow ? tStatus(tailNow.status)
-      : postWord ? tStatus(postWord)
-      : tStatus(downloading?'Downloading':'Idle'));
-    pill.className = 'pill' + (paused?' off':busy?' live':' stale');
-    pill.style.display = showPill ? '' : 'none';
-    if(!showPill) pill.removeAttribute('aria-label');
     paintPauseBtn();
     const pnb=document.getElementById('pauseNowBtn');
     if(pnb) pnb.style.display = (downloading && !paused) ? '' : 'none';
@@ -918,14 +845,8 @@ async function tick(){
     pipeline(st,mbps,qCount(q),done,failed);
   }catch(e){
     // An unreachable daemon's last-known chips would be a claim about
-    // work nobody can verify - clear them with the pill.
+    // work nobody can verify - clear them.
     renderBusyChips([]);
-    // `down` gives the pill its red dot (off = red, and unreachable is the
-    // hardest off there is) AND is what queueMenu checks before offering a
-    // menu of requests that cannot be made - the class was referenced there
-    // but never actually set, so both had been dead until now.
-    { const dp=document.getElementById('statusPill');
-      dp.textContent=t('status.unreachable','unreachable'); dp.className='pill down'; dp.style.display=''; }
     // "daemon unreachable" and then nothing: the page IS still polling
     // (every PERIOD seconds, and it recovers by itself the moment the
     // daemon answers), but it never said so, and a stopped-looking page

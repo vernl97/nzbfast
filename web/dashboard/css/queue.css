@@ -299,10 +299,26 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
   background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);
   display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px;
   font-size:var(--fs-sm);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* The fill's colour is the row's state, so it reads before any figure:
+   queued and paused stay neutral, only the row moving data carries the
+   accent at a strength that separates it from the track (the old 34% mix
+   sat so close to the track that a live download looked parked), and a
+   stalled download turns amber - the one state that wants a look. The
+   55% mixes keep --fg text over the fill above 4.5:1 in both themes. */
 .qbar>i{position:absolute;inset-block:0;inset-inline-start:0;
-  background:color-mix(in srgb,var(--acc) 26%,var(--surface-2));transition:width .5s ease}
-.qbar.is-active>i{background:color-mix(in srgb,var(--acc) 34%,var(--surface-2))}
-.qbar.is-paused>i{background:color-mix(in srgb,var(--warn) 30%,var(--surface-2))}
+  background:color-mix(in srgb,var(--dim) 22%,var(--surface-2));transition:width .5s ease}
+.qbar.is-active>i{background:color-mix(in srgb,var(--acc) 55%,var(--surface-2));
+  box-shadow:inset -2px 0 0 var(--acc)}
+/* Stalled: the TRACK takes the warning too, not only the fill - the
+   commonest stall is a job at 0%, where a fill has no width to colour. */
+.qbar.is-stalled{background:color-mix(in srgb,var(--warn) 9%,var(--surface-2));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 55%,transparent)}
+.qbar.is-stalled .qbar-mid{color:var(--warn);opacity:1}
+.qbar.is-stalled>i{background:color-mix(in srgb,var(--warn) 40%,var(--surface-2));
+  box-shadow:inset -2px 0 0 var(--warn)}
+.qbar.is-paused>i{background:repeating-linear-gradient(135deg,
+  color-mix(in srgb,var(--dim) 26%,var(--surface-2)) 0 6px,
+  color-mix(in srgb,var(--dim) 16%,var(--surface-2)) 6px 12px)}
 /* A finishing stage with no figure: a band sweeps the track instead of
    a fill parked at 100%. */
 .qbar.is-indet>i{width:35%;inset-inline-start:-35%;transition:none;
@@ -313,11 +329,14 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
    unpack violet, as under the downloading row's bar. */
 .qbar.ph-verify{--qph:var(--ok)}
 .qbar.ph-extract{--qph:var(--acc2)}
-.qbar.ph-verify>i,.qbar.ph-extract>i{background:color-mix(in srgb,var(--qph) 34%,var(--surface-2))}
+.qbar.ph-verify>i,.qbar.ph-extract>i{background:color-mix(in srgb,var(--qph) 55%,var(--surface-2));
+  box-shadow:inset -2px 0 0 var(--qph)}
 .qbar.is-indet.ph-verify>i,.qbar.is-indet.ph-extract>i{
   background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--qph) 40%,var(--surface-2)),transparent)}
 .qbar>span{position:relative;min-width:0}
-.qbar-pct{font-weight:600;color:var(--fg)}
+.qbar-pct{flex:none;font-weight:600;color:var(--fg)}
+.qbar-live{font-weight:400}
+.qbar-mid{flex:1 1 auto;text-align:center;overflow:hidden;text-overflow:ellipsis;color:var(--fg);opacity:.82}
 .qbar-size{color:var(--dim);overflow:hidden;text-overflow:ellipsis}
 .qbar-msg{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .qbar .qbar-size{flex:none}

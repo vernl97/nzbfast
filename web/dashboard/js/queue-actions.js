@@ -90,7 +90,7 @@ function notePauseCost(ids){
 // puts it back the moment the cost goes away. Same move paintNet()
 // makes, and for the same reason.
 function paintPauseHint(){
-  const b=document.getElementById('pauseBtn')||document.getElementById('statusPill'); if(!b) return;
+  const b=document.getElementById('pauseBtn'); if(!b) return;
   const pc=paused?null:pauseCostOf(null);
   if(!pc){
     if(b.id==='pauseBtn' || !paused){

@@ -383,31 +383,6 @@ function dupHeld(s){
 // `priority` is the SAB word and is enough on its own; a held duplicate
 // reports Normal, and a released one reports Force.
 function isForced(s){ return !!s && s.priority==='Force'; }
-// The display names of the jobs a queue pause is NOT stopping, for the
-// pill's tooltip. `ids` is the daemon's `pause_exempt`, `slots` the queue
-// rows on this page; an id whose row is past the window still counts, in
-// `more`, because the list is a statement about the daemon and not about
-// the page. Names are clipped so a release name cannot make a tooltip a
-// paragraph. Pure: the caller words it.
-function exemptNames(slots, ids, max, clip){
-  const list=Array.isArray(ids)?ids:[], rows=Array.isArray(slots)?slots:[];
-  const names=[]; let more=0;
-  for(const id of list){
-    const s=rows.find(x=>x&&x.nzo_id===id);
-    const n=s?String(s.filename||s.name||''):'';
-    if(!n||names.length>=max){ more++; continue; }
-    names.push(n.length>clip?n.slice(0,clip-1)+'…':n);
-  }
-  return {names,more};
-}
-// The tooltip the pill wears while a pause is standing aside for a forced
-// job: WHICH job, why, and how to stop it.
-function forcePillTitle(q){
-  const ex=exemptNames(q&&q.slots,q&&q.pause_exempt,2,48);
-  if(!ex.names.length) return t('status.paused.force.title','Force priority runs even while the queue is paused, so a forced download keeps going. Pause that download itself to stop it.');
-  const list=ex.names.join(', ')+(ex.more?' '+t('status.paused.force.more','and {n} more',{n:ex.more}):'');
-  return t('status.paused.force.named','Still downloading because it is forced: {names}. Force priority runs even while the queue is paused. Stop forcing it from its row to make the pause apply.',{names:list});
-}
 // One place, one literal: the badge, the row button and the drawer all say
 // this sentence, and the i18n extractor reads the default off the call.
 function forcedTip(){

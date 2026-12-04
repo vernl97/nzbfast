@@ -1,3 +1,40 @@
+// Whether the queue's columns are in their shipped order (or stacked on a
+// phone, where order does not apply). See spanEta in renderQueue.
+function qColsNatural(){
+  if(typeof colOrder!=='function') return true;
+  if(typeof COL_STACKED!=='undefined'&&COL_STACKED.matches) return true;
+  return colOrder('queue',4).every((ci,i)=>ci===i);
+}
+// The progress bar's word for a download that is not moving, or null.
+// One message, in the bar, instead of a grey "no data for 58s" in the
+// middle plus a "stalled" in the ETA column that said the same thing
+// twice and neither loudly. Three cases, because they have different
+// causes and different fixes:
+//  - the daemon named a cause (a server down, full, or refusing the
+//    sign-in): that sentence, always a warning - it is actionable;
+//  - bytes arrived earlier and then stopped: "stalled";
+//  - nothing has arrived yet: "waiting for first data" - "stalled" is
+//    the wrong word for a job that never moved. It stays neutral for
+//    the first STALL_WARN_SECS, the time an ordinary first dial and
+//    first article take, then turns amber.
+// `kind` is jobEta's verdict, so a row still connecting is not caught.
+const STALL_WARN_SECS=30;
+function stallMsg(s,kind){
+  if(!s||s.status!=='Downloading') return null;
+  const a=s.activity||'';
+  if(a==='server_unreachable'||a==='server_capacity'||a==='server_refused')
+    return {warn:true,text:actLine(s)};
+  if(kind!=='stalled') return null;
+  const secs=+s.activity_secs||0;
+  const got=(+s.mb||0)-(+s.mbleft||0)>0;
+  const dur=secs>0?fmtEta(secs):'';
+  if(got) return {warn:true,text:dur
+    ?t('queue.stall.stopped','Stalled · no data for {d}',{d:dur})
+    :t('queue.stall.stoppedbare','Stalled')};
+  return {warn:secs>=STALL_WARN_SECS,text:dur
+    ?t('queue.stall.first','Waiting for first data · {d}',{d:dur})
+    :t('queue.stall.firstbare','Waiting for first data')};
+}
 // "What is happening right now" sub-line under the active row's progress
 // bar (Gary, 2 Aug: a 30-40 s flatline had no explanation anywhere).
 // `activity` is a daemon token; the phrase is composed here so it is
@@ -174,15 +211,10 @@ function pipeInlineHtml(s, dlPct){
   return {lanes, meta, tip:parts.join(' · ')};
 }
 function actSub(s){
-  // A plain fetch is the normal state, and the bar already says the row
-  // is downloading: "downloading from news.example.com" under every
-  // active row was a second progress indicator with nothing in it. The
-  // line speaks only when something is off the normal path - connecting,
-  // waiting, a server refusing, a repair - and the drawer still names
-  // the servers.
-  // A finishing row says what it is doing inside its bar (tailMsg).
+  // A finishing row says what it is doing inside its bar (tailMsg), and
+  // non-fetching activity text now renders in the middle of the progress
+  // bar (.qbar-mid). Only the clickable whyslow verdict chip stays here.
   if(isTail(s)) return '';
-  const txt=s.activity==='fetching'?'':actLine(s);
   // §129 4b: when the attribution engine has a shortfall verdict for
   // THIS job, say so in one clause right where the eye already is.
   // "line" and "unknown" stay silent here - a row running at line
@@ -204,17 +236,10 @@ function actSub(s){
   // chip on a row running at line speed, and none on a verdict still
   // forming, so this cannot turn into a "still gathering evidence"
   // badge on every row in the queue.
-  // The separator belongs to the phase text, not to the verdict: an
-  // activity with no sentence of its own (a plain fetch) would
-  // otherwise open the line with a bare "·".
-  const why=whyTxt?`${txt?'<span class="dim"> · </span>':''}<button type="button" class="whychip" title="${
+  if(!whyTxt) return '';
+  return `<div class="dim actline" title="${escA(whyTxt)}"><button type="button" class="whychip" title="${
     escA(t('diag.open','Why is this slow? Open the evidence behind this verdict.'))
-  }" onclick="event.stopPropagation();openWhySlow(${jsArg(s.nzo_id)})"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>${whyTxt}</button>`:'';
-  // The tooltip carries the WHOLE line, whyslow clause included - the
-  // visible line ellipsizes to the column, and a tooltip that repeats
-  // only the two-word phase answers nothing the truncation asked.
-  const tip=[txt,whyTxt].filter(Boolean).join(' · ');
-  return (txt||why)?`<div class="dim actline" title="${escA(tip)}">${txt}${why}</div>`:'';
+  }" onclick="event.stopPropagation();openWhySlow(${jsArg(s.nzo_id)})"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>${whyTxt}</button></div>`;
 }
 // A finishing row says what it is doing once, at the left of its bar,
 // where the percentage sits on a downloading row - not beside the
@@ -863,6 +888,7 @@ function renderQueue(){
     // phase instead - same words actLine puts under the bar, no second
     // vocabulary. Fetch-shaped stalls (connecting, waiting, capacity)
     // keep the time: the download is still the thing being waited on.
+    const stall=tail?null:stallMsg(s,est.kind);
     const actWord=dl&&['verifying','repairing','extracting'].includes(s.activity)
       ?actLine(s)
       // finalizing's actLine is now a whole sentence (tailwrite); the
@@ -905,14 +931,32 @@ function renderQueue(){
     const doneMB=Math.max(0,(+s.mb||0)-(+s.mbleft||0));
     const sizeTxt=unpacking?sizePair(up.done/1048576, up.total/1048576)
       :(tail||doneMB<=0)?fmtMB(s.mb):sizePair(doneMB, s.mb);
-    const etaTitle=escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):isPaused?t('status.Paused','Paused'):dl&&est.kind==='stalled'?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'));
-    const etaTxt=tail?'':actWord?`<span class="dim">${actWord}</span>`:isPaused?`<span class="dim">${esc(t('status.Paused','Paused'))}</span>`:est.kind==='stalled'?`<span class="warn">${t('queue.eta.stalled','stalled')}</span>`:fmtEta(est.kind==='eta'?est.secs:Infinity);
-    // The activity line ("downloading from …", the whyslow verdict, a
-    // stage running behind) sits under the NAME, where the row has width
-    // to spare, instead of under the bar where it was cut off mid-word.
+    const etaTitle=escA(wtail?t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):tail||actWord?t('queue.eta.finishing','the download is done - this is the work that follows it'):isPaused?t('status.Paused','Paused'):dl&&(stall||est.kind==='stalled')?t('queue.eta.stalled.title','No data has arrived for this download recently, so there is no honest time left to show. It counts down again as soon as data moves.'):dl?t('queue.eta.active','time to finish this download'):t('queue.eta.queued','estimated finish, once the items ahead complete'));
+    const etaTxt=tail?'':actWord?`<span class="dim">${actWord}</span>`:isPaused?`<span class="dim">${esc(t('status.Paused','Paused'))}</span>`:stall||est.kind==='stalled'?'<span class="dim">\u2014</span>':fmtEta(est.kind==='eta'?est.secs:Infinity);
+    const actBar=stall?stall.text:(!tail&&s.activity!=='fetching')?actLine(s):'';
+    // A job that is moving says how fast and how long at the START of its
+    // bar, where the eye lands: "15% · 42 MB/s · 12m left". The running
+    // "6.36 / 40.95 GiB" was the least useful figure on a live row - it
+    // changes every tick and answers neither "is it fast" nor "when is it
+    // done" - so the end of the bar keeps just the job's size, and the
+    // done/total pair moves to the bar's tooltip. Only for a clean fetch:
+    // a stall, a setup step or a pipeline phase keeps its own message.
+    const liveRow=dl&&!tail&&!stall&&!actBar&&!isPaused&&!unpacking&&est.kind==='eta';
+    // The live row's bar says the time left itself, so its ETA cell is
+    // empty - and the bar takes that cell over instead of leaving a hole
+    // beside it. Only while the columns sit in their shipped order (or
+    // are stacked on a phone): colApplyRows leaves spanned rows alone,
+    // so under a user's own column order a spanned row would not follow
+    // the permutation and its cells would land under the wrong headings.
+    const spanEta=liveRow&&qColsNatural();
+    const liveTxt=liveRow
+      ?`<span class="qbar-live"> \u00b7 ${fmtRate((+s.job_bps||0)/1e6)} \u00b7 ${t('queue.timeleft','{t} left',{t:fmtEta(est.secs)})}</span>`:'';
+    // The whyslow verdict sits under the NAME, where the row has width
+    // to spare, while non-fetching activity info sits in the middle of
+    // the progress bar (.qbar-mid).
     return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(s.filename||s.name)}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${ruleBadge(s)}${pz?' '+pzLabel:''}${defer}${pipe.meta}</div>${actSub(s)}</td>
-      <td class="qprog"${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="qbar${isPaused?' is-paused':''}${dl||tail?' is-active':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}><i${indet?'':` style="width:${pct}%"`}></i>${tail?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`:`<span class="qbar-pct">${pct}%</span>`}<span class="qbar-size">${sizeTxt}</span></div>${pipe.lanes}</td>
-      <td class="nowrap mono numcol" title="${etaTitle}">${etaTxt}</td>
+      <td class="qprog"${spanEta?' colspan="2"':''}${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="qbar${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}><i${indet?'':` style="width:${pct}%"`}></i>${tail?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`:`<span class="qbar-pct">${pct}%${liveTxt}</span>${actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:''}`}<span class="qbar-size"${liveRow?` title="${escA(sizePair(doneMB, s.mb))}"`:''}>${liveRow?fmtMB(s.mb):sizeTxt}</span></div>${pipe.lanes}</td>${spanEta?'':`
+      <td class="nowrap mono numcol" title="${etaTitle}">${liveRow?'':etaTxt}</td>`}
       <td class="nowrap u-ta-end qacts">${ctl}</td></tr>`+
       (open?`<tr class="drawer"><td colspan="5">${drawerHtml(s)}</td></tr>`:'');
   }).join('')||(qSearch?`<tr><td colspan="5" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
