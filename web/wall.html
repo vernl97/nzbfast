@@ -144,8 +144,10 @@ body{margin:0;background:var(--bg);color:var(--fg);
    destinations sideways when you navigate between them. At 16px here
    against 19px there the pills landed 16px apart; identical type puts
    them at the same x. The bar has the room (59px tall at rest). */
-.bar h1{font-size:var(--fs-xl);margin:0;font-weight:650;white-space:nowrap}
-.bar h1 a{color:var(--fg);text-decoration:none}
+.bar h1{font-size:18px;margin:0;font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+.bar h1 .logo{color:var(--fg);display:inline-flex;align-items:center;gap:5px}
+.bar h1 .ic{color:var(--acc);fill:currentColor;stroke-width:1.4}
+@media(min-width:641px){.bar h1{padding-inline-end:18px;margin-inline-end:6px;border-inline-end:1px solid var(--line)}}
 .tabs{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);
   border-radius:var(--radius-sm);padding:3px}
 .tabs button{background:transparent;border:none;color:var(--dim);font-size:var(--fs-sm);
@@ -800,9 +802,9 @@ body.nosearch #sortwrap,body.nosearch #more{display:none!important}
 /* Title Case nav, same as the dashboard header (labels are lowercase in i18n). */
 .nav .pill{text-transform:capitalize}
 /* Destinations are tabs, not pills - same rule as the dashboard header. */
-.bar .nav{gap:4px 18px}
+.bar .nav{gap:4px 20px}
 .bar .nav a.pill{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;
-  padding:5px 1px 4px;color:var(--dim);font-weight:550}
+  padding:5px 4px 4px;color:var(--dim);font-size:var(--fs-md);font-weight:550}
 .bar .nav a.pill:hover{background:none;color:var(--fg);border-bottom-color:var(--line)}
 .bar .nav a.pill.on{background:none;color:var(--fg);border-bottom-color:var(--acc)}
 </style>
@@ -813,7 +815,7 @@ body.nosearch #sortwrap,body.nosearch #more{display:none!important}
 </head><body>
 
 <div class="bar">
-  <h1><a href="/" data-i18n-title="wall.home.title" title="Downloads and status"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"/></svg> nzbfast</a></h1>
+  <h1><span class="logo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"/></svg> nzbfast</span></h1>
   <!-- The four destinations sit HERE, directly after the logo, and
        that position is the point rather than an accident. They used
        to be the LAST thing in this bar, after the view tabs, the

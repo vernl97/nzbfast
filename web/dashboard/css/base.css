@@ -104,7 +104,7 @@ header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wra
   header{position:sticky;top:var(--tbh,0px);z-index:60;background:var(--page,var(--bg));
     border-bottom:1px solid var(--line);
     margin-top:-22px;padding:16px 0 10px;margin-bottom:16px}
-  header h1{margin-inline-end:12px}
+  header h1{padding-inline-end:18px;margin-inline-end:6px;border-inline-end:1px solid var(--line)}
   .setrail{top:calc(var(--hdrh,0px) + var(--tbh,0px) + 14px)}
 }
 /* The four nav pills travel together, so a narrow header moves the whole
@@ -112,15 +112,15 @@ header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wra
    wall's .bar .nav exactly - the two headers are meant to be the same
    component. */
 header .nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-header h1{font-size:var(--fs-xl);margin:0;display:flex;align-items:center;gap:9px;font-weight:650}
+header h1{font-size:18px;margin:0;display:flex;align-items:center;gap:5px;font-weight:650;letter-spacing:-.02em}
 /* min-width for the same reason the update chip moved below the nav:
    this span is EMPTY until the first poll answers, and growing it from
    nothing to "v1.1.3 beta 1" dragged the nav sideways on every load. A
    floor, not a fixed width - a longer locale string still grows. */
 header .v{color:var(--dim);font-weight:400;font-size:var(--fs-sm);min-width:5.5em}
-/* The logo is a step-through: each click lands on the next screen. It
-   keeps the h1's icon/text gap because wrapping them broke it. */
-header .logo{display:inline-flex;align-items:center;gap:9px;cursor:pointer}
+/* Static brand mark; keeps the h1's icon/text gap. */
+header .logo{display:inline-flex;align-items:center;gap:5px}
+header .logo .ic{color:var(--acc);fill:currentColor;stroke-width:1.4}
 header .grow{flex:1}
 .pill{font-size:var(--fs-sm);color:var(--dim);border:1px solid var(--line);border-radius:var(--radius-pill);padding:4px 11px}
 /* Navigation pills: hoverable, and the current destination is marked
@@ -214,14 +214,14 @@ header a.pill.on{background:var(--ctl-bg-on);border-color:var(--acc);color:var(-
    the main navigation read as one more row of filter chips. A tab is
    text with an underline under the current one: no fill, no box. Same
    rule in wall.html, so the nav does not change shape between pages. */
-header .nav{gap:4px 18px}
+header .nav{gap:4px 20px}
 header .nav a.pill{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;
-  padding:5px 1px 4px;color:var(--dim);font-size:14px;font-weight:550}
+  padding:5px 4px 4px;color:var(--dim);font-size:var(--fs-md);font-weight:550}
 header .nav a.pill:hover{background:none;color:var(--fg);border-bottom-color:var(--line)}
 header .nav a.pill.on{background:none;color:var(--fg);border-bottom-color:var(--acc)}
 @media(min-width:641px){
   header .nav{align-self:stretch;align-items:stretch}
-  header .nav a.pill{display:inline-flex;align-items:center;gap:5px;padding:0 1px 10px;margin-bottom:-11px}
+  header .nav a.pill{display:inline-flex;align-items:center;gap:6px;padding:0 4px 10px;margin-bottom:-11px}
 }
 /* Unified queue pause split-button + borderless status indicator in the header. */
 .qsplit{display:inline-flex;align-items:stretch;flex:none}
