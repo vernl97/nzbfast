@@ -865,9 +865,11 @@ function renderQueue(){
       // After the health dot deliberately - the health verdict is about
       // the POST and colours the row, this is about an errand of ours.
       insChip(s);
-    const pzLabel=dupHeld(s)
-      ? `<span class="dim" title="${escA(t('queue.dup.title2','An equivalent release is already downloaded or queued: this copy is held, not stuck. Download it anyway with ⏫, or open the row and give it a priority - either one releases the hold.')+(s.duplicate_key?` [${s.duplicate_key}]`:''))}">· ${t('queue.dup','held (duplicate)')}</span>`
-      : `<span class="dim">· ${t('status.paused','paused')}</span>`;
+    // A held row says so in the middle of its bar, where a moving row
+    // shows its time - the place the eye goes to learn when it will be
+    // done. Under the name it read as one more badge about the release.
+    const pzWord=dupHeld(s)?t('queue.dup','held (duplicate)'):t('status.Paused','Paused');
+    const pzLabel=`<span class="qbar-mid qbar-ctr qbar-held"${dupHeld(s)?` title="${escA(t('queue.dup.title2','An equivalent release is already downloaded or queued: this copy is held, not stuck. Download it anyway with ⏫, or open the row and give it a priority - either one releases the hold.')+(s.duplicate_key?` [${s.duplicate_key}]`:''))}"`:''}>${esc(pzWord.charAt(0).toLocaleUpperCase()+pzWord.slice(1))}</span>`;
     // Truth-audit I: identName() and the Smart Folder rule badge on the
     // QUEUE row, not just in history. A retried obfuscated job already
     // knows its canonical name - it survived the retry on the record -
@@ -938,12 +940,22 @@ function renderQueue(){
     // which is the figure people look for there. Only for a clean fetch:
     // a stall, a setup step or a pipeline phase keeps its own message.
     const liveRow=dl&&!tail&&!stall&&!actBar&&!isPaused&&!unpacking&&est.kind==='eta';
+    // "8% \u00b7 42 MB/s" at the start, the time alone in the middle: two
+    // short groups the eye can tell apart, rather than one run of
+    // figures. Bare "2h 49m" - inside a bar that already reads as
+    // progress, a trailing "left" was one word more than needed.
     const liveTxt=liveRow
-      ?`<span class="qbar-live"> \u00b7 ${fmtRate((+s.job_bps||0)/1e6)} \u00b7 ${t('queue.timeleft','{t} left',{t:fmtEta(est.secs)})}</span>`:'';
-    // The whyslow verdict sits under the NAME, where the row has width
-    // to spare, while non-fetching activity info sits in the middle of
-    // the progress bar (.qbar-mid).
+      ?`<span class="qbar-live"> \u00b7 ${fmtRate((+s.job_bps||0)/1e6)}</span>`:'';
+    const liveEta=liveRow
+      ?`<span class="qbar-mid qbar-ctr qbar-eta" title="${escA(t('queue.timeleft','{t} left',{t:fmtEta(est.secs)}))}">${fmtEta(est.secs)}</span>`:'';
+    // The bar holds the figures and nothing else: the whyslow verdict
+    // and a lagging stage's words sit under the NAME, where the row has
+    // width to spare. With them centred in the bar, a live row read as
+    // three separate statements fighting for one 24px strip. Activity
+    // text for a row that is not fetching still takes the bar's middle
+    // (.qbar-mid), since that row has no figures to show there.
     const why=whyChip(s);
+    const lagTxt=pipe.lag?`<span class="qlag">${esc(pipe.lag)}</span>`:'';
     // A queued job that has not fetched a byte is not "0%": an empty
     // track with a percentage looked exactly like a download stuck at its
     // start. It gets a dashed outline instead of a track - a slot not yet
@@ -952,8 +964,22 @@ function renderQueue(){
     // fill and figure, because that progress is real.
     const fresh=s.status==='Queued'&&!tail&&!isPaused&&!actBar&&pct===0&&doneMB<=0;
     const freshTxt=fresh?`${esc(t('status.Queued','Queued'))}${Number.isFinite(+s.index)?' \u00b7 '+esc(t('queue.pos','#{n}',{n:(+s.index)+1})):''}`:'';
-    return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(s.filename||s.name)}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${ruleBadge(s)}${pz?' '+pzLabel:''}${defer}${pipe.meta}</div></td>
-      <td class="qprog"${pipe.tip?` title="${escA(pipe.tip+' \u00b7 '+t('pipe.open','click for the per-stage detail'))}"`:''}><div class="qbar${pipe.cls}${fresh?' is-fresh':''}${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}${pipe.cls?` onclick="event.stopPropagation();togglePipeCard()"`:''}>${fresh?'':`<i${indet?'':` style="width:${pct}%"`}></i>`}${tail?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,'')+(wtail?' \u00b7 '+t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`:`${fresh?`<span class="qbar-pct qbar-q">${freshTxt}${qTime}</span>`:`<span class="qbar-pct">${pct}%${liveTxt}${qTime}</span>`}${actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:(pipe.lag||why)?`<span class="qbar-mid qbar-note">${pipe.lag?`<span class="qbar-lag">${esc(pipe.lag)}</span>`:''}${pipe.lag&&why?' \u00b7 ':''}${why}</span>`:''}`}<span class="qbar-size">${sizeTxt}</span>${pipe.strips}</div></td>
+    const lbl=tail
+      ?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,'')+(wtail?' \u00b7 '+t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`
+      :fresh?`<span class="qbar-pct qbar-q">${freshTxt}${qTime}</span>`
+      :`<span class="qbar-pct">${pct}%${liveTxt}${qTime}</span>${pz?pzLabel:actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:liveEta}`;
+    // The size closes every bar, at its end: part of the label, so it
+    // takes the fill's ink too once the fill reaches it.
+    const lblAll=`${lbl}<span class="qbar-size">${sizeTxt}</span>`;
+    // The label is drawn twice, stacked: once in the track's ink, and
+    // once in the fill's ink clipped to the fill's width (--p, see
+    // .qbar-txt.on-fill). Where the fill edge crosses a word, each half
+    // stays readable in its own colour instead of the word reading as
+    // cut. No second copy where there is no fill edge: a fresh row has
+    // no fill, and an indeterminate one is a sweeping band.
+    const onFill=fresh||indet?'':`<span class="qbar-txt on-fill" aria-hidden="true">${lblAll}</span>`;
+    return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(s.filename||s.name)}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${ruleBadge(s)}${defer}${pipe.meta}${lagTxt}${why}</div></td>
+      <td class="qprog"${pipe.tip?` title="${escA(pipe.tip+' \u00b7 '+t('pipe.open','click for the per-stage detail'))}"`:''}><div class="qbar${pipe.cls}${fresh?' is-fresh':''}${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" style="--p:${indet?0:pct}%" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}${pipe.cls?` onclick="event.stopPropagation();togglePipeCard()"`:''}>${fresh?'':'<i></i>'}<span class="qbar-txt">${lblAll}</span>${onFill}${pipe.strips}</div></td>
       <td class="nowrap u-ta-end qacts">${ctl}</td></tr>`+
       // The bar's per-stage detail, right under the row whose bar opened it.
       (pipeCardOn&&pipe.cls?`<tr class="qpipe"><td colspan="4">${pipeDetailHtml(lastStats)}</td></tr>`:'')+
