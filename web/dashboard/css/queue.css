@@ -276,7 +276,7 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
    Size and Left column, and a percentage floating above a 9px sliver,
    are gone. The fill is a tint, not the solid accent, so the figures
    read on it in both themes. */
-#queue th.qprogcol{width:38%}
+#queue th.qprogcol{width:55%}
 #queue th.qactcol{width:1%}
 /* ETA and the actions shrink to their content (width:1% + nowrap) so the
    slack goes to Name: its lines are width:0 below, which gives the auto
@@ -293,7 +293,6 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
 #queue td.qname .qmeta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;margin-top:3px;width:0;min-width:100%;font-size:var(--fs-xs);color:var(--dim)}
 #queue td.qname .qmeta:empty{display:none}
 #queue td.qname .qmeta .qbadge{margin-inline-start:0;padding:0 6px;line-height:1.45}
-#queue td.qname .actline{margin-top:2px}
 #queue td.qname .qmeta .pipemeta{margin-top:0}
 .qbar{position:relative;height:24px;border-radius:var(--radius-sm);overflow:hidden;
   background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);
@@ -341,19 +340,26 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
 .qbar-msg{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .qbar .qbar-size{flex:none}
 .qbar.is-active .qbar-size{color:var(--fg)}
-/* Verify and unpack: one labelled lane each under the download bar, side
-   by side, on the active row only. Same 0-100 scale as the bar above, so
-   a lane short of the bar's figure is that stage trailing the download. */
-.qlanes{display:flex;gap:16px;margin-top:6px;font-size:var(--fs-xs);color:var(--dim);font-variant-numeric:tabular-nums}
-.qlane{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
-.qlane-lbl{flex:none}
-.qlane-bar{flex:1;min-width:24px;height:6px;border-radius:var(--radius-pill);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
-.qlane-bar>i{display:block;height:100%;border-radius:inherit;transition:width .5s ease}
-.qlane.verify .qlane-bar>i{background:var(--ok)}
-.qlane.extract .qlane-bar>i{background:var(--acc2)}
-.qlane-pct{flex:none;min-width:2.6em;text-align:end;font-weight:500;color:var(--fg)}
-.qlane.lag .qlane-pct,.qlane.lag .qlane-lbl{color:var(--warn)}
-@media (prefers-reduced-motion:reduce){.qbar>i,.qlane-bar>i{transition:none}
+/* Verify and unpack as two 3px strips along the bottom of the download's
+   bar (pipeInlineHtml), verify above unpack, each on a faint full-width
+   track so it reads as a gauge. The fill stays the download's. The bar
+   grows by the strips' height and its text moves up clear of them. A
+   lagging strip, and its words in the bar, turn amber. The bar is the
+   switch for the per-stage card (togglePipeCard), hence the pointer. */
+.qbar.has-strips{height:30px;padding-bottom:6px;cursor:pointer}
+.qbar.has-2strips{height:33px;padding-bottom:9px}
+.qstrips{position:absolute!important;inset-inline:0;bottom:0;display:flex;flex-direction:column;gap:1px;pointer-events:none}
+.qstrip{display:block;height:3px;background:color-mix(in srgb,var(--fg) 9%,transparent)}
+.qstrip>i{display:block;height:100%;transition:width .5s ease}
+.qstrip.verify>i{background:var(--ok)}
+.qstrip.extract>i{background:var(--acc2)}
+.qstrip.lag>i{background:var(--warn)}
+.qbar .qbar-note{opacity:1}
+.qbar .qbar-lag{color:var(--warn);font-size:var(--fs-xs)}
+/* The speed verdict inside the bar: --fg, not the chip's usual --dim,
+   because it can sit over the fill. */
+.qbar button.whychip{color:var(--fg);font-size:var(--fs-xs)}
+@media (prefers-reduced-motion:reduce){.qbar>i,.qstrip>i{transition:none}
   .qbar.is-indet>i{animation:none;inset-inline-start:0;width:100%;background:color-mix(in srgb,var(--acc) 14%,var(--surface-2))}
   .qbar.is-indet.ph-verify>i,.qbar.is-indet.ph-extract>i{background:color-mix(in srgb,var(--qph) 16%,var(--surface-2))}}
 /* The active row is marked by a stripe at its start, not only by its bar. */

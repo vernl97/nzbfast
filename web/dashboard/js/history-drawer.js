@@ -474,6 +474,36 @@ function lane(cls,label,done,total,note){
     <span class="note">${note}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
 }
 
+let pipeCardOn=false;
+function togglePipeCard(){
+  pipeCardOn=!pipeCardOn;
+  if(lastStats) paintPipeCard(lastStats);
+  const pc=document.getElementById('pipecard');
+  if(pipeCardOn && pc && pc.style.display!=='none')
+    pc.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+}
+function paintPipeCard(s){
+  const pc=document.getElementById('pipecard');
+  if(!pc) return;
+  // A finished download closes it, so the next job does not open with
+  // the card up that nobody asked for this time.
+  if(!s.active) pipeCardOn=false;
+  if(!pipeCardOn){ pc.style.display='none'; return; }
+  // It is the queue bar's detail, so it opens right under the queue. The
+  // card is outside the user's arrangement (movableCards skips it), and
+  // applying that arrangement re-appends the other cards around it, which
+  // left it stranded at the top of the page.
+  const qc=document.getElementById('queueCard');
+  if(qc && qc.nextElementSibling!==pc) qc.after(pc);
+  pc.style.display='';
+  let L=lane('',t('lane.download','downloading'),s.downloaded,s.total,`${gb(s.downloaded)} / ${gb(s.total)} ${unit('GB')}`);
+  if(s.verify && s.verify.blocks_total>0)
+    L+=lane('verify',t('lane.verify','verifying'),s.verify.blocks_done,s.verify.blocks_total,
+      `${s.verify.blocks_done}/${s.verify.blocks_total} ${t('lane.blk','blk')}${s.verify.blocks_bad?` · <span class="bad">${esc(t('lane.bad','{n} bad',{n:s.verify.blocks_bad}))}</span>`:''}`);
+  const ew=(s.files||[]).reduce((a,f)=>a+(f.written||0),0), es=(s.files||[]).reduce((a,f)=>a+(f.size||0),0);
+  if(es>0) L+=lane('extract',t('lane.extract','unpacking'),ew,es,`${gb(ew)} / ${gb(es)} ${unit('GB')}`);
+  setHtml('lanes',L);
+}
 function pipeline(s,mbps,queued,done,failed){
   // Derive per-provider rates from byte deltas since the last poll.
   const now=performance.now()/1000, dt=lastT?now-lastT:0; lastT=now;
@@ -525,10 +555,12 @@ function pipeline(s,mbps,queued,done,failed){
     drawRes();
   } else if(rb) rb.style.display='none';
 
-  // Pipeline lanes are shown inline on the active queue row; keep the
-  // standalone card hidden so it never duplicates the active job.
-  const pc=document.getElementById('pipecard');
-  if(pc) pc.style.display='none';
+  // The per-stage card. The active queue row carries all three stages in
+  // one bar; this card is that bar's detail - each stage labelled, with
+  // its own exact figure - and it shows only while the user has asked
+  // for it by clicking the bar (togglePipeCard) and a job is running.
+  // It never opens by itself: on every tick it would only repeat the row.
+  paintPipeCard(s);
 
   // Providers: live rate, utilization, share.
   const provc=document.getElementById('provcard'), servers=s.servers||[];

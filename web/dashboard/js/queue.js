@@ -182,7 +182,7 @@ function sizePair(aMB, bMB){
 }
 function pipeInlineHtml(s, dlPct){
   const st=lastStats;
-  if(!st||!st.active) return {lanes:'',meta:'',tip:''};
+  if(!st||!st.active) return {strips:'',cls:'',lag:'',meta:'',tip:''};
   const parts=[`${t('lane.download','downloading')} ${gb(st.downloaded)} / ${gb(st.total)} ${unit('GB')}`];
   const v=st.verify;
   if(v && v.blocks_total>0)
@@ -191,29 +191,36 @@ function pipeInlineHtml(s, dlPct){
   const es=(st.files||[]).reduce((a,f)=>a+(f.size||0),0);
   if(es>0) parts.push(`${t('lane.extract','unpacking')} ${gb(ew)} / ${gb(es)} ${unit('GB')}`);
   const g=pipeStages(dlPct, st);
-  // Verify and unpack get a labelled lane each under the download bar,
-  // not a 2px stripe along its bottom edge that read as decoration. A
-  // lane appears as soon as its stage is known (par2 set parsed, an
-  // archive sized), at 0% if need be, and is capped at the download
-  // fill for pipeStages' reason. A lane past PIPE_LAG behind turns warn.
+  // One bar, not three. The fill is the download; verify and unpack are
+  // two 3px strips along its bottom edge, verify above unpack, each on a
+  // faint full-width track so it reads as a gauge (a bare 2px stripe once
+  // passed for decoration). Same 0-100 scale as the fill and capped at it
+  // (pipeStages), because their raw denominators differ from the
+  // download's - so a strip ending short of the fill's edge is exactly
+  // that stage's lag, and each stage can lag on its own. A stage past
+  // PIPE_LAG behind turns its strip amber and is named in words in the
+  // bar; a stage keeping up says nothing, since the strip already shows
+  // it. The labelled per-stage detail is the card a click on the bar
+  // opens (togglePipeCard).
   const vp=(v&&v.blocks_total>0)?Math.min(dlPct,100*v.blocks_done/v.blocks_total):null;
   const xp=es>0?Math.min(dlPct,100*ew/es):null;
-  const lag=k=>g.behind.some(b=>b.k===k);
-  const lane=(k,lbl,p)=>`<span class="qlane ${k}${lag(k)?' lag':''}"><span class="qlane-lbl">${esc(lbl)}</span><span class="qlane-bar"><i style="width:${p}%"></i></span><span class="qlane-pct">${Math.floor(p)}%</span></span>`;
-  const lanes=(vp!==null||xp!==null)?`<div class="qlanes">${
-    vp!==null?lane('verify',t('lane.verify','verifying'),vp):''}${
-    xp!==null?lane('extract',t('lane.extract','unpacking'),xp):''}</div>`:'';
-  // No words for the stages: "verify and unpack keeping up" narrated the
-  // normal case on every tick, and "verify 11% behind" repeated the lane
-  // that already turns amber and shows the gap. Bad blocks are the one
-  // fact the lanes cannot show, so they keep a word.
+  const lagOf=k=>g.behind.some(b=>b.k===k);
+  const strip=(k,p)=>`<span class="qstrip ${k}${lagOf(k)?' lag':''}"><i style="width:${p}%"></i></span>`;
+  const strips=(vp!==null||xp!==null)?`<span class="qstrips" aria-hidden="true">${
+    vp!==null?strip('verify',vp):''}${xp!==null?strip('extract',xp):''}</span>`:'';
+  const cls=strips?' has-strips'+(vp!==null&&xp!==null?' has-2strips':''):'';
+  const word={verify:t('lane.verify','verifying'),extract:t('lane.extract','unpacking')};
+  const lag=g.behind.map(b=>t('lane.behind','{s} {n}% behind',{s:word[b.k],n:b.n})).join(' \u00b7 ');
+  // Bad blocks are the one fact the layers cannot show, so they keep a word.
   const meta=g.bad?` <span class="bad pipemeta">${esc(t('lane.bad','{n} bad',{n:g.bad}))}</span>`:'';
-  return {lanes, meta, tip:parts.join(' · ')};
+  return {strips, cls, lag, meta, tip:parts.join(' \u00b7 ')};
 }
-function actSub(s){
-  // A finishing row says what it is doing inside its bar (tailMsg), and
-  // non-fetching activity text now renders in the middle of the progress
-  // bar (.qbar-mid). Only the clickable whyslow verdict chip stays here.
+function whyChip(s){
+  // The verdict is about SPEED, so it sits in the middle of the bar, on
+  // the same line as the MB/s it explains - not on a line of its own
+  // under the name, where it read as a remark about the release. The
+  // middle is free on a clean fetch (stall and setup text only fill it
+  // when the row is not fetching, and then there is no verdict).
   if(isTail(s)) return '';
   // §129 4b: when the attribution engine has a shortfall verdict for
   // THIS job, say so in one clause right where the eye already is.
@@ -237,9 +244,9 @@ function actSub(s){
   // forming, so this cannot turn into a "still gathering evidence"
   // badge on every row in the queue.
   if(!whyTxt) return '';
-  return `<div class="dim actline" title="${escA(whyTxt)}"><button type="button" class="whychip" title="${
-    escA(t('diag.open','Why is this slow? Open the evidence behind this verdict.'))
-  }" onclick="event.stopPropagation();openWhySlow(${jsArg(s.nzo_id)})"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>${whyTxt}</button></div>`;
+  return `<button type="button" class="whychip" title="${
+    escA(whyTxt+' \u00b7 '+t('diag.open','Why is this slow? Open the evidence behind this verdict.'))
+  }" onclick="event.stopPropagation();openWhySlow(${jsArg(s.nzo_id)})"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>${whyTxt}</button>`;
 }
 // A finishing row says what it is doing once, at the left of its bar,
 // where the percentage sits on a downloading row - not beside the
@@ -904,7 +911,7 @@ function renderQueue(){
     // a re-render. The cell keeps .selcol: the column system skips it.
     const selOn=qSel.has(s.nzo_id);
     const selBox=`<td class="selcol">${lead}${selCheckHtml('q',s.nzo_id,s.filename||s.name)}</td>`;
-    const pipe0={lanes:'',meta:'',tip:''};
+    const pipe0={strips:'',cls:'',lag:'',meta:'',tip:''};
     const isPaused = pz || (paused && !dl && !tail && !isForced(s));
     // While the disk unpack ladder runs the download is over, so a bar
     // parked at 100% says nothing. Once the unpack has a byte total, the
@@ -936,10 +943,9 @@ function renderQueue(){
     const actBar=stall?stall.text:(!tail&&s.activity!=='fetching')?actLine(s):'';
     // A job that is moving says how fast and how long at the START of its
     // bar, where the eye lands: "15% · 42 MB/s · 12m left". The running
-    // "6.36 / 40.95 GiB" was the least useful figure on a live row - it
-    // changes every tick and answers neither "is it fast" nor "when is it
-    // done" - so the end of the bar keeps just the job's size, and the
-    // done/total pair moves to the bar's tooltip. Only for a clean fetch:
+    // The end of the bar keeps "done / total" on a live row too: the
+    // job's size alone said how big it is but not how much had arrived,
+    // which is the figure people look for there. Only for a clean fetch:
     // a stall, a setup step or a pipeline phase keeps its own message.
     const liveRow=dl&&!tail&&!stall&&!actBar&&!isPaused&&!unpacking&&est.kind==='eta';
     // The live row's bar says the time left itself, so its ETA cell is
@@ -954,8 +960,9 @@ function renderQueue(){
     // The whyslow verdict sits under the NAME, where the row has width
     // to spare, while non-fetching activity info sits in the middle of
     // the progress bar (.qbar-mid).
-    return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(s.filename||s.name)}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${ruleBadge(s)}${pz?' '+pzLabel:''}${defer}${pipe.meta}</div>${actSub(s)}</td>
-      <td class="qprog"${spanEta?' colspan="2"':''}${pipe.tip?` title="${escA(pipe.tip)}"`:''}><div class="qbar${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}><i${indet?'':` style="width:${pct}%"`}></i>${tail?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`:`<span class="qbar-pct">${pct}%${liveTxt}</span>${actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:''}`}<span class="qbar-size"${liveRow?` title="${escA(sizePair(doneMB, s.mb))}"`:''}>${liveRow?fmtMB(s.mb):sizeTxt}</span></div>${pipe.lanes}</td>${spanEta?'':`
+    const why=whyChip(s);
+    return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` oncontextmenu="return qRowMenu(event,${menuArgs})"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(s.filename||s.name)}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${ruleBadge(s)}${pz?' '+pzLabel:''}${defer}${pipe.meta}</div></td>
+      <td class="qprog"${spanEta?' colspan="2"':''}${pipe.tip?` title="${escA(pipe.tip+' \u00b7 '+t('pipe.open','click for the per-stage detail'))}"`:''}><div class="qbar${pipe.cls}${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}${pipe.cls?` onclick="event.stopPropagation();togglePipeCard()"`:''}><i${indet?'':` style="width:${pct}%"`}></i>${tail?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`:`<span class="qbar-pct">${pct}%${liveTxt}</span>${actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:(pipe.lag||why)?`<span class="qbar-mid qbar-note">${pipe.lag?`<span class="qbar-lag">${esc(pipe.lag)}</span>`:''}${pipe.lag&&why?' \u00b7 ':''}${why}</span>`:''}`}<span class="qbar-size">${sizeTxt}</span>${pipe.strips}</div></td>${spanEta?'':`
       <td class="nowrap mono numcol" title="${etaTitle}">${liveRow?'':etaTxt}</td>`}
       <td class="nowrap u-ta-end qacts">${ctl}</td></tr>`+
       (open?`<tr class="drawer"><td colspan="5">${drawerHtml(s)}</td></tr>`:'');
