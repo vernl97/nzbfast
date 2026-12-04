@@ -111,7 +111,7 @@ body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
    cards in place, which split the provider story across both pages.
    It is a quiet status line, not a card: a full-width bordered card for
    one line of numbers outweighed what it said. */
-.sysbar{display:inline-flex;align-items:center;gap:8px;max-width:100%;text-align:start;
+.sysbar{display:flex;width:100%;align-items:center;gap:8px;max-width:100%;text-align:start;
   background:none;border:0;border-radius:var(--radius-sm);padding:2px 4px;margin:-2px 0;
   color:var(--dim);font-size:var(--fs-sm);font-weight:400;cursor:pointer;
   transition:color .14s ease}
@@ -121,7 +121,7 @@ button.sysbar:active:not(:disabled){transform:none;filter:none;background:none}
 .sysbar .syschev{flex:none;width:12px;height:12px;color:inherit;opacity:.7}
 [dir=rtl] .sysbar .syschev{transform:scaleX(-1)}
 .sysbar .systitle{white-space:nowrap;font-weight:600}
-.sysbar .syssum{font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:inherit}
+.sysbar .syssum{font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:inherit;flex:1 1 auto}
 /* §6a resizable charts: the wrapper owns the height (native corner
    grabber via resize:vertical); the canvas just fills it - fit() reads
    clientWidth/Height every frame, so contents rescale for free. */

@@ -1332,7 +1332,9 @@ async function busy(btn, label, fn){
 function paintPauseBtn(){
   const b=document.getElementById('pauseBtn');
   if(b){
-    b.textContent = paused?t('hdr.resume','Resume'):t('hdr.pause','Pause');
+    const u=b.querySelector('use');
+    if(u) u.setAttribute('href',paused?'#i-play':'#i-pause');
+    b.setAttribute('aria-label',paused?t('hdr.resume','Resume'):t('hdr.pause','Pause'));
     b.title = paused?t('hdr.resume.tip','Click to resume'):t('hdr.pause.title','Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like.');
   }
   document.body.classList.toggle('paused', paused);

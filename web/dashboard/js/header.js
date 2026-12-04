@@ -816,6 +816,19 @@ async function tick(){
 
     document.getElementById('qcount').textContent=qCount(q)
       ?`${tn('queue.count',qCount(q),'{n} item','{n} items')}${runLeft>0&&mbps>0?` · ${t('queue.timeleft','{t} left',{t:fmtEta(queueEtaSecs(q,runLeft,mbps))})}`:''}`:'';
+    // SABnzbd's third cell: the queue's time left as h:mm:ss while the line
+    // is working through it. Any other state keeps its word (paused, idle,
+    // verifying...), which the cell's aria-label carries when the clock
+    // is up so a screen reader still hears what the queue is doing.
+    { const pe=document.getElementById('statusPill');
+      const secs = (!paused && downloading && !tailNow && !postWord && runLeft>0 && mbps>0)
+        ? queueEtaSecs(q,runLeft,mbps) : 0;
+      if(pe) pe.classList.toggle('eta', !!(isFinite(secs) && secs>0));
+      if(pe && isFinite(secs) && secs>0){
+        pe.setAttribute('aria-label',pe.textContent);
+        const n=Math.round(secs), h=Math.floor(n/3600), m=Math.floor(n%3600/60), x=n%60;
+        pe.textContent=h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');
+      } else if(pe) pe.removeAttribute('aria-label'); }
     lastQ=q; lastStats=st; lastMbps=mbps;
     // Per-job server contribution baseline: snapshot the cumulative
     // per-server byte counters when a job goes active; the drawer shows

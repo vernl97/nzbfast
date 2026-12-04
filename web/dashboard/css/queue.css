@@ -171,6 +171,12 @@ select.ctl:focus{outline:1px solid var(--acc)}
 .qstats #qClear:hover,.qstats #qClear:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,transparent)}
 .pstate{font-size:var(--fs-sm);margin-top:3px;color:var(--dim);font-variant-numeric:tabular-nums}
 #queue button.mini:disabled{opacity:.3;cursor:default}
+/* Figure columns keep a floor wide enough for the usual widest value
+   ("999,99 GiB", "23h 59m"), so a row finishing or a size gaining a digit
+   does not re-flow the whole table (auto layout sizes a column by its
+   widest cell). */
+#queue th.numcol,#queue td.numcol{min-width:6.6em}
+#queue th.numcol:nth-child(5),#queue td.numcol:nth-child(5){min-width:5.4em}
 #queue th.numcol,#queue td.numcol,#usageTbl th:not(:first-child),#usageTbl td:not(:first-child){text-align:end;font-variant-numeric:tabular-nums}
 #queue tbody tr.qrow{transition:background .1s ease}
 #queue tbody tr.qrow:hover{background:color-mix(in srgb,var(--acc) 5%,var(--surface-2))}

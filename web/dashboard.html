@@ -177,18 +177,17 @@ __NZBFAST_UI_SIGNOUT__
        renderBusyChips; empty span costs nothing when the daemon is
        doing nothing in the background. -->
   <span id="busyChips" style="display:contents"></span>
-  <!-- Unified queue control: primary pill pauses/resumes on click, caret
-       opens pause-now, timed pauses, and online/offline toggle. -->
+  <!-- Queue control, SABnzbd-style: icon button (pause / resume), caret
+       menu (pause now, timed pauses, online/offline), then the read-only
+       cell: time left as h:mm:ss, or the queue's state word. -->
   <span class="qsplit" id="qSplit">
-    <span class="pill live" id="statusPill" role="status" data-i18n="status.connecting">connecting</span>
+    <button type="button" class="ghost iconbtn" id="pauseBtn" onclick="togglePause()"
+      data-i18n-title="hdr.pause.title" aria-label="Pause" title="Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like."><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"/></svg></button>
     <button type="button" class="qsplit-btn" id="qMenuBtn" aria-haspopup="menu"
       onclick="queueMenu(event)" data-i18n-title="chip.q.label" title="Queue controls"
       aria-label="Queue controls"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg></button>
+    <span class="pill live" id="statusPill" role="status" data-i18n="status.connecting">connecting</span>
   </span>
-  <!-- The action, apart from the status chip: the chip says what IS, this
-       says what a click DOES. -->
-  <button type="button" class="ghost" id="pauseBtn" onclick="togglePause()"
-    data-i18n-title="hdr.pause.title" title="Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like.">Pause</button>
   <!-- Customise layout: the dashboard's own door, so it shows only there
        (not in Settings, not on Usage & System). Icon-only; the label stays
        in the DOM because renderLayoutTip reads the door's name off it. -->
@@ -2333,4 +2332,5 @@ __NZBFAST_UI_SIGNOUT__
 <!--#include dashboard/js/welcome.js-->
 <!--#include dashboard/js/layout.js-->
 <!--#include dashboard/js/i18n-loader.js-->
+<!--#include dashboard/js/stable.js-->
 </script></body></html>

@@ -208,9 +208,14 @@ header button.ghost:hover,header select.ctl:hover,header .qsplit-btn:hover{
 header a.pill.on{background:var(--ctl-bg-on);border-color:var(--acc);color:var(--fg)}
 /* Unified queue status + pause/menu split pill in the header. */
 .qsplit{display:inline-flex;align-items:stretch;flex:none}
-.qsplit #statusPill{border-start-end-radius:0;border-end-end-radius:0;margin:0}
+.qsplit #pauseBtn{border-start-end-radius:0;border-end-end-radius:0;margin:0}
+.qsplit #statusPill{border-radius:0 var(--radius-pill) var(--radius-pill) 0;margin:0 0 0 -1px;
+  min-width:96px;text-align:center;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;justify-content:center}
+.qsplit #statusPill::before{display:none}
+/* The clock reads like the speed figure beside it: same size, weight and ink. */
+.qsplit #statusPill.eta{font-size:var(--fs-md);font-weight:650;line-height:1;letter-spacing:-.01em;color:var(--fg)}
 .qsplit-btn{display:inline-flex;align-items:center;justify-content:center;
-  border:1px solid var(--ctl-line);border-radius:0 var(--radius-pill) var(--radius-pill) 0;
+  border:1px solid var(--ctl-line);border-radius:0;
   margin-inline-start:-1px;padding:4px 8px;font:inherit;font-size:var(--fs-sm);line-height:inherit;cursor:pointer}
 .qsplit-btn:focus-visible{outline:1px solid var(--acc);outline-offset:2px;position:relative;z-index:1}
 /* Every header control is 28px tall. The layout door used the generic
@@ -246,7 +251,7 @@ body.speed-in-bar #heroCard .hero{gap:12px}
   background-size:100% 1px;background-repeat:no-repeat;background-position:0 calc(100% - 3px);flex-basis:96px;width:96px}
 .hdr-speed.idle .hdr-spark>canvas{opacity:0}
 /* Status pill doubles as the pause/resume button: show the action glyph. */
-.qsplit #statusPill{cursor:default}
+#statusPill{cursor:default}
 /* Title Case for top-level nav pills (labels are lowercase in i18n). */
 #navDash,#navSystem,#navWall,#setPill,header a[href="/manual"]{text-transform:capitalize}
 .spd-pill{display:inline-flex;align-items:stretch;height:100%;border:0;
@@ -254,7 +259,7 @@ body.speed-in-bar #heroCard .hero{gap:12px}
 .spd-pill.is-paused .spd-slot{color:var(--dim)}
 .spd-main{display:inline-flex;align-items:center;gap:6px;padding:0 9px;font-size:var(--fs-sm);
   font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
-.spd-slot{display:inline-flex;align-items:baseline}
+.spd-slot{display:inline-flex;align-items:baseline;justify-content:flex-end;min-width:6.5em}
 .spd-slot .num{font-size:var(--fs-md);font-weight:650;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .spd-slot .num small{font-size:var(--fs-xs);color:var(--dim);font-weight:450}
 .spd-cap{font-size:var(--fs-xs);font-weight:600;color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent);
@@ -280,7 +285,7 @@ body.paused .hero .num,body.paused #speed,body.paused #speedChart{opacity:.5}
    the pause-all hotkey). Filled amber rather than the outline-only
    `button.warn` look, so it reads as a STATE the page is in and not as
    one more warning action. */
-body.paused #pauseBtn,body.paused .qsplit #statusPill,body.paused .qsplit .qsplit-btn{color:var(--warn);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,transparent);font-weight:600}
+body.paused #pauseBtn,body.paused .qsplit #statusPill,body.paused .qsplit .qsplit-btn{color:var(--warn);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,transparent)}
 body.paused #pauseBtn:hover,body.paused .qsplit #statusPill:hover,body.paused .qsplit .qsplit-btn:hover{background:color-mix(in srgb,var(--warn) 30%,transparent)}
 #tip{position:fixed;pointer-events:none;background:var(--surface-2);border:1px solid var(--line);
   border-radius:var(--radius-sm);padding:5px 9px;font-size:var(--fs-sm);font-variant-numeric:tabular-nums;
@@ -376,3 +381,18 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
 #stopped code{background:var(--surface-2);padding:2px 6px;border-radius:var(--radius-sm);font-size:var(--fs-sm)}
 #ctxmenu hr{border:none;border-top:1px solid var(--line);margin:4px 6px}
 .clickflash{animation:clickflash .3s ease-out}
+
+/* ---- No layout shift on state change ----------------------------------
+   Three global guards, so a value or a state flipping never moves its
+   neighbours:
+   1. The page scrollbar's gutter is always reserved. A list growing past
+      the fold used to add a scrollbar and nudge every column sideways.
+   2. Digits are tabular everywhere: a ticking speed, count or clock keeps
+      the width of its widest figure instead of breathing with each digit.
+   3. A state never changes a label's weight (bold is wider than regular);
+      colour and fill carry the state instead. */
+html{scrollbar-gutter:stable}
+body{font-variant-numeric:tabular-nums}
+body.paused #pauseBtn,body.paused .qsplit #statusPill,body.paused .qsplit .qsplit-btn{font-weight:inherit}
+/* Reserve the line for text slots that fill in after load. */
+.keyerr,.addest{min-height:1.4em}
