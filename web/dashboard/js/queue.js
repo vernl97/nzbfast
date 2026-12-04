@@ -925,7 +925,7 @@ function renderQueue(){
     const sizeTxt=unpacking?sizePair(up.done/1048576, up.total/1048576)
       :(tail||doneMB<=0)?fmtMB(s.mb):sizePair(doneMB, s.mb);
     // There is no ETA column: every row says its time inside its bar. A
-    // live row says "12m left" after its speed (liveTxt); a queued row
+    // live row says "12m left" in the middle of its bar; a queued row
     // says when it will be READY - the cumulative estimate, after
     // everything ahead of it has drained the line (jobEta) - since its
     // own download time is not what anyone waits on. A stalled, paused
@@ -933,19 +933,16 @@ function renderQueue(){
     const qTime=s.status==='Queued'&&!isPaused&&est.kind==='eta'&&Number.isFinite(est.secs)
       ?`<span class="qbar-live" title="${escA(t('queue.eta.queued','estimated finish, once the items ahead complete'))}"> \u00b7 ${esc(t('queue.readyin','ready in {t}',{t:fmtEta(est.secs)}))}</span>`:'';
     const actBar=stall?stall.text:(!tail&&s.activity!=='fetching')?actLine(s):'';
-    // A job that is moving says how fast and how long at the START of its
-    // bar, where the eye lands: "15% · 42 MB/s · 12m left". The running
+    // A job that is moving shows its percentage at the START of its bar
+    // and its time in the middle. No speed: one job downloads at a time,
+    // so it is the header's line speed again on every live row.
     // The end of the bar keeps "done / total" on a live row too: the
     // job's size alone said how big it is but not how much had arrived,
     // which is the figure people look for there. Only for a clean fetch:
     // a stall, a setup step or a pipeline phase keeps its own message.
     const liveRow=dl&&!tail&&!stall&&!actBar&&!isPaused&&!unpacking&&est.kind==='eta';
-    // "8% \u00b7 42 MB/s" at the start, the time alone in the middle: two
-    // short groups the eye can tell apart, rather than one run of
-    // figures. Bare "2h 49m" - inside a bar that already reads as
-    // progress, a trailing "left" was one word more than needed.
-    const liveTxt=liveRow
-      ?`<span class="qbar-live"> \u00b7 ${fmtRate((+s.job_bps||0)/1e6)}</span>`:'';
+    // Bare "2h 49m" - inside a bar that already reads as progress, a
+    // trailing "left" was one word more than needed.
     const liveEta=liveRow
       ?`<span class="qbar-mid qbar-ctr qbar-eta" title="${escA(t('queue.timeleft','{t} left',{t:fmtEta(est.secs)}))}">${fmtEta(est.secs)}</span>`:'';
     // The bar holds the figures and nothing else: the whyslow verdict
@@ -967,7 +964,7 @@ function renderQueue(){
     const lbl=tail
       ?`<span class="qbar-pct qbar-msg" title="${escA(tm.m.replace(/<[^>]*>/g,'')+(wtail?' \u00b7 '+t('queue.eta.tail','not stuck: downloading is finished, and anything packed has been unpacked - the row leaves the queue once the last files are written'):''))}">${tm.m}${tm.pct?' \u00b7 '+pct+'%':''}</span>`
       :fresh?`<span class="qbar-pct qbar-q">${freshTxt}${qTime}</span>`
-      :`<span class="qbar-pct">${pct}%${liveTxt}${qTime}</span>${pz?pzLabel:actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:liveEta}`;
+      :`<span class="qbar-pct">${pct}%${qTime}</span>${pz?pzLabel:actBar?`<span class="qbar-mid" title="${escA(actBar)}">${actBar}</span>`:liveEta}`;
     // The size closes every bar, at its end: part of the label, so it
     // takes the fill's ink too once the fill reaches it.
     const lblAll=`${lbl}<span class="qbar-size">${sizeTxt}</span>`;
