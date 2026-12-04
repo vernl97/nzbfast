@@ -154,10 +154,12 @@ __NZBFAST_UI_SIGNOUT__
   <!-- Whose cap is in force, when it is not the operator's own. Empty
        and hidden until the daemon says a schedule entry set it. -->
   <span class="dim" id="limitSrc" style="display:none;font-size:var(--fs-sm)"></span>
-  <button type="button" class="ghost hdr-add" id="addNzbBtn" data-i18n-title="queue.add.title"
-    title="Choose an .nzb file to download - dropping one anywhere on this page works too"
-    data-i18n="queue.add">+ Add NZB…</button>
-  <span class="hdr-sep" aria-hidden="true"></span>
+  <!-- Indexing state belongs where it can be SEEN. -->
+  <button class="ghost" id="idxPill" onclick="toggleIdxPaused()" style="display:none"></button>
+  <!-- Background-subsystem chips (stats.busy). Rendered by
+       renderBusyChips; empty span costs nothing when the daemon is
+       doing nothing in the background. -->
+  <span id="busyChips" style="display:contents"></span>
   <span class="hdr-speed" id="hdrSpeed" oncontextmenu="return hdrSpeedMenu(event)">
     <span class="hdr-spark" id="hdrSpark"></span>
     <span class="spd-pill" id="spdPill">
@@ -171,12 +173,6 @@ __NZBFAST_UI_SIGNOUT__
       </span>
     </span>
   </span>
-  <!-- Indexing state belongs where it can be SEEN. -->
-  <button class="ghost" id="idxPill" onclick="toggleIdxPaused()" style="display:none"></button>
-  <!-- Background-subsystem chips (stats.busy). Rendered by
-       renderBusyChips; empty span costs nothing when the daemon is
-       doing nothing in the background. -->
-  <span id="busyChips" style="display:contents"></span>
   <!-- Queue control, SABnzbd-style: icon button (pause / resume), caret
        menu (pause now, timed pauses, online/offline), then the read-only
        cell: time left as h:mm:ss, or the queue's state word. -->
@@ -205,6 +201,13 @@ __NZBFAST_UI_SIGNOUT__
        the queue dropdown menu. -->
   <button class="ghost" id="netBtn" style="display:none" onclick="toggleOffline()" data-i18n-title="hdr.online.title" title="Online - connected to your providers. Disconnect hangs up every connection, so another machine or another app can use the account. Downloads pause and pick up where they left off.">
     <span class="dot" id="netDot" aria-hidden="true"></span><span id="netTxt" data-i18n="hdr.online">Online · disconnect</span></button>
+  <!-- Last in the row: the page's one filled button closes the header,
+       where a primary action is looked for. It used to sit mid-row,
+       between the speed-limit select and the speed meter, belonging to
+       neither. On phones CSS lifts it onto the logo row. -->
+  <button type="button" class="ghost hdr-add" id="addNzbBtn" data-i18n-title="queue.add.title"
+    title="Choose an .nzb file to download - dropping one anywhere on this page works too"
+    data-i18n="queue.add">+ Add NZB…</button>
 </header>
 <div id="finishbar"></div>
 <!-- A provider rejecting the sign-in right now (paintProvNotice). Live

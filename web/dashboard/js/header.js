@@ -304,8 +304,12 @@ function openPillMenu(e,label,rows){
 // menu can never disagree with them.
 function moreMenu(e){
   const rows=[];
-  const lo=document.getElementById('layoutOpen');
-  if(lo && lo.style.display!=='none') rows.push(['layout.mode.open','Customise layout',"setLayoutEdit(true)"]);
+  // Customising lives in Settings now: the card list there moves, hides
+  // and compacts every section with plain buttons, works on touch, and
+  // needs no mode. The in-page mode (outlines, drag handles, height
+  // grips) is still one click from that same row for resizing.
+  if(!document.body.classList.contains('in-settings'))
+    rows.push(['layout.mode.open','Customise layout',"openCardMgr()"]);
   rows.push(sndOn?['hdr.menu.mute','Mute sounds',"toggleSounds()"]:['hdr.menu.unmute','Unmute sounds',"toggleSounds()"]);
   return openPillMenu(e,t('hdr.more','More'),rows);
 }
@@ -335,11 +339,14 @@ function queueMenu(e){
     rows.push(['hdr.pause','Pause',"togglePause()"]);
     if(dlNow) rows.push(['chip.q.pausenow','Pause now',"pauseNow()"]);
     rows.push(null,
-      ['hdr.pausefor','Pause for…',''],
-      ['hdr.pausefor.15','15 min',"pauseFor(15)"],
-      ['hdr.pausefor.30','30 min',"pauseFor(30)"],
-      ['hdr.pausefor.60','1 hour',"pauseFor(60)"],
-      ['hdr.pausefor.180','3 hours',"pauseFor(180)"]);
+      // Spelled as t() calls, not bare [key, English] pairs: extract.js
+      // only scrapes t() calls, so these five were in no catalogue and
+      // showed English in every locale.
+      ['hdr.pausefor',t('hdr.pausefor','Pause for…'),''],
+      ['hdr.pausefor.15',t('hdr.pausefor.15','15 min'),"pauseFor(15)"],
+      ['hdr.pausefor.30',t('hdr.pausefor.30','30 min'),"pauseFor(30)"],
+      ['hdr.pausefor.60',t('hdr.pausefor.60','1 hour'),"pauseFor(60)"],
+      ['hdr.pausefor.180',t('hdr.pausefor.180','3 hours'),"pauseFor(180)"]);
   }
   rows.push(null, [offline?'hdr.menu.reconnect':'hdr.menu.disconnect',
     offline?'Reconnect to providers':'Disconnect from providers', "toggleOffline()"]);

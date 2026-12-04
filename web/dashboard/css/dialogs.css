@@ -291,7 +291,9 @@
 @media(min-width:641px){#hist{min-width:520px}body.dense #hist{min-width:320px}}
 /* Colour is opt-out (set.ui.histcolor): red/green on every row is a lot
    of colour for anyone who does not want status shouted at them. */
-body.histcolor #hist tbody tr.done .nmtxt{color:var(--ok)}
+/* Completed names stay in plain ink even with colouring on: the dot
+   before the name already says "done", and a list of green links read
+   as a list of links. Colour is kept for what needs a second look. */
 body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
 /* Status still readable with colour off, and for anyone who cannot use
    hue alone - the drawer spells it out in words either way. */
@@ -299,6 +301,8 @@ body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
 #hist tr.done .sdot{background:var(--ok)}
 #hist tr.fail .sdot{background:var(--bad)}
 #hist tr.warnrow .sdot{background:var(--warn)}
+#hist .hfact{display:inline-flex;align-items:center;gap:4px}
+#hist .hfact .ic{width:12px;height:12px;opacity:.7;flex:none}
 .histdet{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:var(--fs-sm)}
 .histdet dt{color:var(--dim);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
 /* min-width:0 because a grid item defaults to min-width:auto, so a <dd>
@@ -374,7 +378,7 @@ body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
 .card.capped .cardscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:auto}
 /* Sticky works against the scrolling ancestor, so the header stays
    without the table having to stop being a table. */
-.card.capped .cardscroll thead th{position:sticky;top:0;background:var(--bg);z-index:1}
+.card.capped .cardscroll thead th{position:sticky;top:0;background:var(--page,var(--bg));z-index:1}
 /* Expanded detail panel under a row. */
 .gbdet{grid-column:1/-1;padding:10px 12px 4px;font-size:var(--fs-sm);color:var(--dim);
   border-top:1px solid var(--line);margin-top:6px}

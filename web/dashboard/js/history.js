@@ -887,9 +887,12 @@ function renderHistory(slots){
       // §186 The cell is a fixed width now, so this line wraps rather
       // than widening the row: each fact is nowrap, the break goes
       // between them. The sentences below are left to wrap normally.
-      if(when) sub.push(`<span class="nowrap" title="${escA(histWhen(s,true))}">${esc(when)}</span>`);
+      // Each fact carries a glyph, so "10:45 · 11m 10s · 36 MB/s" stops
+      // being three bare figures to decode: the clock is when it
+      // finished, the arrow is the download leg (how long, how fast).
+      if(when) sub.push(`<span class="nowrap hfact" title="${escA(histWhen(s,true))}">${svgIc('clock')}${esc(when)}</span>`);
       if(s.elapsed_secs>0.5&&s.downloaded_bytes>0)
-        sub.push(`<span class="nowrap">${esc(`${fmtEta(s.elapsed_secs)} · ${fmtRate(s.downloaded_bytes/1e6/s.elapsed_secs)}`)}</span>`);
+        sub.push(`<span class="nowrap hfact">${svgIc('dl')}${esc(`${fmtEta(s.elapsed_secs)} · ${fmtRate(s.downloaded_bytes/1e6/s.elapsed_secs)}`)}</span>`);
       // TODO 200: the time AFTER the download, when it is the story.
       // Gary's card read "22s - 16 MB/s" for a job that took 27
       // wall-clock minutes: the figure above is the network leg only,

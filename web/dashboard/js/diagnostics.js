@@ -874,6 +874,12 @@ async function loadBenchHist(){
     if(blurb && !blurb.dataset.ran) blurb.style.display=h.length?'none':'';
     if(!h.length){ el.innerHTML=''; return; }
     const whenFmt=new Intl.DateTimeFormat(LOCALE,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+    // The schedule in words ("weekly", "every 6 h"), read off the select
+    // that set it so it is already in the UI language. It was referenced
+    // here without ever being defined: the ReferenceError was swallowed by
+    // the catch below, so any scheduled install showed no history at all.
+    const opt=sel&&[...sel.options].find(o=>o.value===String(j.interval));
+    const schedLbl=opt?opt.textContent.trim():j.interval+' h';
     el.innerHTML=`<div class="dim" style="margin:10px 0 2px">${t('bench.history','History')}${j.interval>0?` · ${t('bench.scheduled','scheduled {n} (runs while idle)',{n:schedLbl})}`:''}</div>
       <table><tbody>`+h.map(e=>{
         const when=whenFmt.format(new Date((e.ts||0)*1000));

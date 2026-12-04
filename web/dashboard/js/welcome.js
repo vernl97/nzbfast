@@ -685,7 +685,11 @@ function paintQueueFree(){
     // "low space" over a 10 GB queue it holds seven times. The tooltip
     // still gives the percentage.
     const leftBytes=(parseFloat(lastQ&&lastQ.mbleft)||0)*1048576;
-    const dcls=(fb<25e9||(leftBytes>0&&fb<leftBytes))?'bad':(fb<Math.max(50e9,2*leftBytes)?'warn':'');
+    // With nothing queued, nothing is blocked yet: the same low figure is
+    // a heads-up (amber), not a fault (red). The hold banner above the
+    // list is what speaks when space actually stops a download.
+    let dcls=(fb<25e9||(leftBytes>0&&fb<leftBytes))?'bad':(fb<Math.max(50e9,2*leftBytes)?'warn':'');
+    if(dcls==='bad' && !(leftBytes>0)) dcls='warn';
     qf.className='qstat '+(dcls||'dim')+' mono';
     // GiB, the unit of every size in this card, so "left" and "free"
     // compare at a glance.

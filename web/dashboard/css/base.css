@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 body{margin:0;font:var(--fs-md)/1.5 -apple-system,BlinkMacSystemFont,system-ui,Segoe UI,sans-serif;
-  background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased}
+  background:var(--page,var(--bg));color:var(--fg);-webkit-font-smoothing:antialiased}
 /* ---- Native feel ------------------------------------------------------
    The small things that say "application" rather than "document": the
    ground does not rubber-band away from the content, chrome text does not
@@ -101,7 +101,7 @@ header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wra
    rows would eat a quarter of the screen. --hdrh is measured by script so
    the settings rail can park beneath it. */
 @media(min-width:641px){
-  header{position:sticky;top:var(--tbh,0px);z-index:60;background:var(--bg);
+  header{position:sticky;top:var(--tbh,0px);z-index:60;background:var(--page,var(--bg));
     margin-top:-22px;padding:22px 0 8px;margin-bottom:8px}
   .setrail{top:calc(var(--hdrh,0px) + var(--tbh,0px) + 14px)}
 }

@@ -45,6 +45,10 @@
   .selwrap{flex:1 1 auto;min-width:0}
   .selwrap select.ctl{flex:1 1 auto;min-width:0;width:100%}
   .hdr-spark{width:110px;flex:1 1 90px}
+  /* Logo, menu and the add button share row 1; the controls take row 2. */
+  header h1{order:-3}
+  #navMenuBtn{order:-2}
+  #addNzbBtn{order:-1;margin-inline-start:auto}
   .qsplit{flex:0 0 auto}
   /* Online/offline. Only shown in the header while offline as a clear
      alert/reconnect control. */

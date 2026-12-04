@@ -134,6 +134,14 @@ select.ctl:focus{outline:1px solid var(--acc)}
   font-size:var(--fs-xs);font-weight:600;opacity:.5;flex:none;transition:opacity .15s}
 .hlp:hover{opacity:1;color:var(--acc);border-color:var(--acc)}
 .h3tools .hlp,.qstats .hlp{float:none;margin:0}
+/* The section "?" sits beside the title, not at the far end of the
+   heading. At the end it was an invisible 25px (it only shows on hover)
+   that stopped the heading's own controls short of the content edge
+   below them - "Clear completed" and the queue's figures ended a step
+   left of the search box and the list. Inside the queue's figures it
+   leads the group instead, for the same reason. */
+.card h3>.hlp{float:none;display:inline-grid;vertical-align:2px;margin:0;margin-inline-start:8px}
+.qstats .hlp{order:-1}
 /* One size for every control in a dashboard card heading: Clear queue,
    Clear completed, Edit in Settings, the benchmark schedule and Run. */
 #dashview .h3tools button.ghost{margin:0;height:26px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center}

@@ -150,7 +150,7 @@ window.nzbfastSyncThemeColor();
    fills read against their own legend, not body text. */
 @media (prefers-color-scheme:light){:root{
   color-scheme:light;
-  --bg:#eef0f5;--surface:#fff;--surface-2:#f6f7fb;--fg:#171b26;--dim:#5c6577;
+  --bg:#eef0f5;--page:#fff;--surface:#fff;--surface-2:#f6f7fb;--fg:#171b26;--dim:#5c6577;
   --line:rgba(30,40,70,.10);--acc:#1e6bcf;--acc2:#6d47e6;
   --ok:#217c56;--warn:#976208;--bad:#d81919;
   --code:#f0f2f7;--mark:#fff3c9;
@@ -162,7 +162,7 @@ window.nzbfastSyncThemeColor();
    never sees a dark flash. */
 :root[data-theme="light"]{
   color-scheme:light;
-  --bg:#eef0f5;--surface:#fff;--surface-2:#f6f7fb;--fg:#171b26;--dim:#5c6577;
+  --bg:#eef0f5;--page:#fff;--surface:#fff;--surface-2:#f6f7fb;--fg:#171b26;--dim:#5c6577;
   --line:rgba(30,40,70,.10);--acc:#1e6bcf;--acc2:#6d47e6;
   --ok:#217c56;--warn:#976208;--bad:#d81919;
   --code:#f0f2f7;--mark:#fff3c9;
@@ -195,9 +195,15 @@ window.nzbfastSyncThemeColor();
    you clear it. All applied before first paint by the script above. */
 :root{--radius:13px;--radius-sm:7px;--radius-pill:99px}
 /* Type scale: six steps, nothing between them. 11 labels and badges,
-   12 secondary text, 13 body, 15 emphasis, 19 titles, 28 display. A page
-   that wants another size is asking for a seventh step, not a literal. */
-:root{--fs-xs:11px;--fs-sm:12px;--fs-md:13px;--fs-lg:15px;--fs-xl:19px;--fs-xxl:28px;--tap:40px}
+   12 secondary text, 14 body, 16 section headings, 20 titles, 28
+   display. A page that wants another size is asking for a seventh step,
+   not a literal.
+   Body was 13 and headings sat on it too, so 11/12/13 - three steps a
+   pixel apart - carried almost every line on the page and a heading was
+   told from its content by weight alone. 14/16 opens a real gap between
+   reading text and the structure above it; Appearance > Interface scale
+   still zooms the whole page for anyone who wants it denser. */
+:root{--fs-xs:11px;--fs-sm:12px;--fs-md:14px;--fs-lg:16px;--fs-xl:20px;--fs-xxl:28px;--tap:40px}
 :root[data-corners="square"]{--radius:3px;--radius-sm:3px}
 :root[data-corners="round"]{--radius:20px;--radius-sm:12px}
 /* Border strength. Composed from --fg so one rule covers light and dark:
@@ -222,7 +228,12 @@ window.nzbfastSyncThemeColor();
   :root[data-motion="full"] *{animation-duration:revert!important;transition-duration:revert!important}
 }
 /* A user's own colours, applied over whichever theme is selected. */
-:root[data-userbg]{--bg:var(--user-bg)}
+:root[data-userbg]{--bg:var(--user-bg);--page:var(--user-bg)}
+/* --page is the ground a page with NO boxes sits on (the dashboard, since
+   its cards became sections). Light themes make it white: the grey --bg
+   was there to lift white cards off it, and with the cards gone it only
+   greyed the text. Dark themes leave it unset, so it falls back to --bg.
+   The wall and the manual still draw panels on --bg and do not use it. */
 :root[data-usersurface]{--surface:var(--user-surface);--card:var(--user-surface);--panel:var(--user-surface)}
 :root[data-userfg]{--fg:var(--user-fg)}
 /* Header controls. The dashboard's header row and the wall's bar are

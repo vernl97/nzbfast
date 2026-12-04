@@ -459,6 +459,11 @@ let resLive=false, provLive=false;
 let resInfo=null, lastDiskW=null;
 function drawRes(frac=0){
   const H=resInfo; if(!H) return;
+  // Nothing on the wire or the disk in the whole window: the legend
+  // above says CPU / RAM / 0 MB/s already, and four flat lines under it
+  // only take room. The chart comes back with the first real traffic.
+  const rc=document.getElementById('rescard');
+  if(rc) rc.classList.toggle('is-idle', !resHist.net.some(v=>v>0.05) && !resHist.dw.some(v=>v>0.05));
   const ramScale=Math.max(H.rss_budget||0, ...resHist.ram, 1);
   const netScale=Math.max(...resHist.net, 1);
   const dwScale=Math.max(...resHist.dw, 1);

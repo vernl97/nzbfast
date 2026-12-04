@@ -940,17 +940,31 @@ function renderHiddenBar(){
       openCardMgr));
   }
 }
-// The dashboard's one pointer at the manager, for the devices with no
-// card tools. Settings is a separate view, so this both switches to it
-// and lands on the list rather than the top of the Interface card.
+// The dashboard's pointer at the manager: the Hidden bar's "Arrange
+// cards" and the header's ⋯ > Customise layout. Settings is a separate
+// view, so this both switches to it and lands on the list rather than
+// the top of the Interface card.
+// Not through setGoCard: its smooth scroll to the card top raced the one
+// below and won, so this landed a screen short. And the jump is instant
+// and done twice: the settings sections above the list render lazily
+// (content-visibility), so the first jump paints them at their real
+// height and moves the list; the second lands where it really is.
 function openCardMgr(){
   if(!inSettings) showSettings();
-  setGoCard('interface');
-  const host=document.getElementById('cardMgr');
-  if(!host) return false;
-  host.scrollIntoView({block:'center',behavior:setSmooth()});
-  const first=host.querySelector('input,button:not([disabled])');
-  if(first) first.focus({preventScroll:true});
+  const c=setCards().find(x=>x.dataset.sk==='interface');
+  if(c) setGoGroup(c.dataset.sg, true);
+  const go=()=>{
+    const row=document.getElementById('rowCardMgr'); if(!row) return null;
+    const hh=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdrh'))||0;
+    scrollTo({top:Math.max(0,row.getBoundingClientRect().top+scrollY-hh-16),behavior:'instant'});
+    return row;
+  };
+  requestAnimationFrame(()=>{ go(); requestAnimationFrame(()=>{
+    const row=go(); if(!row) return;
+    row.classList.remove('clickflash'); void row.offsetWidth; row.classList.add('clickflash');
+    const first=document.querySelector('#cardMgr input,#cardMgr button:not([disabled])');
+    if(first) first.focus({preventScroll:true});
+  }); });
   return false;
 }
 

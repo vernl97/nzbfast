@@ -568,7 +568,11 @@ function pipeline(s,mbps,queued,done,failed){
   // rate series, which would otherwise draw a flat zero forever.
   const anyLive = servers.some(x=>!x.idle);
   provLive = anyLive;
-  document.getElementById('provChartWrap').style.display = anyLive?'':'none';
+  // A connection held open between downloads is not idle to the daemon,
+  // but a chart of it is a flat line at 0 MB/s. Show the chart only once
+  // something in its window has actually moved.
+  const moved = speedHist.some(v=>v>0.005);
+  document.getElementById('provChartWrap').style.display = anyLive&&moved?'':'none';
   if(servers.length){
     provc.style.display='';
     // Per ROW, never per host - see rowKeys, which carries why.
