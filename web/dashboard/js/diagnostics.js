@@ -177,6 +177,12 @@ function dismissSysNote(btn, key, val){
   }catch(_){}
   const row=btn.closest('.pqadv'); if(row) row.remove();
 }
+function openQualityDetails(){
+  const d=document.getElementById('qualCard');
+  if(!d) return;
+  d.open=true;
+  d.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
 function renderQuality(q){
   const el=document.getElementById('usageQuality'), more=document.getElementById('qualCard');
   const notes=document.getElementById('qualNotes'), alertEl=document.getElementById('sysAlert');
@@ -190,9 +196,13 @@ function renderQuality(q){
     return;
   }
   more.style.display='';
-  const win=document.getElementById('qualWindow');
-  if(win) win.textContent=t('pq.window','· last {n} days',{n:q.days});
   const pct=v=>v==null?'-':num(v,v<10?2:1)+'%';
+  const totTried=rows.reduce((a,p)=>a+(p.tried||0),0);
+  const totMissing=rows.reduce((a,p)=>a+(p.missing||0),0);
+  const validRates=rows.map(p=>p.miss_pct).filter(v=>v!=null);
+  const overallMiss=totTried>0?(100*totMissing/totTried):(validRates.length?validRates.reduce((a,b)=>a+b,0)/validRates.length:null);
+  const win=document.getElementById('qualWindow');
+  if(win) win.textContent=t('pq.window','· last {n} days',{n:q.days})+(overallMiss!=null?' · '+t('pq.missrate','{pct} of articles missing',{pct:pct(overallMiss)}):'');
   // The age ladder as a strip: each bucket's miss rate is a bar scaled
   // to the worst bucket, so the shape - flat, or climbing with age - is
   // read before any figure is. A bucket with nothing missing is faded
@@ -281,7 +291,9 @@ function renderQuality(q){
       html=`<div class="sa-txt"><b>${esc(provName(ref.host))} · ${esc(lead)}</b><span>${esc(head)}</span></div>`+
         `<button class="ghost" onclick="landOnServer(${jsArg(ref.host)})">${esc(t('prov.refused.open','Open this server’s settings'))}</button>`;
     } else if(fault){
-      html=`<div class="sa-txt"><b>${esc(head)}</b></div>`;
+      const winTxt=q&&q.days?t('pq.window','· last {n} days',{n:q.days}).replace(/^\s*·\s*/,''):'';
+      html=`<div class="sa-txt"><b>${esc(head)}</b>${winTxt?`<span>${esc(winTxt)}</span>`:''}</div>`+
+        `<button class="ghost" onclick="openQualityDetails()">${esc(t('pq.inspect','Inspect provider quality'))}</button>`;
     }
     if(html) html+=`<button type="button" class="sa-x" onclick="dismissSysAlert()" aria-label="${escA(t('dur.dismiss','Dismiss'))}" title="${escA(t('dur.dismiss','Dismiss'))}">×</button>`;
     setHtml(alertEl, html);
@@ -970,7 +982,7 @@ async function loadBenchHist(){
       ? `<span class="bad">${esc(tErr(last.error))}</span>`
       : `<b>${fmtRate(gbpsToMbps(last.expected_gbps))}</b> <span class="dim">${t('bench.expected','expected max download, limited by')}</span> <span class="warn">${esc(t('bench.bn.'+last.bottleneck,last.bottleneck||''))}</span>`
     }<span class="dim"> · ${esc(whenOf(last))}</span></div>`;
-    el.innerHTML=lastLine+`<details class="benchmore"><summary>${t('bench.history','History')}</summary><table><tbody>`+h.map(e=>{
+    el.innerHTML=lastLine+`<details class="benchmore"><summary>${t('bench.history','History')} <span class="dim">· ${esc(tn('bench.history.count',h.length,'{n} run','{n} runs'))}</span></summary><table><tbody>`+h.map(e=>{
         const when=whenOf(e);
         const src=e.source==='scheduled'?'⏱':'';
         if(e.error) return `<tr><td class="dim mono">${when} ${src}</td><td colspan="2" class="bad">${esc(tErr(e.error))}</td></tr>`;

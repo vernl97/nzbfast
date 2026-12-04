@@ -934,7 +934,7 @@ function renderHistory(slots){
       // (see the [data-rspace] loop in tick).
       if(failed&&s.fail_action==='space')
         sub.push(`<span data-rspace="${escA(s.nzo_id)}">${histRowSpace(s)}</span>`);
-      const st=sub.length?`<br><span class="dim histsub">${sub.join(' · ')}</span>`:'';
+      const st=sub.length?`<span class="dim histsub">${sub.join(' · ')}</span>`:'';
       // Completed, but something in it is still packed (no unpacker for
       // the format). Not a failure - every byte arrived - but the folder
       // does not hold what the user expects, so it is neither green nor
@@ -986,10 +986,11 @@ function renderHistory(slots){
         ondblclick="openItem(${jsArg(s.nzo_id)},'file')" oncontextmenu="return histMenu(event,${jsArg(s.nzo_id)},${retryable})">
         <td class="selcol"><span class="sdot" role="img" title="${escA(dotLabel)}" aria-label="${escA(dotLabel)}"></span>${selCheckHtml('h',s.nzo_id,s.name)}</td>
         <td class="hname"><span class="nm"><span class="caret">▶</span><span class="nmtxt" data-full="${escA(s.name)}">${esc(s.name)}${identName(s)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${catBadge(s.category)}${originGlyph(s.origin)}${needsPw?` <span class="warn">· ${t('hist.needpw','needs a password')}</span>`:''}${split?` <span class="warn">· ${t('hist.split','part of it did not move')}</span>`:''}${moveFail?` <span class="warn">· ${t('hist.movefail','not moved to its destination')}</span>`:''}${movingNow?` <span class="dim">· ${t('hist.moving','moving to its destination…')}</span>`:''}</span></span></td>
-        <td class="hsize"><span class="nowrap">${s.bytes!=null?fmtSize(s.bytes):esc(s.size||'')}</span>${st}</td>
+        <td class="hsize numcol nowrap">${s.bytes!=null?fmtSize(s.bytes):esc(s.size||'')}</td>
+        <td class="hmeta">${st}</td>
         <td class="hacts u-ta-end">${ctl}</td></tr>`;
     }).join('')
-      ||`<tr><td colspan="4" class="dim">${(count('all')||histSearch||cur!=='all')
+      ||`<tr><td colspan="5" class="dim">${(count('all')||histSearch||cur!=='all')
           ? t('hist.noneFilter','nothing with this status')
           : t('hist.none.empty','Nothing has finished yet. Completed downloads show up here, newest first.')}</td></tr>`);
   updateSelBar('h');
@@ -1045,7 +1046,9 @@ function fitHistActs(samples){
   // A width the user dragged for themselves outranks any measurement:
   // applyCols writes it into a colgroup that wins over the th anyway,
   // so setting one here would only make the two disagree.
-  if(colPrefs('hist').w[2]!=null){ tb.style.removeProperty('--hactw'); return; }
+  const actsTh=tb.querySelector('thead th.hacts');
+  const actsCi=actsTh && actsTh.dataset.ci!=null ? +actsTh.dataset.ci : 3;
+  if(colPrefs('hist').w[actsCi]!=null){ tb.style.removeProperty('--hactw'); return; }
   const cs=getComputedStyle(cell);
   const key=LOCALE+'|'+cs.font+'|';
   let p=document.getElementById('hactprobe');
@@ -1075,7 +1078,8 @@ function fitHistActs(samples){
   for(const th of tb.tHead.rows[0].cells)
     if(th.classList.contains('selcol')) lead+=th.getBoundingClientRect().width;
   const sizeTh=tb.querySelector('thead th.hsize');
-  const room=tb.clientWidth-lead-(sizeTh?sizeTh.getBoundingClientRect().width:0)-NAME_FLOOR;
+  const metaTh=tb.querySelector('thead th.hmeta');
+  const room=tb.clientWidth-lead-(sizeTh?sizeTh.getBoundingClientRect().width:0)-(metaTh?metaTh.getBoundingClientRect().width:0)-NAME_FLOOR;
   const want=Math.ceil(need+parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight));
   // Take the width only where taking it BUYS the single line. Where it
   // does not - a dense 360px column with a failed row in it - the strip

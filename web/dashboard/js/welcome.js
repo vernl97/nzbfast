@@ -688,7 +688,7 @@ function paintQueueFree(){
     // list is what speaks when space actually stops a download.
     let dcls=(fb<25e9||(leftBytes>0&&fb<leftBytes))?'bad':(fb<Math.max(50e9,2*leftBytes)?'warn':'');
     if(dcls==='bad' && !(leftBytes>0)) dcls='warn';
-    qf.className='qstat '+(dcls||'dim')+' mono';
+    qf.className='qstat qstat-btn '+(dcls||'dim')+' mono'+(dcls?' qfree-alert':'');
     // GiB, the unit of every size in this card, so "left" and "free"
     // compare at a glance.
     const gib=b=>fmtMB(b/1048576);
@@ -697,7 +697,7 @@ function paintQueueFree(){
   } else if(lastQ && lastQ.diskspace1!=null){
     const freeGB=parseFloat(lastQ.diskspace1)||0;
     const dcls=freeGB<25?'bad':'';
-    qf.className='qstat '+(dcls||'dim')+' mono';
+    qf.className='qstat qstat-btn '+(dcls||'dim')+' mono'+(dcls?' qfree-alert':'');
     qft.textContent=t('queue.free','{gb} GB free',{gb:freeGB.toFixed(1)})+(dcls?' · '+t('res.lowspace','low space'):'');
     qf.title=t('queue.free.title','Free space on the download disk.');
   } else {

@@ -481,11 +481,13 @@ function drawRes(frac=0){
   ], frac);
   // Four readings, label over value. The swatch is the chart key, so it
   // only shows while the chart does.
-  const stat=(c,k,v,sub)=>`<div><span class="k"><i aria-hidden="true" style="background:${c}"></i>${k}</span>`+
-    `<span class="v">${v}</span>${sub?` <span class="dim">${sub}</span>`:''}</div>`;
+  const ramPct=H.rss_budget>0?Math.min(100,Math.round(100*(H.rss_bytes||0)/H.rss_budget)):0;
+  const ramBar=H.rss_budget>0?`<span class="resbar" aria-hidden="true"><i style="width:${ramPct}%;background:${ramPct>=90?css('--bad'):ramPct>=75?css('--warn'):css('--p1')}"></i></span>`:'';
+  const stat=(c,k,v,sub,extra='')=>`<div><span class="k"><i aria-hidden="true" style="background:${c}"></i>${k}</span>`+
+    `<span class="v">${v}</span>${sub?` <span class="dim">${sub}</span>`:''}${extra}</div>`;
   setHtml('resLegend',
     stat(css('--p5'),'CPU',`${(H.cpu_pct||0).toFixed(0)}%`,'')+
-    stat(css('--p1'),'RAM',fmtBytes(H.rss_bytes||0),H.rss_budget?'/ '+fmtBytes(H.rss_budget)+' '+t('res.budget','budget'):'')+
+    stat(css('--p1'),'RAM',fmtBytes(H.rss_bytes||0),H.rss_budget?'/ '+fmtBytes(H.rss_budget)+' '+t('res.budget','budget'):'',ramBar)+
     stat(css('--p4'),t('res.diskwrite','Disk write'),fmtRate(resHist.dw[resHist.dw.length-1]||0),`${t('res.peak','peak')} ${fmtRate(dwScale)}`)+
     stat(css('--p0'),t('res.net','Net'),fmtRate(resHist.net[resHist.net.length-1]||0),`${t('res.peak','peak')} ${fmtRate(netScale)}`));
 }
@@ -684,6 +686,23 @@ function drawVerifyHealth(slots){
     setHtml('vhsum', unverified>=2 ? unvSum : '');
     return;
   }
+  const totBad=runs.reduce((a,r)=>a+(r.bad_blocks||0),0);
+  const rest=unverified ? ' '+unvSum : '';
+  setHtml('vhsum', (totBad
+    // tn() routes through Intl.PluralRules, so Slavic 'few' (2–4) and
+    // Slovenian 'two' pick the correct catalogue form instead of the
+    // English one/many split the hand-rolled ternary forced.
+    ? '· '+tn('hist.vh.bad', totBad,
+        '{n} bad block across the last {m}', '{n} bad blocks across the last {m}',
+        {m:runs.length})
+    : '· '+t('hist.vh.clean','last {n} downloads verified clean',{n:runs.length}))+rest);
+  // Hide the bar chart when every verified run is clean: a row of 2px green
+  // dashes on a 46px-tall empty canvas says nothing the summary line above it
+  // does not already say.
+  if(totBad===0){
+    cv.parentElement.style.display='none';
+    return;
+  }
   cv.parentElement.style.display='';
   const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
   const bw=w/VH_SLOTS, padB=2, max=Math.max(...runs.map(r=>r.bad_blocks||0),1);
@@ -697,20 +716,5 @@ function drawVerifyHealth(slots){
     ctx.fillRect(w-(runs.length-i)*bw+1.5, h-padB-bh, Math.max(2,bw-3), bh);
   });
   ctx.globalAlpha=1;
-  const totBad=runs.reduce((a,r)=>a+(r.bad_blocks||0),0);
-  // The count in this sentence is now the number of downloads that were
-  // actually CHECKED, and the downloads nothing could check are named
-  // separately rather than folded in as clean ones. "Last 40 downloads
-  // verified clean" over a run of par2-less posts was a claim no
-  // verifier had ever made.
-  const rest=unverified ? ' '+unvSum : '';
-  setHtml('vhsum', (totBad
-    // tn() routes through Intl.PluralRules, so Slavic 'few' (2–4) and
-    // Slovenian 'two' pick the correct catalogue form instead of the
-    // English one/many split the hand-rolled ternary forced.
-    ? '· '+tn('hist.vh.bad', totBad,
-        '{n} bad block across the last {m}', '{n} bad blocks across the last {m}',
-        {m:runs.length})
-    : '· '+t('hist.vh.clean','last {n} downloads verified clean',{n:runs.length}))+rest);
 }
 

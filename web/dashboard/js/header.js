@@ -310,6 +310,7 @@ function moreMenu(e){
   if(!document.body.classList.contains('in-settings'))
     rows.push(['layout.mode.open','Customise layout',"openCardMgr()"]);
   rows.push(sndOn?['hdr.menu.mute','Mute sounds',"toggleSounds()"]:['hdr.menu.unmute','Unmute sounds',"toggleSounds()"]);
+  rows.push(null,['hdr.manual.title','User manual',"window.open(manualUrl(''),'_blank','noopener')"]);
   return openPillMenu(e,t('hdr.more','More'),rows);
 }
 // Phones: the nav collapses into this menu, same destinations and order.
@@ -473,6 +474,7 @@ async function tick(){
       const kp=document.getElementById('statusPill');
       kp.textContent=t('status.keyneeded','API key needed');
       kp.className='pill stale';
+      kp.style.display='';
       setHtml('active',
         `<span class="bad">${esc(t('status.keyneeded','API key needed'))}</span> `
         +`<span class="dim">${esc(t('key.needed','This daemon needs its API key before the dashboard can show anything. Settings > Security has it on the machine running nzbfast.'))}</span> `
@@ -559,24 +561,21 @@ async function tick(){
     pill.title = pstore ? storageEvidence(q.storage_pause)
       : pforce ? forcePillTitle(q)
       : '';
+    const held = visibleHold(q) && !busy;
+    const showPill = paused || held || !!tailNow || !!postWord;
     pill.textContent = paused? t('status.paused','paused')+(
         pstore? ` · ${t('queue.storage.reason','output storage is not keeping up')}`
         : pwhen? ` · ${t('status.paused.sched','by your schedule until {t}',{t:pwhen})}`
         : psched? ` · ${t('status.paused.sched.open','by your schedule')}`
         : pmin? ` · ${t('status.minleft','{n}m left',{n:pmin})}` : '')
         + (pforce? ` · ${t('status.paused.force','forced downloads keep running')}` : '')
-      : (visibleHold(q) && !busy ? t('status.held','held')
+      : (held ? t('status.held','held')
       : tailNow ? tStatus(tailNow.status)
       : postWord ? tStatus(postWord)
       : tStatus(downloading?'Downloading':'Idle'));
-    // Dot colour is the on/off/neutral story (ruled 30 Aug 2026): green
-    // while work is on the wire, red when the queue is paused (off - a
-    // schedule or storage pause is off too, and red doubly fits a drive
-    // that cannot keep up), dim when merely idle or held (nothing wrong,
-    // just nothing running). An unreachable daemon is painted `down` (red)
-    // in the catch below. Work in progress gets the pulsing dot; a still
-    // green one beside "Extracting" would read as an unpack that stopped.
     pill.className = 'pill' + (paused?' off':busy?' live':' stale');
+    pill.style.display = showPill ? '' : 'none';
+    if(!showPill) pill.removeAttribute('aria-label');
     paintPauseBtn();
     const pnb=document.getElementById('pauseNowBtn');
     if(pnb) pnb.style.display = (downloading && !paused) ? '' : 'none';
@@ -822,19 +821,6 @@ async function tick(){
 
     document.getElementById('qcount').textContent=qCount(q)
       ?`${tn('queue.count',qCount(q),'{n} item','{n} items')}${runLeft>0&&mbps>0?` · ${t('queue.timeleft','{t} left',{t:fmtEta(queueEtaSecs(q,runLeft,mbps))})}`:''}`:'';
-    // SABnzbd's third cell: the queue's time left as h:mm:ss while the line
-    // is working through it. Any other state keeps its word (paused, idle,
-    // verifying...), which the cell's aria-label carries when the clock
-    // is up so a screen reader still hears what the queue is doing.
-    { const pe=document.getElementById('statusPill');
-      const secs = (!paused && downloading && !tailNow && !postWord && runLeft>0 && mbps>0)
-        ? queueEtaSecs(q,runLeft,mbps) : 0;
-      if(pe) pe.classList.toggle('eta', !!(isFinite(secs) && secs>0));
-      if(pe && isFinite(secs) && secs>0){
-        pe.setAttribute('aria-label',pe.textContent);
-        const n=Math.round(secs), h=Math.floor(n/3600), m=Math.floor(n%3600/60), x=n%60;
-        pe.textContent=h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');
-      } else if(pe) pe.removeAttribute('aria-label'); }
     lastQ=q; lastStats=st; lastMbps=mbps;
     // Per-job server contribution baseline: snapshot the cumulative
     // per-server byte counters when a job goes active; the drawer shows
@@ -939,7 +925,7 @@ async function tick(){
     // menu of requests that cannot be made - the class was referenced there
     // but never actually set, so both had been dead until now.
     { const dp=document.getElementById('statusPill');
-      dp.textContent=t('status.unreachable','unreachable'); dp.className='pill down'; }
+      dp.textContent=t('status.unreachable','unreachable'); dp.className='pill down'; dp.style.display=''; }
     // "daemon unreachable" and then nothing: the page IS still polling
     // (every PERIOD seconds, and it recovers by itself the moment the
     // daemon answers), but it never said so, and a stopped-looking page

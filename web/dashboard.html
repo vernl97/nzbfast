@@ -112,7 +112,6 @@ __NZBFAST_UI_SIGNOUT__
        boot script decides and relabels it. -->
   <a href="/wall" class="pill u-td-none" id="navWall" data-i18n-title="hdr.wall.title" title="Poster wall"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wall"/></svg> <span data-i18n="hdr.wall" id="navWallLbl">wall</span></a>
   <a href="#" class="pill u-td-none" id="setPill" data-i18n-title="hdr.settings.title" title="Settings" onclick="return setView('settings')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg> <span data-i18n="hdr.settings">settings</span></a>
-  <a href="/manual" target="_blank" class="pill u-td-none" data-i18n-title="hdr.manual.title" title="User manual"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-manual"/></svg> <span data-i18n="hdr.manual">manual</span></a>
   <!-- TODO 19 (public request #4): only when a login form is configured
        AND this browser is signed in. Hidden by default, revealed by
        signOutSync() once get_config answers - a sign-out control on an
@@ -160,6 +159,7 @@ __NZBFAST_UI_SIGNOUT__
        renderBusyChips; empty span costs nothing when the daemon is
        doing nothing in the background. -->
   <span id="busyChips" style="display:contents"></span>
+  <span class="pill live" id="statusPill" role="status" data-i18n="status.connecting">connecting</span>
   <span class="hdr-speed" id="hdrSpeed" oncontextmenu="return hdrSpeedMenu(event)">
     <span class="hdr-spark" id="hdrSpark"></span>
     <span class="spd-pill" id="spdPill">
@@ -173,16 +173,14 @@ __NZBFAST_UI_SIGNOUT__
       </span>
     </span>
   </span>
-  <!-- Queue control, SABnzbd-style: icon button (pause / resume), caret
-       menu (pause now, timed pauses, online/offline), then the read-only
-       cell: time left as h:mm:ss, or the queue's state word. -->
+  <!-- Queue control: icon button (pause / resume) and caret menu
+       (pause now, timed pauses, online/offline). -->
   <span class="qsplit" id="qSplit">
     <button type="button" class="ghost iconbtn" id="pauseBtn" onclick="togglePause()"
       data-i18n-title="hdr.pause.title" aria-label="Pause" title="Pause - lets in-flight article downloads finish, then stops. Whatever is already on disk is kept, and a paused download keeps its place for as long as you like."><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"/></svg></button>
     <button type="button" class="qsplit-btn" id="qMenuBtn" aria-haspopup="menu"
       onclick="queueMenu(event)" data-i18n-title="chip.q.label" title="Queue controls"
       aria-label="Queue controls"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-caret"/></svg></button>
-    <span class="pill live" id="statusPill" role="status" data-i18n="status.connecting">connecting</span>
   </span>
   <!-- Customise layout: the dashboard's own door, so it shows only there
        (not in Settings, not on Usage & System). Icon-only; the label stays
@@ -207,7 +205,7 @@ __NZBFAST_UI_SIGNOUT__
        neither. On phones CSS lifts it onto the logo row. -->
   <button type="button" class="ghost hdr-add" id="addNzbBtn" data-i18n-title="queue.add.title"
     title="Choose an .nzb file to download - dropping one anywhere on this page works too"
-    data-i18n="queue.add">+ Add NZB…</button>
+    data-i18n="queue.add">+ Add NZB</button>
 </header>
 <div id="finishbar"></div>
 <!-- A provider rejecting the sign-in right now (paintProvNotice). Live
@@ -354,7 +352,7 @@ __NZBFAST_UI_SIGNOUT__
 <span class="qstats" id="qstats">
   <button type="button" class="qstat qstat-btn dim mono" id="qleft" onclick="toggleBurnChart()" aria-expanded="false"
     title="What is still to download across the whole queue - click to show or hide the burn-down chart"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg><span id="qleftTxt"></span><svg class="ic burnchev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
-  <span class="qstat dim mono" id="qfree"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drive"/></svg><span id="qfreeTxt"></span></span>
+  <button type="button" class="qstat qstat-btn dim mono" id="qfree" onclick="goSetting('disk')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drive"/></svg><span id="qfreeTxt"></span></button>
   <!-- GitHub #97: search the WHOLE queue, not the page on screen. -->
   <input id="qSearch" class="mini" type="search" data-i18n-placeholder="queue.search" placeholder="search queue…" aria-label="search queue…"
     oninput="setQSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';setQSearch('')}"
@@ -445,7 +443,7 @@ __NZBFAST_UI_SIGNOUT__
   <button class="ghost mini" data-snd="remove" onclick="hBulkDeleteFiles()" data-i18n-title="sel.hfiles.title" title="Remove the selected entries AND delete their downloaded files from disk" data-i18n="sel.delfiles">Remove + delete files</button>
   <button class="ghost mini" onclick="selClear('h')" data-i18n="sel.clear">Clear selection</button>
 </div>
-  <div class="cardscroll"><table id="hist"><thead><tr><th class="selcol"><button type="button" class="selcheck" id="hSelAll" onclick="selAllToggle('h')" aria-pressed="false" data-i18n-title="sel.h.all" title="Select every history entry listed" aria-label="Select every history entry listed"></button></th><th data-i18n="col.name">Name</th><th class="hsize" data-i18n="col.size">Size</th><th class="hacts"></th></tr></thead><tbody></tbody></table>
+  <div class="cardscroll"><table id="hist"><thead><tr><th class="selcol"><button type="button" class="selcheck" id="hSelAll" onclick="selAllToggle('h')" aria-pressed="false" data-i18n-title="sel.h.all" title="Select every history entry listed" aria-label="Select every history entry listed"></button></th><th data-i18n="col.name">Name</th><th class="hsize numcol" data-i18n="col.size">Size</th><th class="hmeta" data-i18n="col.finished">Finished</th><th class="hacts"></th></tr></thead><tbody></tbody></table>
   <div class="u-mt-6px" id="histMore"></div></div>
   <div class="cardgrip" id="histGrip" data-card="histCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>

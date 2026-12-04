@@ -95,8 +95,8 @@ tbody tr:hover{background:var(--surface-2)}
    not be reached or fired from a keyboard at all. Now it is a button
    that keeps every one of those looks. */
 .idlepick{background:none;border:0;padding:0;font:inherit;color:var(--dim);
-  cursor:pointer;text-decoration:underline dotted;text-align:start}
-.idlepick:hover{color:var(--fg)}
+  cursor:pointer;text-decoration:none;text-align:start;transition:color .14s ease}
+.idlepick:hover{color:var(--fg);text-decoration:underline;text-underline-offset:3px}
 .nowrap{white-space:nowrap}
 input.search{flex:1;padding:8px 12px;border-radius:var(--radius-sm);border:1px solid var(--line);
   background:var(--surface-2);color:var(--fg);font-size:var(--fs-md)}

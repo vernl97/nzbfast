@@ -88,6 +88,11 @@ button.qstat-btn:hover,button.qstat-btn:focus-visible{color:var(--fg);background
 button.qstat-btn.burn-on{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
 button.qstat-btn .burnchev{width:12px;height:12px;opacity:.65;transition:transform .16s ease}
 button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
+button.qstat-btn.qfree-alert{padding:2px 8px;margin:-2px 0;border-radius:var(--radius-pill);font-weight:550}
+button.qstat-btn.qfree-alert.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent);border-color:color-mix(in srgb,var(--warn) 38%,transparent)}
+button.qstat-btn.qfree-alert.warn:hover,button.qstat-btn.qfree-alert.warn:focus-visible{color:var(--warn);background:color-mix(in srgb,var(--warn) 22%,transparent);border-color:color-mix(in srgb,var(--warn) 58%,transparent)}
+button.qstat-btn.qfree-alert.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent);border-color:color-mix(in srgb,var(--bad) 38%,transparent)}
+button.qstat-btn.qfree-alert.bad:hover,button.qstat-btn.qfree-alert.bad:focus-visible{color:var(--bad);background:color-mix(in srgb,var(--bad) 22%,transparent);border-color:color-mix(in srgb,var(--bad) 58%,transparent)}
 .qstats button.ghost{margin:0;height:26px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center}
 .qstats #qSearch{margin:0;height:26px;padding:2px 8px;font-size:var(--fs-sm);font-weight:400;
   text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
@@ -108,6 +113,7 @@ body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
 /* Usage & System reads top to bottom whatever order the cards sit in the
    DOM (both carry a saved Downloads-era position): what is wrong, the
    providers, then this machine. */
+#dashview[data-dashtab="system"]{max-width:1120px}
 #dashview[data-dashtab="system"] #sysAlert{order:0}
 #dashview[data-dashtab="system"] #provcard{order:1}
 #dashview[data-dashtab="system"] #rescard{order:2}
@@ -129,12 +135,12 @@ body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
   background:transparent;color:var(--dim);font-size:17px;line-height:1;cursor:pointer}
 .pqnote .sa-x:hover,.pqnote .sa-x:focus-visible{color:var(--fg);background:var(--surface-2)}
 /* Usage: three totals, then the fortnight as bars beside them. */
-.usetop{display:flex;align-items:flex-end;gap:12px 40px;flex-wrap:wrap;margin:2px 0 14px}
+.usetop{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 32px;flex-wrap:wrap;margin:2px 0 14px}
 .usetot{display:flex;gap:32px;flex:none}
 .usetot .ut{display:flex;flex-direction:column;gap:2px}
 .usetot .k{color:var(--dim);font-size:var(--fs-sm)}
 .usetot .v{font-size:var(--fs-xl);font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.usetop .usechart{flex:1 1 280px;height:56px;max-width:560px;margin-inline-start:auto}
+.usetop .usechart{flex:1 1 280px;height:56px;max-width:520px;margin-inline-start:auto}
 /* Folded detail: provider quality by post age, benchmark history. */
 details.pqmore,details.benchmore{margin-top:10px;font-size:var(--fs-sm)}
 details.pqmore>summary,details.benchmore>summary{cursor:pointer;color:var(--dim);width:max-content;max-width:100%}
@@ -148,8 +154,10 @@ details.pqmore[open]>summary,details.benchmore[open]>summary{margin-bottom:6px}
 .resstats .k{flex:1 1 100%;display:flex;align-items:center;gap:6px;color:var(--dim);font-size:var(--fs-sm)}
 .resstats .k i{width:8px;height:8px;border-radius:var(--radius-sm);display:inline-block}
 #rescard.is-idle .resstats .k i{display:none}
-.resstats .v{font-size:var(--fs-md)}
+.resstats .v{font-size:var(--fs-xl);font-weight:600;letter-spacing:-.01em;line-height:1.2}
 .resstats .dim{font-size:var(--fs-sm)}
+.resbar{flex:1 1 100%;height:3px;border-radius:var(--radius-pill);background:var(--line);margin-top:6px;max-width:180px;overflow:hidden}
+.resbar>i{display:block;height:100%;border-radius:var(--radius-pill);transition:width .25s ease,background-color .25s ease}
 .benchhd{display:flex;align-items:center;gap:12px;margin:18px 0 6px;padding-top:14px;border-top:1px solid var(--line);font-size:var(--fs-md);font-weight:600}
 .benchhd .h3tools{float:none;margin:0 0 0 auto;font-weight:400}
 .benchlast{font-size:var(--fs-md)}
@@ -599,6 +607,7 @@ body.dense #idx th:first-child{width:52%}
    These were th:nth-child(2){width:55%}, which sizes whichever column
    was last dragged into second place rather than the name. */
 body.dense #hist th.hsize{width:86px}
+body.dense #hist th.hmeta{width:170px}
 body.dense #hist th.hacts{width:var(--hactw,132px)}
 body.dense .hero{align-items:center;gap:14px}
 body.dense .hero>div:first-child{width:auto;display:flex;align-items:baseline;gap:8px}

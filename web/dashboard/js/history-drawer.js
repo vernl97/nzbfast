@@ -439,7 +439,7 @@ async function toggleHistRow(tr){
   }
   const d=document.createElement('tr');
   d.className='drawer';
-  d.innerHTML=`<td colspan="4"><dl class="histdet">${
+  d.innerHTML=`<td colspan="5"><dl class="histdet">${
     rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl></td>`;
   tr.classList.add('open');
   tr.after(d);

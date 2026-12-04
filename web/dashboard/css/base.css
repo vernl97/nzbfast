@@ -102,7 +102,9 @@ header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wra
    the settings rail can park beneath it. */
 @media(min-width:641px){
   header{position:sticky;top:var(--tbh,0px);z-index:60;background:var(--page,var(--bg));
-    margin-top:-22px;padding:22px 0 8px;margin-bottom:8px}
+    border-bottom:1px solid var(--line);
+    margin-top:-22px;padding:16px 0 10px;margin-bottom:16px}
+  header h1{margin-inline-end:12px}
   .setrail{top:calc(var(--hdrh,0px) + var(--tbh,0px) + 14px)}
 }
 /* The four nav pills travel together, so a narrow header moves the whole
@@ -217,14 +219,19 @@ header .nav a.pill{background:none;border:0;border-bottom:2px solid transparent;
   padding:5px 1px 4px;color:var(--dim);font-weight:550}
 header .nav a.pill:hover{background:none;color:var(--fg);border-bottom-color:var(--line)}
 header .nav a.pill.on{background:none;color:var(--fg);border-bottom-color:var(--acc)}
-/* Unified queue status + pause/menu split pill in the header. */
+@media(min-width:641px){
+  header .nav{align-self:stretch;align-items:stretch}
+  header .nav a.pill{display:inline-flex;align-items:center;gap:5px;padding:0 1px 10px;margin-bottom:-11px}
+}
+/* Unified queue pause split-button + borderless status indicator in the header. */
 .qsplit{display:inline-flex;align-items:stretch;flex:none}
 .qsplit #pauseBtn{border-start-end-radius:0;border-end-end-radius:0;margin:0}
-.qsplit #statusPill{border-radius:0 var(--radius-pill) var(--radius-pill) 0;margin:0 0 0 -1px;
-  min-width:96px;text-align:center;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;justify-content:center}
-.qsplit #statusPill::before{display:none}
-/* The clock reads like the speed figure beside it: same size, weight and ink. */
-.qsplit #statusPill.eta{font-size:var(--fs-md);font-weight:650;line-height:1;letter-spacing:-.01em;color:var(--fg)}
+.qsplit #qMenuBtn{border-start-end-radius:var(--radius-sm);border-end-end-radius:var(--radius-sm)}
+header #statusPill{margin:0;margin-inline-end:4px;border:0;border-radius:0;
+  background:transparent;color:var(--dim);
+  min-width:0;padding:0 2px;font-variant-numeric:tabular-nums;
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+header #statusPill::before{margin-inline-end:0}
 .qsplit-btn{display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--ctl-line);border-radius:0;
   margin-inline-start:-1px;padding:4px 8px;font:inherit;font-size:var(--fs-sm);line-height:inherit;cursor:pointer}
@@ -255,16 +262,16 @@ body.speed-in-bar #heroCard .hero{gap:12px}
 .hdr-spark{position:relative;width:148px;height:100%;flex:0 1 148px;min-width:72px;overflow:hidden;
   background:color-mix(in srgb,var(--bg) 42%,var(--surface));border-inline-end:1px solid var(--ctl-line)}
 .hdr-spark>canvas{display:block;width:100%;height:100%}
-/* Idle: no input-like box; a faint dashed zero line reads as a quiet live meter. */
-.hdr-speed.idle{border-color:transparent;background:transparent}
-.hdr-speed.idle .hdr-spark{background-color:transparent;border-inline-end-color:transparent;
-  background-image:repeating-linear-gradient(90deg,var(--ctl-line) 0 4px,transparent 4px 8px);
-  background-size:100% 1px;background-repeat:no-repeat;background-position:0 calc(100% - 3px);flex-basis:96px;width:96px}
-.hdr-speed.idle .hdr-spark>canvas{opacity:0}
-/* Status pill doubles as the pause/resume button: show the action glyph. */
+/* Idle: no input-like box, no empty sparkline stub, and a framed speed-limit control. */
+.hdr-speed.idle{border-color:transparent;background:transparent;overflow:visible}
+.hdr-speed.idle .hdr-spark{display:none}
+.hdr-speed.idle .spd-main{padding:0 4px 0 0}
+.hdr-speed.idle .spd-drop{border:1px solid var(--ctl-line);border-radius:var(--radius-sm);background:var(--ctl-bg);margin-inline-start:4px}
+.hdr-speed.idle .spd-drop:hover{background:var(--ctl-bg-hi);border-color:var(--ctl-line-hi);color:var(--fg)}
+/* Status pill is read-only status text. */
 #statusPill{cursor:default}
 /* Title Case for top-level nav pills (labels are lowercase in i18n). */
-#navDash,#navSystem,#navWall,#setPill,header a[href="/manual"]{text-transform:capitalize}
+#navDash,#navSystem,#navWall,#setPill{text-transform:capitalize}
 .spd-pill{display:inline-flex;align-items:stretch;height:100%;border:0;
   border-radius:0;background:transparent;color:var(--fg);overflow:hidden;flex:none}
 .spd-pill.is-paused .spd-slot{color:var(--dim)}
@@ -296,8 +303,9 @@ body.paused .hero .num,body.paused #speed,body.paused #speedChart{opacity:.5}
    the pause-all hotkey). Filled amber rather than the outline-only
    `button.warn` look, so it reads as a STATE the page is in and not as
    one more warning action. */
-body.paused #pauseBtn,body.paused .qsplit #statusPill,body.paused .qsplit .qsplit-btn{color:var(--warn);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,transparent)}
-body.paused #pauseBtn:hover,body.paused .qsplit #statusPill:hover,body.paused .qsplit .qsplit-btn:hover{background:color-mix(in srgb,var(--warn) 30%,transparent)}
+body.paused #pauseBtn,body.paused .qsplit .qsplit-btn{color:var(--warn);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,transparent)}
+body.paused #statusPill{color:var(--warn);background:transparent;border-color:transparent}
+body.paused #pauseBtn:hover,body.paused .qsplit .qsplit-btn:hover{background:color-mix(in srgb,var(--warn) 30%,transparent)}
 #tip{position:fixed;pointer-events:none;background:var(--surface-2);border:1px solid var(--line);
   border-radius:var(--radius-sm);padding:5px 9px;font-size:var(--fs-sm);font-variant-numeric:tabular-nums;
   box-shadow:0 3px 10px rgba(0,0,0,.3);opacity:0;transition:opacity .1s;z-index:9}
@@ -404,6 +412,6 @@ button.warn:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
       colour and fill carry the state instead. */
 html{scrollbar-gutter:stable}
 body{font-variant-numeric:tabular-nums}
-body.paused #pauseBtn,body.paused .qsplit #statusPill,body.paused .qsplit .qsplit-btn{font-weight:inherit}
+body.paused #pauseBtn,body.paused #statusPill,body.paused .qsplit .qsplit-btn{font-weight:inherit}
 /* Reserve the line for text slots that fill in after load. */
 .keyerr,.addest{min-height:1.4em}

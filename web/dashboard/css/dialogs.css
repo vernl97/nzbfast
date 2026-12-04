@@ -261,7 +261,8 @@
    holding a percentage are all ignored, and the column silently falls
    back to an even share of the leftover (measured 19 Aug). */
 #hist{table-layout:fixed}
-#hist th.hsize{width:240px}
+#hist th.hsize,#hist td.hsize{width:100px;text-align:end;font-variant-numeric:tabular-nums}
+#hist th.hmeta{width:250px}
 #hist th.hacts{width:var(--hactw,150px)}
 /* The ellipsis is on .nmtxt; this is the backstop for everything else
    in the cell, clipped at its own column rather than painted over the
