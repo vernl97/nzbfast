@@ -172,18 +172,18 @@ function updateSysSummary(H, servers, srefs, agg){
     if(servers.length===1){
       const sv=servers[0];
       const host=provName(sv.host);
-      const pct=sv.completion_pct!=null?` · ${esc(t('prov.completion','{pct} complete',{pct:(sv.completion_pct>=99.95?'100':num(sv.completion_pct,1))+'%'}))}`:'';
+      const pct=sv.completion_pct!=null?` ${esc(t('prov.completion','{pct} complete',{pct:(sv.completion_pct>=99.95?'100':num(sv.completion_pct,1))+'%'}))}`:'';
       const mx=effectiveServerMax(sv);
       const detail=connText(sv.idle?0:sv.connected, mx, srvMax[sv.host]||0);
       parts.push(`${host} (${detail}${pct})`);
     } else {
-      parts.push(tn('prov.backbones',servers.length,'{n} backbone','{n} backbones')+(agg>0?` · ${fmtRate(agg)}`:''));
+      parts.push(tn('prov.backbones',servers.length,'{n} backbone','{n} backbones')+(agg>0?` ${fmtRate(agg)}`:''));
     }
   }
   if(srefs && srefs.length){
     parts.push(`<span class="bad">${esc(t('prov.stat.rejected','sign-in rejected'))}</span>`);
   }
-  setHtml(sum, parts.map((p,i)=>i===0?p:` · ${p}`).join(''));
+  setHtml(sum, parts.map((p,i)=>i===0?p:`<span class="syssep"></span>${p}`).join(''));
 }
 function setDashTab(tab){
   const dash=document.getElementById('dashview');
@@ -1266,6 +1266,7 @@ function moveCard(c, dir){
   return true;
 }
 function placeSysBar(){
+  return;   // the line lives in the page footer now, not among the cards
   const dash=document.getElementById('dashview'), sysBar=document.getElementById('sysBar'), bar=document.getElementById('hiddenBar');
   if(!dash||!sysBar) return;
   const anchor=[...dash.children].find(c=>c.id==='rescard'||c.id==='provcard')||bar;

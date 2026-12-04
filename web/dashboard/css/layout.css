@@ -103,7 +103,6 @@ button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
 #dashview[data-dashtab="system"] #histCard,
 #dashview[data-dashtab="system"] #browseCard,
 #dashview[data-dashtab="system"] #watchCard,
-#dashview[data-dashtab="system"] #sysBar,
 #dashview[data-dashtab="system"] #layoutTip,
 #dashview[data-dashtab="system"] #layoutBar,
 #dashview[data-dashtab="system"] #hiddenBar{display:none!important}
@@ -541,7 +540,6 @@ body.dense #dashview{display:grid;grid-template-columns:repeat(auto-fill,minmax(
 body.dense #dashview>*{margin:0 0 10px}
 body.dense #dashview>#welcomeCard,body.dense #dashview>#heroTiles,
 body.dense #dashview>#queueCard,
-body.dense #dashview>#sysBar,
 body.dense #dashview>#layoutTip,body.dense #dashview>#layoutBar,
 body.dense #dashview>#hiddenBar{grid-column:1/-1}
 /* The headline: hero holds both rate and KPI strip on one row. */
@@ -764,3 +762,21 @@ button.whychip:hover .ic,button.whychip:focus-visible .ic{opacity:1}
 .srv .util{font-size:var(--fs-xs);color:var(--dim);margin-inline-start:6px}
 .srv .gb{text-align:end;color:var(--dim);font-variant-numeric:tabular-nums}
 .srv .gb small{font-size:var(--fs-xs);opacity:.8}
+
+/* The resources line shares the bottom line of the page with the version. */
+.dashfoot{display:flex;align-items:center;gap:16px}
+.dashfoot #sysBar{flex:0 1 auto;min-width:0}
+.dashfoot .sysbar{width:auto;padding-inline:0}
+.dashfoot .sysbar .syssum{flex:0 1 auto}
+.dashfoot .v{margin-inline-start:auto}
+.dashfoot .v{flex:none}
+#dashview[data-dashtab="system"]~.dashfoot #sysBar{visibility:hidden}
+/* The footer line rides the bottom of the window on a short page; on a long
+   one it simply follows the content. */
+.wrap{min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column}
+.wrap>.dashfoot{margin-top:auto;padding-top:18px}
+/* The footer is the last thing on the page: no extra 40px under it. */
+.wrap{padding-bottom:8px}
+.wrap>.dashfoot{padding-bottom:0}
+.syssep{display:inline-block;width:14px}
+.dashfoot .sysbar .syschev{display:none}

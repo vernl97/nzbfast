@@ -152,7 +152,14 @@ select.ctl:focus{outline:1px solid var(--acc)}
 /* Empty-state polish for Queue and History. */
 #queueCard.is-empty #queue thead,#histCard.is-empty #hist thead{display:none}
 #queueCard.is-empty #qSearch,#histCard.is-empty #histFilter,#histCard.is-empty #histSearch{display:none}
-#queueCard.is-empty #queue td,#histCard.is-empty #hist td{border:0;padding:4px 2px}
+#queueCard.is-empty #queue td,#histCard.is-empty #hist td{border:0;padding:4px 0}
+/* Both empty cards read the same: heading, 8px, message flush with it. The
+   queue's 26px stats float otherwise made its heading line taller than
+   History's, so take them out of the flow. */
+#queueCard.is-empty{position:relative;padding:12px 2px}
+#queueCard.is-empty h3{margin:0 0 8px}
+#queueCard.is-empty .qstats{position:absolute;float:none;margin:0;inset-inline-end:2px;top:12px}
+#queueCard.is-empty .cardgrip{display:none}
 /* A list's one-line message (empty queue, empty history, no search
    match) is read like the names it stands in for, so it stays at body
    size: the compact density and the phone table both drop rows to 12px,
@@ -163,8 +170,8 @@ select.ctl:focus{outline:1px solid var(--acc)}
 /* baseline, not center: the scroller below carries a few px of empty
    space under its table, so centring the two boxes left the sentence
    riding higher than the title beside it. */
-#histCard.is-empty{display:flex;flex-direction:row;align-items:baseline;gap:14px;padding:12px 2px}
-#histCard.is-empty h3{margin:0;flex:none}
+#histCard.is-empty{padding:12px 2px}
+#histCard.is-empty h3{margin:0 0 8px}
 /* ...and the cell must be baseline too: a middle-aligned cell gives the
    table no text baseline to offer the row above. */
 #histCard.is-empty #hist td{vertical-align:baseline}
@@ -172,7 +179,7 @@ select.ctl:focus{outline:1px solid var(--acc)}
    on an empty card it sat the line off centre, and under a short list
    it was 6px of nothing added to the gap before the next section. */
 #histMore:empty,#queueMore:empty{display:none}
-#histCard.is-empty .cardscroll{flex:1;min-width:0;overflow:visible}
+#histCard.is-empty .cardscroll{overflow:visible}
 #histCard.is-empty .cardgrip{display:none}
 /* Nothing in it to click, so nothing answers the pointer: the row-hover
    tint turned the one line of text into a grey box that read as a search

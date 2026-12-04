@@ -531,14 +531,6 @@ __NZBFAST_UI_SIGNOUT__
   <div class="cardgrip" data-card="watchCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
 
-<div id="sysBar" style="display:none">
-  <button type="button" id="sysToggle" class="sysbar" onclick="goDash('system')">
-    <span class="systitle"><span data-i18n="res.title">Resources</span> &amp; <span data-i18n="prov.title">Providers</span></span>
-    <span class="syssum dim" id="sysSummary"></span>
-    <svg class="ic syschev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg>
-  </button>
-</div>
-
 <div class="card half" id="rescard" style="display:none" data-fixedh="chart">
   <h3 data-i18n="res.title">Resources</h3>
   <div class="legend" id="resLegend"></div>
@@ -1924,7 +1916,15 @@ __NZBFAST_UI_SIGNOUT__
   </div><!-- /setmain -->
 </div><!-- /setshell -->
 </div><!-- /settingsview -->
-<footer class="dashfoot"><span class="v" id="ver" role="button" tabindex="0"
+<footer class="dashfoot">
+<div id="sysBar" style="display:none">
+  <button type="button" id="sysToggle" class="sysbar" onclick="goDash('system')" aria-label="Resources &amp; Providers">
+    <span class="systitle" hidden><span data-i18n="res.title">Resources</span> &amp; <span data-i18n="prov.title">Providers</span></span>
+    <span class="syssum dim" id="sysSummary"></span>
+    <svg class="ic syschev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </button>
+</div>
+<span class="v" id="ver" role="button" tabindex="0"
   data-i18n-title="hdr.ver.title" title="Check for updates" aria-label="Check for updates"
   onclick="jumpToUpdates()"
   onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();jumpToUpdates()}"></span></footer>
