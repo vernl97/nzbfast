@@ -817,3 +817,8 @@ button.whychip:hover .ic,button.whychip:focus-visible .ic{opacity:1}
 .syssep{display:inline-block;width:14px}
 .dashfoot .sysbar .syschev{opacity:0;transition:opacity .14s ease}
 .dashfoot .sysbar:hover .syschev,.dashfoot .sysbar:focus-visible .syschev{opacity:.85}
+
+/* Hold banner: sentence and its action button share one centred row
+   (inline display:none in the markup still hides it; JS clears it to ''). */
+#qspace{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#qspace>button{margin:0 !important}
