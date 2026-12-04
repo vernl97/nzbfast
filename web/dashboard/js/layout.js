@@ -136,7 +136,7 @@ function hdrSpeedMenu(e){
 }
 // The cards that live on the Usage & System page rather than Downloads.
 function isSysCardId(id){
-  return id==='rescard'||id==='provcard'||id==='usageCard'||id==='qualCard'||id==='setupCard'||id==='benchCard';
+  return id==='rescard'||id==='provcard';
 }
 // One provider has one name and one connection figure everywhere.
 // provName drops a port and the news./reader. prefix, so
@@ -820,7 +820,7 @@ function systemHidden(c){
   // §129 4c: the cards that can only read zero until a job has run.
   // (#tiles is on that CSS rule too but is not a .card, so it never
   // reaches any of this.)
-  if(b.contains('nojobs') && (c.id==='usageCard' || c.id==='pipecard')) return true;
+  if(b.contains('nojobs') && c.id==='pipecard') return true;
   // And the cards that ship display:none and are turned on by a tick
   // with something to put in them - #rescard, #pipecard, #provcard. The
   // inline style IS the state here (the tick writes it), so reading it

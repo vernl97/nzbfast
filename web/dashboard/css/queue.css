@@ -197,7 +197,7 @@ select.ctl:focus{outline:1px solid var(--acc)}
    widest cell). */
 #queue th.numcol,#queue td.numcol{min-width:6.6em}
 #queue th.numcol:nth-child(4),#queue td.numcol:nth-child(4){min-width:5.4em}
-#queue th.numcol,#queue td.numcol,#usageTbl th:not(:first-child),#usageTbl td:not(:first-child){text-align:end;font-variant-numeric:tabular-nums}
+#queue th.numcol,#queue td.numcol{text-align:end;font-variant-numeric:tabular-nums}
 #queue tbody tr.qrow{transition:background .1s ease}
 #queue tbody tr.qrow:hover{background:color-mix(in srgb,var(--acc) 5%,var(--surface-2))}
 #queue button.mini.qact-primary{color:var(--fg);border-color:color-mix(in srgb,var(--fg) 22%,var(--line))}
@@ -372,3 +372,8 @@ button.hlp{background:transparent;padding:0;font-weight:600;transition:filter .1
 #queue tbody tr.qrow.is-sel>td,#hist tbody tr.item.is-sel>td{background:color-mix(in srgb,var(--acc) 9%,transparent)}
 #queue tbody tr.qrow.is-sel:hover>td,#hist tbody tr.item.is-sel:hover>td{background:color-mix(in srgb,var(--acc) 13%,transparent)}
 #qSelBtn[aria-pressed=true],#hSelBtn[aria-pressed=true]{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,var(--line));background:color-mix(in srgb,var(--acc) 10%,transparent)}
+
+/* No column header row on the queue: the rows speak for themselves. */
+/* Collapsed, not display:none: the th cells still carry the column widths. */
+#queue>thead th{height:0;padding-top:0;padding-bottom:0;border:0;font-size:0;line-height:0;overflow:hidden;visibility:hidden}
+#queue>thead .selcheck,#queue>thead .colrs{display:none}

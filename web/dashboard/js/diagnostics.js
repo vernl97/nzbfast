@@ -63,6 +63,37 @@ async function exportLog(){
 
 // M18b data usage: per-provider GB over today / 7 / 30 days.
 function fmtGB(b){ return b>=1e12 ? num(b/1e12,2)+' '+unit('TB') : b>=1e9 ? num(b/1e9,2)+' '+unit('GB') : num(b/1e6,1)+' '+unit('MB'); }
+// Sizes on Usage & System read to three figures: 172 GB, 1.36 TB. Two
+// decimals on a figure in the hundreds was precision nobody reads.
+function fmtUse(b){
+  const sig=v=>num(v, v>=100?0:v>=10?1:2);
+  return b>=1e12 ? sig(b/1e12)+' '+unit('TB') : b>=1e9 ? sig(b/1e9)+' '+unit('GB') : sig(b/1e6)+' '+unit('MB');
+}
+// Per provider (by provName), what the usage ledger says it delivered:
+// t = today, w = 7 days, m = 30 days. Filled by refreshUsage and read by
+// the provider rows, which are drawn on every tick.
+const usageByProv={};
+// A provider's colour is its live row's swatch, so the usage bars and
+// the rows agree; a host with no live row falls back to its rank.
+function provColor(host, i){
+  const n=provName(host);
+  const k=(typeof rowOrder!=='undefined'?rowOrder:[]).findIndex(r=>provName(rowHost(r))===n);
+  return PC[(k>=0?k:i)%PC.length];
+}
+// The right-hand cell of a provider row: what it delivered in the last
+// 30 days, from the ledger. The session figure the row used to carry
+// moves to the tooltip, and stands in until the first usage poll lands.
+function provUsageCell(host, session){
+  const u=usageByProv[provName(host)];
+  const sessTitle=t('prov.session.title','Data this provider has delivered since nzbfast started');
+  if(!u || !u.m){
+    return session!=null
+      ? `<span class="gb" title="${escA(sessTitle)}">${esc(fmtUse(session))} <small>${esc(t('prov.session','session'))}</small></span>`
+      : '<span></span>';
+  }
+  const tip=session!=null?` title="${escA(sessTitle+': '+fmtUse(session))}"`:'';
+  return `<span class="gb"${tip}>${esc(fmtUse(u.m))} <small>${esc(t('usage.30d','30 days'))}</small></span>`;
+}
 // What is LEFT of each prepaid block, under the day columns.
 //
 // The BAND is the daemon's (`BlockStanding::band_word`) and the 85% mark
@@ -126,13 +157,39 @@ function ageLabel(key, fallback){
   if(key==='?') return t('pq.age.unknown','undated');
   return AGE_EN[key]?t('pq.age.b'+key, AGE_EN[key]):(fallback||key);
 }
+// The fault the alert line is showing now, so × can remember exactly it.
+let lastAlertSig=null;
+function dismissSysAlert(){
+  if(lastAlertSig) try{ localStorage.sysAlertDismissed=JSON.stringify(lastAlertSig); }catch(_){}
+  const el=document.getElementById('sysAlert');
+  if(el) el.style.display='none';
+}
+// Advice notes under the providers that the user has closed, by key,
+// each with the state it was closed at.
+function noteDismissed(key){
+  try{ return (JSON.parse(localStorage.sysNotesDismissed||'{}'))[key]||null; }catch(_){ return null; }
+}
+function dismissSysNote(btn, key, val){
+  try{
+    const all=JSON.parse(localStorage.sysNotesDismissed||'{}');
+    all[key]=JSON.parse(val);
+    localStorage.sysNotesDismissed=JSON.stringify(all);
+  }catch(_){}
+  const row=btn.closest('.pqadv'); if(row) row.remove();
+}
 function renderQuality(q){
-  const el=document.getElementById('usageQuality'), card=document.getElementById('qualCard');
-  if(!el||!card) return;
+  const el=document.getElementById('usageQuality'), more=document.getElementById('qualCard');
+  const notes=document.getElementById('qualNotes'), alertEl=document.getElementById('sysAlert');
+  if(!el||!more) return;
   const rows=(q&&q.providers)||[], adv=(q&&q.advice)||[];
   const jobs=(q&&q.jobs)||{};
-  if(!rows.length && !jobs.total){ card.style.display='none'; setHtml(el,''); return; }
-  card.style.display='';
+  if(!rows.length && !jobs.total){
+    more.style.display='none'; setHtml(el,'');
+    if(notes) setHtml(notes,'');
+    if(alertEl){ alertEl.style.display='none'; setHtml(alertEl,''); }
+    return;
+  }
+  more.style.display='';
   const win=document.getElementById('qualWindow');
   if(win) win.textContent=t('pq.window','· last {n} days',{n:q.days});
   const pct=v=>v==null?'-':num(v,v<10?2:1)+'%';
@@ -151,7 +208,7 @@ function renderQuality(q){
     }).join('')}</div>`:'';
     const caps=p.cap_hours?` <span class="warn">· ${esc(tn('pq.caphours',p.cap_hours,
       'connection limit reached in {n} hour','connection limit reached in {n} hours'))}</span>`:'';
-    return `<div style="font-size:var(--fs-md);margin-top:4px">${esc(provName(p.host))} <span class="dim">· `+
+    return `<div class="pqprov">${esc(provName(p.host))} <span class="dim">· `+
       `${esc(t('pq.missrate','{pct} of articles missing',{pct:pct(p.miss_pct)}))}`+
       `</span>${caps}${ages||`<div class="dim" style="font-size:var(--fs-xs);margin-top:1px">${esc(t('pq.noage','no post dates recorded'))}</div>`}</div>`;
   }).join('');
@@ -172,7 +229,12 @@ function renderQuality(q){
       {date:new Date(last+'T12:00:00').toLocaleDateString(LOCALE,{day:'numeric',month:'short'})}))}</span>`:'';
     const open=live?` <a href="#settings/servers" onclick="landOnServer(${jsArg(a.host)});return false">${
       esc(t('prov.refused.open','Open this server’s settings'))}</a>`:'';
-    return `<div class="hint pqadv${live?' bad':''}">${esc(x)}${when}${open}</div>`;
+    // Dismissed as it stood: a refusal on a later day, or on more
+    // downloads, is new and shows again.
+    const seen=noteDismissed('ref:'+a.host);
+    if(seen && seen.day===last && (a.n||0)<=(seen.n||0)) return '';
+    const x2=`<button type="button" class="sa-x" onclick="dismissSysNote(this,${jsArg('ref:'+a.host)},${jsArg(JSON.stringify({day:last,n:a.n||0}))})" aria-label="${escA(t('dur.dismiss','Dismiss'))}" title="${escA(t('dur.dismiss','Dismiss'))}">×</button>`;
+    return `<div class="hint pqadv pqnote${live?' bad':''}"><span>${esc(x)}${when}${open}</span>${x2}</div>`;
   };
   const lineFor=a=>{
     const wrap=x=>`<div class="hint pqadv">${esc(x)}</div>`;
@@ -186,30 +248,48 @@ function renderQuality(q){
       default: return '';
     }
   };
-  const lines=adv.map(lineFor).join('');
   const done=(jobs.completed||0)+(jobs.rescued||0)+(jobs.repaired||0);
   const head=t('pq.jobs','{done} of {total} downloads finished, {repaired} needed repair, {failed} failed',
     {done, total:jobs.total||0, repaired:jobs.repaired||0, failed:jobs.failed||0});
-  // The outcome line is the lead, in full colour, and turns to the fault
-  // colour once failures pass a tenth of the window: "205 failed" in
-  // 11px grey under a usage chart was where a broken account hid.
   const failShare=(jobs.total||0)?(jobs.failed||0)/jobs.total:0;
-  // When the account itself was refused, that is the finding: lead with
-  // it, give the fix as a button, and demote the generic counts. The
-  // "one backbone" advice is dropped then - it blames the network for
-  // failures the login caused.
+  // A fault is the one thing on this page that asks for action, so it
+  // is said ONCE, above everything, with its fix as the only button:
+  // the refused sign-in while it is recent (a refusal stays in the
+  // thirty-day window long after the password was fixed, and then it is
+  // a dated note under the providers, not an alarm), or a window where
+  // a tenth of the downloads failed. The "one backbone" advice is
+  // dropped beside a refusal - it blames the network for failures the
+  // login caused.
   const ref=adv.find(a=>a.code==='refused');
-  // A fault moves this section to the top of Usage & System (layout.css).
-  card.classList.toggle('has-fault', !!ref || failShare>=0.1);
-  if(ref){
-    const lead=tn('pq.head.refused',ref.n,'Sign-in refused on {n} download','Sign-in refused on {n} downloads',{host:ref.host});
-    const refLines=adv.filter(a=>a.code!=='one_backbone'&&a.code!=='refused').map(lineFor).join('');
-    setHtml(el, `<div class="pqhead bad">${esc(lead)} `+
-      `<button class="ghost" onclick="landOnServer(${jsArg(ref.host)})">${esc(t('prov.refused.open','Open this server’s settings'))}</button></div>`+
-      `<div class="hint">${esc(head)}</div>`+body+refLines);
-    return;
+  const refLast=ref?((rows.find(p=>p.host===ref.host)||{}).refused_last||''):'';
+  const refLive=!!ref && (!refLast || refLast>=yest);
+  const fault=refLive || failShare>=0.1;
+  // Dismissable, but only for the fault as it stood: a refusal on a later
+  // day, or one more failed download, is news and brings the line back.
+  const sig=refLive?{k:'ref',host:ref.host,day:refLast}:{k:'fail',n:jobs.failed||0};
+  let gone=null; try{ gone=JSON.parse(localStorage.sysAlertDismissed||'null'); }catch(_){}
+  const dismissed=!!gone && gone.k===sig.k && (sig.k==='ref'
+    ? gone.host===sig.host && gone.day===sig.day
+    : sig.n<=gone.n);
+  lastAlertSig=sig;
+  if(alertEl){
+    let html='';
+    if(dismissed){
+      // nothing: the user has seen this one
+    } else if(refLive){
+      const lead=tn('pq.head.refused',ref.n,'Sign-in refused on {n} download','Sign-in refused on {n} downloads',{host:ref.host});
+      html=`<div class="sa-txt"><b>${esc(provName(ref.host))} · ${esc(lead)}</b><span>${esc(head)}</span></div>`+
+        `<button class="ghost" onclick="landOnServer(${jsArg(ref.host)})">${esc(t('prov.refused.open','Open this server’s settings'))}</button>`;
+    } else if(fault){
+      html=`<div class="sa-txt"><b>${esc(head)}</b></div>`;
+    }
+    if(html) html+=`<button type="button" class="sa-x" onclick="dismissSysAlert()" aria-label="${escA(t('dur.dismiss','Dismiss'))}" title="${escA(t('dur.dismiss','Dismiss'))}">×</button>`;
+    setHtml(alertEl, html);
+    alertEl.style.display=fault&&!dismissed?'':'none';
   }
-  setHtml(el, `<div class="pqhead${failShare>=0.1?' bad':''}">${esc(head)}</div>`+body+lines);
+  if(notes) setHtml(notes, adv.filter(a=>!(refLive&&a.code==='refused') && !(ref&&a.code==='one_backbone')).map(lineFor).join(''));
+  // The outcome line leads the fold unless the alert already says it.
+  setHtml(el, (fault?'':`<div class="pqhead">${esc(head)}</div>`)+body);
 }
 async function refreshUsage(){
   try{
@@ -233,19 +313,26 @@ async function refreshUsage(){
       }
     }
     const rows=Object.entries(per).sort((a,b)=>b[1].m-a[1].m);
-    if(rows.length){
-      setHtml(document.querySelector('#usageTbl tbody'), rows.map(([h,p],i)=>
-        `<tr><td><span class="sw" aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:var(--radius-sm);margin-inline-end:7px;background:${PC[i%PC.length]}"></span>${esc(provName(h))}</td><td class="mono">${p.t?fmtGB(p.t):'-'}</td>
-          <td class="mono">${fmtGB(p.w)}</td><td class="mono">${fmtGB(p.m)}</td></tr>`).join('')+
-        // A total over one provider is that provider's row again.
-        (rows.length<2?'':`<tr class="u-fw-600"><td>${t('usage.total','total')}</td><td class="mono">${fmtGB(rows.reduce((a,[,p])=>a+p.t,0))}</td>
-          <td class="mono">${fmtGB(rows.reduce((a,[,p])=>a+p.w,0))}</td>
-          <td class="mono">${fmtGB(rows.reduce((a,[,p])=>a+p.m,0))}</td></tr>`));
-      drawUsageBars(days, rows.map(([h])=>h));
-    }
+    // Each provider row reads its own 30-day figure from here.
+    for(const k of Object.keys(usageByProv)) delete usageByProv[k];
+    rows.forEach(([h,p])=>{
+      const o=usageByProv[provName(h)]=usageByProv[provName(h)]||{t:0,w:0,m:0};
+      o.t+=p.t; o.w+=p.w; o.m+=p.m;
+    });
+    const top=document.getElementById('usageTop');
+    if(!rows.length){ if(top) top.style.display='none'; return; }
+    if(top) top.style.display='';
+    const sum=k=>rows.reduce((a,[,p])=>a+p[k],0);
+    setHtml('usageTotals', [[t('usage.today','Today'),sum('t')],[t('usage.7d','7 days'),sum('w')],[t('usage.30d','30 days'),sum('m')]]
+      .map(([k,v])=>`<div class="ut"><span class="k">${esc(k)}</span><span class="v">${v?esc(fmtUse(v)):'-'}</span></div>`).join(''));
+    // The ledger alone is reason to show the card: a tick with no server
+    // reported leaves it hidden until it has rows to draw from here.
+    const pc=document.getElementById('provcard');
+    if(pc && pc.style.display==='none') pc.style.display='';
+    drawUsageBars(days, rows.map(([h])=>h));
   }catch(e){}
 }
-// 14-day stacked bars, one color per provider (matches the table dots).
+// 14-day stacked bars, one color per provider (matches the row swatches).
 //
 // Its data arrives as arguments rather than off a module-level cache like
 // the other charts, so until now NOTHING could redraw it: it is absent
@@ -277,7 +364,7 @@ function drawUsageBars(days, hosts){
     hosts.forEach((hn,hi)=>{
       const b=(days[k]||{})[hn]||0; if(!b) return;
       const bh=Math.max(1,(b/max)*(h-11-topPad));
-      ctx.fillStyle=PC[hi%PC.length];
+      ctx.fillStyle=provColor(hn,hi);
       ctx.fillRect(i*bw+2, y-bh, Math.max(2,bw-4), bh);
       y-=bh;
     });
@@ -868,21 +955,23 @@ async function loadBenchHist(){
     if(sel && document.activeElement!==sel) sel.value=String(j.interval||0);
     const h=(j.history||[]).slice(-10).reverse();
     const el=document.getElementById('benchHist');
-    // With past runs the card shows them and drops the how-it-works blurb;
-    // before the first run the blurb is all there is to say.
+    // With past runs the section shows them and drops the how-it-works
+    // blurb; before the first run the blurb is all there is to say.
     const blurb=document.getElementById('benchOut');
     if(blurb && !blurb.dataset.ran) blurb.style.display=h.length?'none':'';
     if(!h.length){ el.innerHTML=''; return; }
     const whenFmt=new Intl.DateTimeFormat(LOCALE,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-    // The schedule in words ("weekly", "every 6 h"), read off the select
-    // that set it so it is already in the UI language. It was referenced
-    // here without ever being defined: the ReferenceError was swallowed by
-    // the catch below, so any scheduled install showed no history at all.
-    const opt=sel&&[...sel.options].find(o=>o.value===String(j.interval));
-    const schedLbl=opt?opt.textContent.trim():j.interval+' h';
-    el.innerHTML=`<div class="dim" style="margin:10px 0 2px">${t('bench.history','History')}${j.interval>0?` · ${t('bench.scheduled','scheduled {n} (runs while idle)',{n:schedLbl})}`:''}</div>
-      <table><tbody>`+h.map(e=>{
-        const when=whenFmt.format(new Date((e.ts||0)*1000));
+    const whenOf=e=>whenFmt.format(new Date((e.ts||0)*1000));
+    // The latest run is the answer and gets one line. The schedule is the
+    // select beside Run, so it is not spelled out again here. Skipped
+    // right after a manual run, whose fuller verdict is already above.
+    const last=h[0];
+    const lastLine=blurb&&blurb.dataset.ran?'':`<div class="benchlast">${last.error
+      ? `<span class="bad">${esc(tErr(last.error))}</span>`
+      : `<b>${fmtRate(gbpsToMbps(last.expected_gbps))}</b> <span class="dim">${t('bench.expected','expected max download, limited by')}</span> <span class="warn">${esc(t('bench.bn.'+last.bottleneck,last.bottleneck||''))}</span>`
+    }<span class="dim"> · ${esc(whenOf(last))}</span></div>`;
+    el.innerHTML=lastLine+`<details class="benchmore"><summary>${t('bench.history','History')}</summary><table><tbody>`+h.map(e=>{
+        const when=whenOf(e);
         const src=e.source==='scheduled'?'⏱':'';
         if(e.error) return `<tr><td class="dim mono">${when} ${src}</td><td colspan="2" class="bad">${esc(tErr(e.error))}</td></tr>`;
         // Rows measured on different server sets or connection counts are
@@ -894,7 +983,7 @@ async function loadBenchHist(){
         return `<tr><td class="dim mono">${when} ${src}</td>
           <td class="mono"><b>${fmtRate(gbpsToMbps(e.expected_gbps))}</b> <span class="warn">${e.bottleneck?'· '+esc(t('bench.bottleneck','bottleneck')+': '+t('bench.bn.'+e.bottleneck,e.bottleneck)):''}</span></td>
           <td class="dim mono" title="${esc(e.network_host||'')}">net ${fmtRate(gbpsToMbps(e.network_gbps))}${esc(cn)} · cpu ${fmtRate(gbpsToMbps(e.compute_gbps))} · disk ${fmtRate(gbpsToMbps(e.disk_gbps))}</td></tr>`;
-      }).join('')+'</tbody></table>';
+      }).join('')+'</tbody></table></details>';
   }catch(e){}
 }
 loadBenchHist();

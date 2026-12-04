@@ -531,70 +531,64 @@ __NZBFAST_UI_SIGNOUT__
   <div class="cardgrip" data-card="watchCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
 
-<div class="card half" id="rescard" style="display:none" data-fixedh="chart">
-  <h3 data-i18n="res.title">Resources</h3>
-  <div class="legend" id="resLegend"></div>
-  <div class="chartwrap" style="height:110px"><canvas id="resChart"></canvas></div>
-</div>
+<!-- Usage & System is two sections and, only while something is wrong,
+     one line above them. It was six cards, and one provider appeared in
+     three of them (quality, providers, usage) under three headings, so
+     the page read as a list of facts about the same account with the
+     one fault in it - a refused sign-in - stated twice and a click away
+     from its fix. Now: what is wrong (#sysAlert), then each provider
+     once with what it delivered and cost (#provcard), then this machine
+     and what it can do (#rescard). The "Setup at a glance" strip went:
+     every cell repeated a Settings row, and Settings is one click away. -->
+<div id="sysAlert" class="sysalert" role="status" style="display:none"></div>
 
-<div class="card half" id="provcard" style="display:none">
+<div class="card" id="provcard" style="display:none">
   <h3 data-i18n="prov.title">Providers <span class="dim u-tt-none_ls-0_fw-400" id="provsum"></span></h3>
+<!-- What the accounts cost: three totals and the last fortnight as bars,
+     side by side. The per-provider split is on each row below (its 30-day
+     figure), so a table of providers by day said everything twice. Fed by
+     the mode=usage poll; hidden until the ledger holds a download. -->
+  <div class="usetop" id="usageTop" style="display:none">
+    <div class="usetot" id="usageTotals"></div>
+    <div class="chartwrap usechart" style="display:none"><canvas id="usageChart"></canvas></div>
+  </div>
 <!-- No colour key above the chart. Every series has a row below carrying
-     the same swatch and the same host name, so a key here stated the
-     mapping a second time - a tester read the two as different facts and
-     asked which one was authoritative. The rows ARE the key: they are
-     pinned to rowOrder like the chart is, so a row keeps its colour
+     the same swatch and the same host name, so the rows ARE the key: they
+     are pinned to rowOrder like the chart is, so a row keeps its colour
      wherever the speed re-sort moves it. -->
   <div class="chartwrap" id="provChartWrap" style="height:60px;margin-bottom:8px"><canvas id="provChart"></canvas></div>
-<!-- The provider blocks are the growable part: one per configured
-     server, and a refused one grows a .srvwhy paragraph under it. The
-     legend and the chart stay outside the scroller - the chart has its
-     own grip and resizing it is a different gesture. -->
   <div class="cardscroll"><div id="servers"></div></div>
+<!-- Prepaid blocks: what is left of what you paid for, by our own
+     accounting only. Hidden unless a block is configured. -->
+  <div id="usageBlocks" style="display:none;margin-top:8px"></div>
+<!-- The quality ledger's sentences (each already gated by the daemon on
+     how much evidence is behind it), then the per-age miss rates folded
+     away: the strip is eight columns that are mostly 0%, worth a look
+     when chasing retention and noise the rest of the time. -->
+  <div id="qualNotes"></div>
+  <details class="pqmore" id="qualCard" style="display:none">
+    <summary><span data-i18n="pq.title">Provider quality</span> <span class="dim" id="qualWindow"></span></summary>
+    <div id="usageQuality"></div>
+  </details>
   <div class="cardgrip" data-card="provcard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
 
-<div class="card half" id="usageCard">
-  <h3 data-i18n="usage.title">Data usage <span class="dim u-tt-none_ls-0_fw-400" data-i18n="usage.sub">· per provider</span></h3>
-  <div class="chartwrap" style="height:64px;margin:2px 0 10px;display:none"><canvas id="usageChart"></canvas></div>
-<!-- One row per provider plus a total, so this card is as tall as the
-     number of accounts you have configured. The chart keeps its own grip
-     and stays out of the scroller. -->
-  <div class="cardscroll"><table id="usageTbl"><thead><tr><th data-i18n="usage.provider">Provider</th><th data-i18n="usage.today">Today</th><th data-i18n="usage.7d">7 days</th><th data-i18n="usage.30d">30 days</th></tr></thead>
-    <tbody><tr><td colspan="4" class="dim" data-i18n="usage.none">no downloads recorded yet</td></tr></tbody></table>
-<!-- Prepaid blocks. The day columns above say what each provider has
-     COST; this says what is left of what you paid for, which is the
-     question a block account is bought to ask and which lived only on
-     the Settings page until stage 2 of the block-account design. Every
-     figure is our own accounting - no provider-reported balance, ever
-     (that design's section 3). Empty and hidden unless a block is
-     configured, which is the normal install. -->
-    <div id="usageBlocks" style="display:none;margin-top:8px"></div>
-</div>
-  <div class="cardgrip" data-card="usageCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
-</div>
-
-<!-- Provider quality: the same providers, judged on what they DELIVERED
-     rather than on what they cost. Its own card, beside the usage it
-     answers to: the usage rows say what each account was worth in
-     gigabytes, this says whether the gigabytes arrived. Fed by the same
-     mode=usage poll, so it costs no extra request; hidden until the
-     ledger has a finished download in it. -->
-<div class="card" id="qualCard" style="display:none" data-fixedh="1">
-  <h3 data-i18n="pq.title">Provider quality <span class="dim" id="qualWindow"></span></h3>
-  <div id="usageQuality"></div>
-</div>
-
-<div class="card" id="setupCard" data-fixedh="1">
-  <h3 data-i18n="setup.title">Setup <span class="dim u-tt-none_ls-0_fw-400" data-i18n="setup.sub">· at a glance</span><span class="h3tools"><button class="ghost" onclick="return showSettings()" data-i18n="setup.edit">Edit in Settings</button></span></h3>
-  <div id="setupGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 22px;font-size:var(--fs-md);margin-top:8px"></div>
-</div>
-
-<div class="card half" id="benchCard">
-  <h3 data-i18n="bench.title">System benchmark
+<div class="card" id="rescard" data-fixedh="chart">
+  <h3 data-i18n="set.g.system">System</h3>
+<!-- Live readings first; the chart under them appears only once there is
+     traffic to draw (is-idle), since four flat lines say what the four
+     readings already do. Shown only while the stats carry `host`. -->
+  <div id="resBody" style="display:none">
+    <div class="resstats" id="resLegend"></div>
+    <div class="chartwrap" style="height:110px"><canvas id="resChart"></canvas></div>
+  </div>
+<!-- The benchmark answers "how fast could this machine go", so it sits
+     with the machine. Latest result in one line; past runs fold away. -->
+  <div class="benchhd">
+    <span data-i18n="bench.title">System benchmark</span>
     <span class="h3tools">
       <select class="ctl" id="benchSched" data-i18n-title="bench.sched.title" title="run the benchmark automatically when the queue is idle" aria-label="run the benchmark automatically when the queue is idle"
-        onchange="const s=this;api('config',`&name=bench_interval&value=${s.value}`).then(j=>{toast(j.error?tErr(j.error):t('bench.schedSaved','Benchmark schedule saved.'),!!j.error);if(j.error){s.blur();loadBenchHist();}})">
+        onchange="const s=this;api('config',`&name=bench_interval&value=${s.value}`).then(j=>{toast(j.error?tErr(j.error):t('bench.schedSaved','Benchmark schedule saved.'),!!j.error);if(j.error){s.blur();}loadBenchHist();})">
         <option value="0" data-i18n="bench.sched.none">no schedule</option>
         <option value="6" data-i18n="bench.sched.6">every 6 h</option>
         <option value="12" data-i18n="bench.sched.12">every 12 h</option>
@@ -603,19 +597,13 @@ __NZBFAST_UI_SIGNOUT__
         <option value="168" data-i18n="bench.sched.168">weekly</option>
       </select>
       <button class="ghost" onclick="runBench(this)" data-i18n="bench.run">Run</button>
-    </span></h3>
-<!-- Everything below the heading scrolls together: a finished run
-     replaces the blurb with a verdict and three bars, and under that
-     sits up to ten past runs. The schedule control and Run button live
-     in the heading, so they stay reachable at any height. -->
-  <div class="cardscroll">
+    </span>
+  </div>
   <div id="benchOut" class="dim u-fs-md" data-i18n="bench.blurb">Measures your network, CPU, and disk to report the fastest
     download speed you can expect - and what to upgrade. Schedule it to run automatically (only while idle) and
     build a history.</div>
   <div id="benchHist"></div>
   <table id="benchTbl" style="margin-top:8px;display:none"><tbody></tbody></table>
-  </div>
-  <div class="cardgrip" data-card="benchCard" tabindex="0" role="separator" aria-orientation="horizontal"></div>
 </div>
 
 <div id="hiddenBar" class="dim" style="display:none;font-size:var(--fs-sm);margin:2px 4px"></div>

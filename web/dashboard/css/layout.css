@@ -93,10 +93,7 @@ button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
   text-transform:none;letter-spacing:0;width:155px;max-width:165px;min-width:110px}
 #dashview[data-dashtab="overview"] #rescard,
 #dashview[data-dashtab="overview"] #provcard,
-#dashview[data-dashtab="overview"] #usageCard,
-#dashview[data-dashtab="overview"] #qualCard,
-#dashview[data-dashtab="overview"] #setupCard,
-#dashview[data-dashtab="overview"] #benchCard{display:none!important}
+#dashview[data-dashtab="overview"] #sysAlert{display:none!important}
 #dashview[data-dashtab="system"] #heroTiles,
 #dashview[data-dashtab="system"] #queueCard,
 #dashview[data-dashtab="system"] #pipecard,
@@ -108,25 +105,55 @@ button.qstat-btn.burn-on .burnchev{transform:rotate(90deg);opacity:1}
 #dashview[data-dashtab="system"] #hiddenBar{display:none!important}
 /* The layout door lives in the header now, so scope it by page, not by parent. */
 body.tab-system #layoutOpen,body.in-settings #layoutOpen{display:none!important}
-#dashview[data-dashtab="system"] #setupCard{display:block!important}
-#dashview[data-dashtab="system"] #usageCard,
-#dashview[data-dashtab="system"] #benchCard{display:flex!important;flex-direction:column}
-/* Usage & System reads by topic, whatever order the cards sit in the DOM
-   (Resources and Providers carry a saved Downloads-era position):
-   your providers and what they cost, how well they deliver, this machine
-   and what it can do, then the configuration summary. */
+/* Usage & System reads top to bottom whatever order the cards sit in the
+   DOM (both carry a saved Downloads-era position): what is wrong, the
+   providers, then this machine. */
+#dashview[data-dashtab="system"] #sysAlert{order:0}
 #dashview[data-dashtab="system"] #provcard{order:1}
-#dashview[data-dashtab="system"] #usageCard{order:2}
-#dashview[data-dashtab="system"] #qualCard{order:3}
-/* ...unless it holds a fault (refused sign-in, or a tenth of the window
-   failed): then it is the first thing on the page, above the charts. */
-#dashview[data-dashtab="system"] #qualCard.has-fault{order:0}
+#dashview[data-dashtab="system"] #rescard{order:2}
 #rescard.is-idle .chartwrap{display:none}
-#dashview[data-dashtab="system"] #rescard{order:4}
-#dashview[data-dashtab="system"] #benchCard{order:5}
-#dashview[data-dashtab="system"] #setupCard{order:6}
-#dashview[data-dashtab="system"] #usageCard.capped,
-#dashview[data-dashtab="system"] #benchCard.capped{display:flex!important}
+/* The one fault line: tinted, one sentence and its fix. */
+.sysalert{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 14px;border-radius:var(--radius);
+  background:color-mix(in srgb,var(--bad) 9%,transparent);color:var(--bad);font-size:var(--fs-md)}
+.sysalert .sa-txt{display:flex;flex-direction:column;gap:2px;flex:1 1 260px;min-width:0}
+.sysalert .sa-txt b{font-weight:600}
+.sysalert .sa-txt span{color:var(--fg);opacity:.8;font-size:var(--fs-sm)}
+.sysalert button.ghost{margin:0;flex:none}
+.sysalert .sa-x{flex:none;margin:0 -4px 0 0;padding:0;width:26px;height:26px;min-height:0;border:0;border-radius:var(--radius-sm);
+  background:transparent;color:inherit;font-size:18px;line-height:1;cursor:pointer;opacity:.7}
+.sysalert .sa-x:hover,.sysalert .sa-x:focus-visible{opacity:1;background:color-mix(in srgb,var(--bad) 12%,transparent)}
+/* A closable note under the providers: text, then its × at the end. */
+.pqnote{display:flex;align-items:flex-start;gap:10px}
+.pqnote>span{flex:1 1 auto;min-width:0}
+.pqnote .sa-x{flex:none;margin:-3px -4px 0 0;padding:0;width:24px;height:24px;min-height:0;border:0;border-radius:var(--radius-sm);
+  background:transparent;color:var(--dim);font-size:17px;line-height:1;cursor:pointer}
+.pqnote .sa-x:hover,.pqnote .sa-x:focus-visible{color:var(--fg);background:var(--surface-2)}
+/* Usage: three totals, then the fortnight as bars beside them. */
+.usetop{display:flex;align-items:flex-end;gap:12px 40px;flex-wrap:wrap;margin:2px 0 14px}
+.usetot{display:flex;gap:32px;flex:none}
+.usetot .ut{display:flex;flex-direction:column;gap:2px}
+.usetot .k{color:var(--dim);font-size:var(--fs-sm)}
+.usetot .v{font-size:var(--fs-xl);font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.usetop .usechart{flex:1 1 280px;height:56px;max-width:560px;margin-inline-start:auto}
+/* Folded detail: provider quality by post age, benchmark history. */
+details.pqmore,details.benchmore{margin-top:10px;font-size:var(--fs-sm)}
+details.pqmore>summary,details.benchmore>summary{cursor:pointer;color:var(--dim);width:max-content;max-width:100%}
+details.pqmore>summary:hover,details.benchmore>summary:hover{color:var(--fg)}
+details.pqmore[open]>summary,details.benchmore[open]>summary{margin-bottom:6px}
+.pqprov{font-size:var(--fs-md);margin-top:8px}
+#qualNotes .pqadv:first-child{margin-top:10px}
+/* System: four readings, label over value. */
+.resstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 24px;margin-bottom:10px}
+.resstats>div{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;font-variant-numeric:tabular-nums}
+.resstats .k{flex:1 1 100%;display:flex;align-items:center;gap:6px;color:var(--dim);font-size:var(--fs-sm)}
+.resstats .k i{width:8px;height:8px;border-radius:var(--radius-sm);display:inline-block}
+#rescard.is-idle .resstats .k i{display:none}
+.resstats .v{font-size:var(--fs-md)}
+.resstats .dim{font-size:var(--fs-sm)}
+.benchhd{display:flex;align-items:center;gap:12px;margin:18px 0 6px;padding-top:14px;border-top:1px solid var(--line);font-size:var(--fs-md);font-weight:600}
+.benchhd .h3tools{float:none;margin:0 0 0 auto;font-weight:400}
+.benchlast{font-size:var(--fs-md)}
+.benchlast b{font-weight:600}
 /* Resources & Providers live on Usage & System. On Downloads this bar is
    their one-line summary and a link there - it used to unfold the two
    cards in place, which split the provider story across both pages.
@@ -315,7 +342,7 @@ body.firstrun #hiddenBar{display:none}
    nothing may be written into the user's saved card layout. And the
    class is removed for good the moment a job exists - TODO §129 4c's
    contract is that telemetry, once shown, is never taken away again. */
-body.nojobs #tiles,body.nojobs #usageCard,body.nojobs #pipecard{display:none}
+body.nojobs #tiles,body.nojobs #pipecard{display:none}
 /* §129 4c. One row shape for both halves: a start route and a settings
    recommendation are the same thing on screen - a title, a line of why,
    and one control - so they share it rather than drifting apart. */
@@ -555,17 +582,16 @@ body.dense #dashview .card{overflow:hidden}
    table layout + ellipsis keeps one line per entry, and the name's own
    title attribute already carries the full text. Queue spans all
    columns, so it keeps its natural layout. */
-body.dense #histCard table,body.dense #browseCard table,body.dense #usageCard table{table-layout:fixed;width:100%}
-body.dense #histCard td:not(.hacts),body.dense #browseCard td,body.dense #usageCard td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.dense #histCard table,body.dense #browseCard table{table-layout:fixed;width:100%}
+body.dense #histCard td:not(.hacts),body.dense #browseCard td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ...but a drawer is a detail panel, not a row. The one-line rule above
    inherits into it, and `white-space:nowrap` beats the `word-break` on
    .histdet dd - so dense clipped the failure Reason at 188px of a
    1450px sentence, with no wrap, no ellipsis and no scroll to reach the
    rest (Gary, 16 Aug: the drawer "bleeding out of bounds"). The row
    summaries still hold their single line; only the panel opens up. */
-body.dense #histCard tr.drawer td,body.dense #browseCard tr.drawer td,body.dense #usageCard tr.drawer td{overflow:visible;text-overflow:clip;white-space:normal}
+body.dense #histCard tr.drawer td,body.dense #browseCard tr.drawer td{overflow:visible;text-overflow:clip;white-space:normal}
 body.dense #idx th:first-child{width:52%}
-body.dense #usageTbl th:first-child{width:40%}
 /* History in a 360px column: the size cell keeps its number and clips
    the timing line under it (the drawer carries both), the button strip
    keeps the width it needs, and the name is what gives way - the same

@@ -508,8 +508,11 @@ function pipeline(s,mbps,queued,done,failed){
   // with a frozen history sliding under a live glide. Hide it when there
   // is nothing to show, and freeze its phase when a tick skips it.
   resLive = !!s.host;
+  // The card itself stays: it carries the benchmark too, which has
+  // nothing to do with whether this tick reported the host.
+  const rb=document.getElementById('resBody');
   if(s.host){
-    rc.style.display='';
+    if(rb) rb.style.display='';
     const H=s.host; resInfo=H;
     push(resHist.cpu, H.cpu_pct||0);
     push(resHist.ram, H.rss_bytes||0);
@@ -520,7 +523,7 @@ function pipeline(s,mbps,queued,done,failed){
     lastDiskW=dwNow;
     push(resHist.net, mbps);
     drawRes();
-  } else rc.style.display='none';
+  } else if(rb) rb.style.display='none';
 
   // Pipeline lanes are shown inline on the active queue row; keep the
   // standalone card hidden so it never duplicates the active job.
@@ -597,7 +600,7 @@ function pipeline(s,mbps,queued,done,failed){
       push(provHist[k], r);
     });
     const agg=Object.values(rates).reduce((a,b)=>a+b,0);
-    document.getElementById('provsum').textContent='· '+tn('prov.backbones',servers.length,'{n} backbone','{n} backbones')+' · '+fmtRate(agg);
+    document.getElementById('provsum').textContent='· '+tn('prov.backbones',servers.length,'{n} backbone','{n} backbones')+(agg>0.005?' · '+fmtRate(agg):'');
     updateSysSummary(s.host, servers, srefs, agg);
     drawStacked(document.getElementById('provChart'), rowOrder);
     // Display order: re-sorted by performance every provSortSecs (0 =
@@ -762,11 +765,11 @@ function pipeline(s,mbps,queued,done,failed){
         <span class="host" title="${escA(sv.host)}"><span class="sw" aria-hidden="true" style="background:${col}"></span>${esc(provName(sv.host))}</span>
         <span>${sv.idle
           ? `<span class="util" title="${escA(t('prov.willuse.title','The most connections the next download will open on this provider.'))}">${esc(connText(null,sv.budget,cfgN))}</span>${tuned}`
-          : `<span class="rate">${fmtRate(r)}</span> <span class="util"><span title="${escA(capped
+          : `${r>0.005?`<span class="rate">${fmtRate(r)}</span> `:''}<span class="util"><span title="${escA(capped
             ? t('prov.using.capped.title','{m} connections in use right now. {n} is the most this provider will actually give at once - your account here is set to {c}. The number in use varies during a download.',{m:sv.connected,n:mx,c:cfgN})
             : t('prov.using.title','{m} connections in use right now. {n} is the most your provider account allows, set per server in Settings. The number in use varies during a download.',{m:sv.connected,n:mx}))}">${t('prov.using','using {m} of {n}',{m:sv.connected,n:mx})}</span>${capChip}${comp}${tuned}${stat}${drops}${held}</span>`}</span>
         <span class="mono dim">${servers.length>1?share.toFixed(0)+'%':''}</span>
-        <span class="gb" title="${escA(t('prov.session.title','Data this provider has delivered since nzbfast started'))}">${gb(sv.bytes)} ${unit('GB')} <small>${esc(t('prov.session','session'))}</small></span>${detail}</div>`;
+        ${provUsageCell(sv.host, sv.bytes)}${detail}</div>`;
     }).join(''));
     // FLIP: rows slide from their old spot to the new one (skipped when
     // Movement is off - the reorder still happens, instantly). This is the
@@ -812,9 +815,18 @@ function pipeline(s,mbps,queued,done,failed){
         ? t('prov.stat.capped.ips','too many addresses')
         : t('prov.stat.capped','at its connection limit')}</span>${
         r.at?` <span class="dim">· ${esc(shortWhen(r.at))}</span>`:''}</span>
-      <span></span><span></span>${refusalDetailHtml(r.host, r.line, r.permanent, !!r.source_ips)}</div>`).join(''));
+      <span></span>${provUsageCell(r.host)}${refusalDetailHtml(r.host, r.line, r.permanent, !!r.source_ips)}</div>`).join(''));
   } else {
-    provc.style.display='none';
+    // Nothing configured is reported live, but the ledger still knows
+    // what each account delivered: the card stays for that, one row per
+    // provider it has seen, rather than going blank with the usage in it.
+    const known=Object.keys(usageByProv);
+    provc.style.display=known.length?'':'none';
+    if(known.length){
+      document.getElementById('provsum').textContent='· '+t('prov.idle','not downloading right now');
+      setHtml('servers', known.map((h,i)=>`<div class="srv" data-host="${escA(h)}">
+        <span class="host"><span class="sw" aria-hidden="true" style="background:${provColor(h,i)}"></span>${esc(h)}</span><span></span><span></span>${provUsageCell(h)}</div>`).join(''));
+    }
     updateSysSummary(s.host, servers, srefs, 0);
   }
 }

@@ -478,11 +478,15 @@ function drawRes(frac=0){
     {data:resHist.dw.map(v=>100*v/dwScale), color:css('--p4')},
     {data:resHist.net.map(v=>100*v/netScale), color:css('--p0')},
   ], frac);
+  // Four readings, label over value. The swatch is the chart key, so it
+  // only shows while the chart does.
+  const stat=(c,k,v,sub)=>`<div><span class="k"><i aria-hidden="true" style="background:${c}"></i>${k}</span>`+
+    `<span class="v">${v}</span>${sub?` <span class="dim">${sub}</span>`:''}</div>`;
   setHtml('resLegend',
-    `<span><i aria-hidden="true" style="background:${css('--p5')}"></i>CPU ${(H.cpu_pct||0).toFixed(0)}%</span>`+
-    `<span><i aria-hidden="true" style="background:${css('--p1')}"></i>RAM ${fmtBytes(H.rss_bytes||0)}${H.rss_budget?' / '+fmtBytes(H.rss_budget)+' '+t('res.budget','budget'):''}</span>`+
-    `<span><i aria-hidden="true" style="background:${css('--p4')}"></i>${t('res.diskwrite','Disk write')} ${fmtRate(resHist.dw[resHist.dw.length-1]||0)} <span class="dim">(${t('res.peak','peak')} ${fmtRate(dwScale)})</span></span>`+
-    `<span><i aria-hidden="true" style="background:${css('--p0')}"></i>${t('res.net','Net')} ${fmtRate(resHist.net[resHist.net.length-1]||0)} <span class="dim">(${t('res.peak','peak')} ${fmtRate(netScale)})</span></span>`);
+    stat(css('--p5'),'CPU',`${(H.cpu_pct||0).toFixed(0)}%`,'')+
+    stat(css('--p1'),'RAM',fmtBytes(H.rss_bytes||0),H.rss_budget?'/ '+fmtBytes(H.rss_budget)+' '+t('res.budget','budget'):'')+
+    stat(css('--p4'),t('res.diskwrite','Disk write'),fmtRate(resHist.dw[resHist.dw.length-1]||0),`${t('res.peak','peak')} ${fmtRate(dwScale)}`)+
+    stat(css('--p0'),t('res.net','Net'),fmtRate(resHist.net[resHist.net.length-1]||0),`${t('res.peak','peak')} ${fmtRate(netScale)}`));
 }
 
 // Speed histogram: how the session's speed samples distribute across 16

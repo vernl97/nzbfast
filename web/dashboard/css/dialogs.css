@@ -436,7 +436,6 @@ body.histcolor #hist tbody tr.fail .nmtxt{color:var(--bad)}
 #provnotice.on{display:block}
 /* The one link in the Setup strip took the browser's own (visited:
    purple) colour; links on this page are the accent. */
-#setupGrid a{color:var(--acc);text-underline-offset:2px}
 /* Provider quality, under the usage table (renderQuality). A sub-heading
    in sentence case rather than a tracked caps eyebrow, the outcome line
    as the lead, and the age ladder as a strip of small bars. */

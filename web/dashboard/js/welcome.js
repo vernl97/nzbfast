@@ -229,7 +229,7 @@ function applyPreset(which){
   // it honest so flipping views never shows a stale value.
   const st=document.getElementById('s_theme'); if(st) st.value=classic?'light':'auto';
   LOOK_CARDS.filter(id=>document.getElementById(id))
-    .forEach(id=>hideCard(id, classic || (dense && (id==='setupCard'||id==='benchCard'))));
+    .forEach(id=>hideCard(id, classic));
   // The hero is deliberately NOT in LOOK_CARDS - Classic's promise is
   // "queue, history and the headline", so a wholesale hide there would
   // take the headline with it. Every preset shows it: a user who hid
