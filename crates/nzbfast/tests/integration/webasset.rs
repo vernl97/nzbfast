@@ -93,6 +93,33 @@ fn gunzip(b: &[u8]) -> Vec<u8> {
     out
 }
 
+/// The strict policy the modularized shells and their static assets must
+/// carry: no inline script or style, no eval, and no referrer.
+fn assert_strict_csp(head: &str) {
+    let csp = header(head, "Content-Security-Policy")
+        .unwrap_or_else(|| panic!("no Content-Security-Policy: {head}"));
+    assert!(csp.contains("script-src 'self'"), "{head}");
+    assert!(csp.contains("style-src 'self'"), "{head}");
+    assert!(!csp.contains("'unsafe-inline'"), "{head}");
+    assert!(!csp.contains("'unsafe-eval'"), "{head}");
+    assert_eq!(
+        header(head, "Referrer-Policy"),
+        Some("no-referrer"),
+        "{head}"
+    );
+}
+
+/// A build-time (or request-time) validator: one quoted, 16-digit hex tag.
+fn assert_valid_etag(tag: &str, head: &str) {
+    assert!(
+        tag.len() == 18
+            && tag.starts_with('"')
+            && tag.ends_with('"')
+            && tag[1..17].chars().all(|c| c.is_ascii_hexdigit()),
+        "not a valid ETag ({tag:?}): {head}"
+    );
+}
+
 fn serve(dir: &std::path::Path) -> Daemon {
     crate::harness::serve_blocking(dir, |port| {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_nzbfast"));
@@ -173,6 +200,90 @@ fn pages_gzip_etag_and_304() {
     );
 }
 
+/// The modularized `/assets/*` pipeline, over live HTTP.
+///
+/// The shell pages no longer carry inline CSS or JS; they link external
+/// assets under a strict CSP (no `'unsafe-inline'`, no `'unsafe-eval'`).
+/// This pins what that contract means on the wire: the shell and its
+/// assets carry that policy and `Referrer-Policy: no-referrer`, served
+/// assets carry their declared type and a real validator, gzip and 304
+/// still work, and a name the build-time table does not know is a 404.
+#[test]
+fn modular_assets_are_served_with_a_strict_csp() {
+    let dir = std::env::temp_dir().join(format!("nzbfast-webassets-{}", std::process::id()));
+    let dir = scratch::ScratchDir::attach(&dir);
+    std::fs::write(dir.join("config.json"), "{\"servers\":[]}").unwrap();
+    let daemon = serve(&dir);
+    let port = daemon.port;
+
+    // 1. The dashboard shell itself.
+    let (head, body) = http_raw(port, "/", "Accept-Encoding: gzip\r\n");
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert_strict_csp(&head);
+    let shell = String::from_utf8_lossy(&gunzip(&body)).into_owned();
+    assert!(
+        shell.contains(r#"<link rel="stylesheet" href="/assets/shared/tokens.css">"#),
+        "the shell does not link the shared token stylesheet"
+    );
+    assert!(
+        shell.contains(r#"<script src="/assets/shared/theme-boot.js"></script>"#),
+        "the shell does not load its module entry points from /assets/"
+    );
+
+    // 2. A shared stylesheet: type, policy, validator, gzip, 304.
+    let path = "/assets/shared/tokens.css";
+    let (head, body) = http_raw(port, path, "Accept-Encoding: gzip\r\n");
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(
+        header(&head, "Content-Type").is_some_and(|c| c.starts_with("text/css")),
+        "{head}"
+    );
+    assert_eq!(header(&head, "Content-Encoding"), Some("gzip"), "{head}");
+    assert_strict_csp(&head);
+    let etag = header(&head, "ETag")
+        .unwrap_or_else(|| panic!("{path} carries no ETag"))
+        .to_string();
+    assert_valid_etag(&etag, &head);
+    let css = String::from_utf8(gunzip(&body)).expect("tokens.css is UTF-8");
+    assert!(css.contains(":root"), "the token stylesheet looks empty");
+    let (head, body) = http_raw(
+        port,
+        path,
+        &format!("Accept-Encoding: gzip\r\nIf-None-Match: {etag}\r\n"),
+    );
+    assert!(head.starts_with("HTTP/1.1 304"), "{head}");
+    assert!(body.is_empty(), "a 304 carries no body");
+
+    // 3. A dashboard ES module: right type, validator, gzip and 304.
+    let path = "/assets/dashboard/main.js";
+    let (head, body) = http_raw(port, path, "Accept-Encoding: gzip\r\n");
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(
+        header(&head, "Content-Type").is_some_and(|c| c.starts_with("text/javascript")),
+        "{head}"
+    );
+    assert_eq!(header(&head, "Content-Encoding"), Some("gzip"), "{head}");
+    assert_strict_csp(&head);
+    let js = String::from_utf8(gunzip(&body)).expect("main.js is UTF-8");
+    assert!(js.contains("import"), "the served module is not JavaScript");
+    let etag = header(&head, "ETag")
+        .unwrap_or_else(|| panic!("{path} carries no ETag"))
+        .to_string();
+    assert_valid_etag(&etag, &head);
+    let (head, body) = http_raw(
+        port,
+        path,
+        &format!("Accept-Encoding: gzip\r\nIf-None-Match: {etag}\r\n"),
+    );
+    assert!(head.starts_with("HTTP/1.1 304"), "{head}");
+    assert!(body.is_empty(), "a 304 carries no body");
+
+    // 4. The build-time table is not a file server: an unknown name is a
+    // 404, not a blank 200.
+    let (head, _) = http_raw(port, "/assets/does-not-exist.js", "");
+    assert!(head.starts_with("HTTP/1.1 404"), "{head}");
+}
+
 /// TODO §140 / issue #31: the user's own stylesheet comes from the config
 /// folder, not the binary. The point of the feature is editing it without
 /// a rebuild, so what this pins is that a RUNNING daemon serves the new
@@ -217,14 +328,26 @@ fn the_user_stylesheet_is_live_from_the_config_folder() {
         "the tag tracks the file"
     );
 
-    // And the page asks for it after its own styles, so an equally
-    // specific user rule wins without !important.
+    // And the page asks for it after its own stylesheet, so an equally
+    // specific user rule wins without !important. The modular shell has
+    // no inline <style> block left at all: every built-in rule is an
+    // external /assets/* stylesheet, and custom.css is linked last.
     let (_, page) = http_raw(port, "/", "");
     let page = String::from_utf8_lossy(&page);
+    assert!(
+        !page.contains("</style>"),
+        "the dashboard shell still carries an inline stylesheet block"
+    );
+    let builtin = page
+        .find(r#"<link rel="stylesheet" href="/assets/dashboard/dashboard.css">"#)
+        .expect("the dashboard does not link its own built-in stylesheet");
     let link = page
         .find(r#"<link rel="stylesheet" href="/custom.css">"#)
         .expect("dashboard links the user stylesheet");
-    assert!(link > page.rfind("</style>").expect("no style block"));
+    assert!(
+        link > builtin,
+        "custom.css must come after the built-in stylesheet"
+    );
 }
 
 /// R10 / C9: the built dashboard is cached, so every input that shapes
@@ -269,10 +392,7 @@ fn a_live_setting_change_is_not_pinned_by_the_page_cache() {
     let en_tag = header(&head, "ETag")
         .expect("dashboard carries an ETag")
         .to_string();
-    assert!(
-        en.contains("const DAEMON_LOCALE='en'"),
-        "locale not stamped"
-    );
+    assert!(en.contains(r#"data-locale="en""#), "locale not stamped");
     // Served twice with nothing changed: the same page, the same tag.
     let (head, again) = page("Accept-Encoding: gzip\r\n");
     assert_eq!(header(&head, "ETag"), Some(en_tag.as_str()));
@@ -290,7 +410,7 @@ fn a_live_setting_change_is_not_pinned_by_the_page_cache() {
     let (head, de) = page("Accept-Encoding: gzip\r\n");
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
     assert!(
-        de.contains("const DAEMON_LOCALE='de'"),
+        de.contains(r#"data-locale="de""#),
         "stale page after a locale change"
     );
     let de_tag = header(&head, "ETag").expect("ETag").to_string();
@@ -306,7 +426,7 @@ fn a_live_setting_change_is_not_pinned_by_the_page_cache() {
         head.starts_with("HTTP/1.1 200"),
         "a stale tag revalidated: {head}"
     );
-    assert!(String::from_utf8_lossy(&gunzip(&body)).contains("const DAEMON_LOCALE='de'"));
+    assert!(String::from_utf8_lossy(&gunzip(&body)).contains(r#"data-locale="de""#));
 
     // Back again: the first page is still exactly the first page, tag
     // and all - an entry cannot be corrupted by having been evicted.

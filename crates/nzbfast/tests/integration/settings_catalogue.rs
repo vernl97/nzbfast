@@ -2852,8 +2852,12 @@ fn mem_limit_is_restart_only_and_the_surface_says_so() {
         dash.contains("s_mem_inforce"),
         "the Memory budget row lost the figure in force now"
     );
+    // The row is still in the page, but since the shell was split into
+    // ES modules the note that fills it (and its catalogued key) lives
+    // in `settings.js`.
+    let settings_js = include_str!("../../../../web/assets/dashboard/settings.js");
     assert!(
-        dash.contains("set.perf.mem.inforce"),
+        settings_js.contains("set.perf.mem.inforce"),
         "the in-force note lost its translatable string"
     );
     let en: serde_json::Value =
@@ -2878,10 +2882,21 @@ fn mem_limit_is_restart_only_and_the_surface_says_so() {
 #[test]
 fn every_role_preset_row_is_a_real_setting_on_its_own_control() {
     let dash = include_str!("../../../../web/dashboard.html");
-    let at = dash
+    // Since the dashboard was split into ES modules, `roleDefs()` lives
+    // in its own module; the controls it names are still in the page,
+    // and their handlers are wired through `data-sh-change` in
+    // `events.js` (with a dedicated writer possibly in a third module).
+    let roles = include_str!("../../../../web/assets/dashboard/servers-diag.js");
+    let events = include_str!("../../../../web/assets/dashboard/events.js");
+    let handlers = concat!(
+        include_str!("../../../../web/assets/dashboard/servers-diag.js"),
+        "\n",
+        include_str!("../../../../web/assets/dashboard/indexer-logs.js"),
+    );
+    let at = roles
         .find("function roleDefs(){")
         .expect("roleDefs() has moved or been renamed in the dashboard");
-    let body = &dash[at..];
+    let body = &roles[at..];
     let body = &body[..body
         .find("\n]; }")
         .expect("roleDefs() lost its closing `]; }`")];
@@ -2921,17 +2936,28 @@ fn every_role_preset_row_is_a_real_setting_on_its_own_control() {
         let ctl = &ctl[..ctl.find('>').unwrap_or(ctl.len())];
         // Either the generic writer, or a dedicated handler whose body
         // writes this key (the index switch reloads the page, so it has
-        // its own: `setIndexEnabled`).
-        let saves = ctl.contains(&format!("setCfg('{k}'")) || {
-            let h = ctl
-                .split("onchange=\"")
-                .nth(1)
-                .and_then(|s| s.split('(').next())
-                .unwrap_or("");
-            let f = dash.split(&format!("function {h}(")).nth(1).unwrap_or("");
-            let f = &f[..f.find("\nfunction ").unwrap_or(f.len())];
-            !h.is_empty() && f.contains(&format!("name={k}&"))
-        };
+        // its own: `setIndexEnabled`). The control names its handler by
+        // the `data-sh-change` id since the page was modularized.
+        let event_line = ctl
+            .split("data-sh-change=\"")
+            .nth(1)
+            .and_then(|s| s.split('"').next())
+            .and_then(|sh| events.split(&format!("\"{sh}\"")).nth(1))
+            .and_then(|s| s.lines().next())
+            .unwrap_or("");
+        let h = event_line
+            .split("function(event){")
+            .nth(1)
+            .and_then(|s| s.trim_start().split('(').next())
+            .unwrap_or("");
+        let f = handlers
+            .split(&format!("function {h}("))
+            .nth(1)
+            .unwrap_or("");
+        let f = &f[..f.find("\nfunction ").unwrap_or(f.len())];
+        let saves = ctl.contains(&format!("setCfg('{k}'"))
+            || event_line.contains(&format!("setCfg('{k}'"))
+            || (!h.is_empty() && f.contains(&format!("name={k}&")));
         assert!(
             saves,
             "role {role:?} row {k:?} shows control {id:?}, which saves a different setting"

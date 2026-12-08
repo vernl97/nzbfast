@@ -1852,6 +1852,17 @@ fn respond_icon(req: nzbfast_http::Request, body: Vec<u8>, mime: &str) {
     let _ = req.respond(resp);
 }
 
+/// Does a static `/assets/*` path need the login gate? Shared and login
+/// assets are public so `/login` can dress itself; the shells' modules sit
+/// behind the same gate as their HTML.
+#[cfg(feature = "dashboard")]
+fn asset_needs_auth(path: &str, d: &Daemon, req: &nzbfast_http::Request) -> bool {
+    let public = path.starts_with("/assets/shared/") || path.starts_with("/assets/login/");
+    !public
+        && nzbfast_daemon::websession::login_on(d)
+        && !d.auth.sessions.is_live(session_id(req, d).as_deref())
+}
+
 pub(super) fn spawn_http_workers(
     server: nzbfast_http::Server,
     daemon: Arc<Daemon>,
@@ -2083,6 +2094,27 @@ pub(super) fn spawn_http_workers(
                     respond_icon(req, body.into_owned(), mime);
                     continue;
                 }
+                // Static modular CSS / ES module assets under `/assets/*`.
+                // Shared and login assets are served unauthenticated so `/login`
+                // renders; dashboard and wall assets sit behind the same login
+                // gate as their HTML shells.
+                #[cfg(feature = "dashboard")]
+                if path.starts_with("/assets/") {
+                    if asset_needs_auth(path, &d, &req) {
+                        let _ = req.respond(
+                            nzbfast_http::Response::from_string("unauthorized")
+                                .with_status_code(401),
+                        );
+                        continue;
+                    }
+                    if let Some((rel, asset, ctype)) = web_asset(path) {
+                        match devweb::asset_text(rel) {
+                            Some(disk) => respond_page(req, disk, ctype),
+                            None => respond_static(req, asset, ctype),
+                        }
+                        continue;
+                    }
+                }
                 if path == "/stream" || path.starts_with("/stream/") {
                     route_stream(req, &d, path, query);
                     continue;
@@ -2125,7 +2157,7 @@ pub(super) fn spawn_http_workers(
                     // Compressed and hashed at build time (the design
                     // tokens are folded in there too), so this is a
                     // header read and a write.
-                    respond_static(req, page, "text/html");
+                    respond_manual(req, page, "text/html");
                     continue;
                 }
                 #[cfg(feature = "indexer")]

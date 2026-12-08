@@ -1,7 +1,8 @@
 // Unit tests for the queue row's stage bands (`node web/pipe_test.js`).
 //
 // Same approach as web/eta_test.js: pipeStages is lifted straight out of
-// web/dashboard.html, so a copy here cannot drift from the one that ships.
+// web/assets/dashboard/indexer-logs.js, so a copy here cannot drift from
+// the one that ships.
 //
 // What it pins: download, verify and unpack run at the same time and are
 // measured against different denominators (bytes, par2 blocks, extracted
@@ -10,11 +11,11 @@
 // behind once it trails by more than PIPE_LAG points.
 const fs = require('fs');
 
-const page = fs.readFileSync(__dirname + '/dashboard.html', 'utf8');
+const page = fs.readFileSync(__dirname + '/assets/dashboard/indexer-logs.js', 'utf8');
 
 function lift(name) {
   const at = page.indexOf('function ' + name + '(');
-  if (at < 0) throw new Error('no function ' + name + ' in dashboard.html');
+  if (at < 0) throw new Error('no function ' + name + ' in indexer-logs.js');
   let i = page.indexOf('{', at), depth = 0, end = -1;
   for (let j = i; j < page.length; j++) {
     if (page[j] === '{') depth++;
@@ -24,7 +25,7 @@ function lift(name) {
   return page.slice(at, end);
 }
 const lag = page.match(/const PIPE_LAG=(\d+);/);
-if (!lag) throw new Error('no PIPE_LAG in dashboard.html');
+if (!lag) throw new Error('no PIPE_LAG in indexer-logs.js');
 const pipeStages = new Function('const PIPE_LAG=' + lag[1] + '; return (' + lift('pipeStages') + ')')();
 
 let failed = 0;

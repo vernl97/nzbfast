@@ -1,5 +1,5 @@
 // visFit: fixed 60-second scrolling window and x-coordinate continuity.
-// Lifted from web/dashboard.html, like stall_test.js.
+// Lifted from web/assets/dashboard/core.js, like stall_test.js.
 //
 // What it pins: visFit always returns FIT_MIN (60) regardless of viewport width,
 // sample count, or frac; existing points stay continuous across
@@ -8,7 +8,7 @@
 const assert = require('assert');
 const fs = require('fs');
 
-const page = fs.readFileSync(__dirname + '/dashboard.html', 'utf8');
+const page = fs.readFileSync(__dirname + '/assets/dashboard/core.js', 'utf8');
 
 function lift(name) {
   const at = page.indexOf('function ' + name + '(');

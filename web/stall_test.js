@@ -1,5 +1,5 @@
 // stallMsg: the progress bar's one message for a download that is not
-// moving. Lifted from web/dashboard.html, like eta_test.js.
+// moving. Lifted from web/assets/dashboard/indexer-logs.js, like eta_test.js.
 //
 // What it pins: a daemon-named cause (server down / full / refused) is
 // always the message and always a warning; a job that received bytes and
@@ -10,7 +10,7 @@
 const assert = require('assert');
 const fs = require('fs');
 
-const page = fs.readFileSync(__dirname + '/dashboard.html', 'utf8');
+const page = fs.readFileSync(__dirname + '/assets/dashboard/indexer-logs.js', 'utf8');
 function lift(name) {
   const at = page.indexOf('function ' + name + '(');
   if (at < 0) throw new Error('no function ' + name);

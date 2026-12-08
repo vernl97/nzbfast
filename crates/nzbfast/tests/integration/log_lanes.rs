@@ -1,6 +1,7 @@
 //! The dashboard's "app, without the indexer" log view means it.
 //!
-//! `web/dashboard.html` splits the log ring into two views by the
+//! The dashboard (`web/assets/dashboard/modals.js` since the shell was
+//! split into ES modules) splits the log ring into two views by the
 //! `[tag]` prefix, which is the tracing target of the line, and it does
 //! it from one hand-maintained list: `LOG_INDEX_TAGS`. A target that is
 //! not in the list falls through to the "app" view. That fall-through is
@@ -123,12 +124,14 @@ fn targets_in(src: &str) -> BTreeSet<String> {
 
 /// The `LOG_INDEX_TAGS` set as the dashboard actually spells it.
 fn dashboard_index_tags() -> BTreeSet<String> {
-    let page = read_normalised(&crate_root().join("../../web/dashboard.html"));
+    // Since the dashboard was split into ES modules this lives in
+    // `modals.js`, not the shell page. Read the module as source.
+    let page = read_normalised(&crate_root().join("../../web/assets/dashboard/modals.js"));
     // Anchored on the declaration, so a rename BREAKS this test rather
     // than quietly passing over a set that no longer exists.
     let at = page
-        .find("const LOG_INDEX_TAGS=new Set([")
-        .expect("web/dashboard.html no longer declares LOG_INDEX_TAGS - the log view split moved");
+        .find("export const LOG_INDEX_TAGS=new Set([")
+        .expect("web/assets/dashboard/modals.js no longer declares LOG_INDEX_TAGS - the log view split moved");
     let body = &page[at..];
     let open = body.find('[').unwrap();
     let close = body[open..]

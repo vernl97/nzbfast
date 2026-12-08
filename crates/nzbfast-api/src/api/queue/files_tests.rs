@@ -396,11 +396,13 @@ fn every_state_word_has_a_dashboard_label() {
         "only found {} state word(s) - the extraction stopped matching: {tokens:?}",
         tokens.len()
     );
-    // The dashboard's table, read the same way.
+    // The dashboard's table, read the same way, from the module that now
+    // ships it.
     let dash = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/dashboard.html"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../web/assets/dashboard/appearance.js"),
     )
-    .expect("web/dashboard.html");
+    .expect("web/assets/dashboard/appearance.js");
     let jf = dash
         .find("const JF_STATE={")
         .expect("JF_STATE moved or was renamed");

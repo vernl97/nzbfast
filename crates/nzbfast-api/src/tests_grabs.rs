@@ -10,6 +10,46 @@
 use super::*;
 use nzbfast_daemon::testutil::{job, no_causes};
 
+/// Concatenate every `.js` module in one `web/assets/` directory, sorted,
+/// so a source-level assertion reads the files the browser actually loads
+/// after the shell HTML was modularized. Used by the dashboard/wall
+/// source guards below; the Rust loader tests in `assets.rs` have their
+/// own copy because that module is also built without this one.
+#[cfg(feature = "dashboard")]
+fn js_bundle(dir: &str) -> String {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../web/assets")
+        .join(dir);
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&root)
+        .unwrap_or_else(|e| panic!("{}: {e}", root.display()))
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "js"))
+        .collect();
+    files.sort();
+    files
+        .iter()
+        .map(|p| std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display())))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[cfg(feature = "dashboard")]
+fn dashboard_js() -> String {
+    js_bundle("dashboard")
+}
+
+#[cfg(feature = "indexer")]
+fn wall_js() -> String {
+    js_bundle("wall")
+}
+
+#[cfg(feature = "dashboard")]
+#[cfg_attr(not(feature = "indexer"), allow(dead_code))]
+fn shared_js() -> String {
+    js_bundle("shared")
+}
+
 /// BUG (MEDIUM-HIGH, SSRF): the failure link arrives in a RESPONSE
 /// HEADER from whatever server answered the NZB fetch, and the daemon
 /// then GETs it with an SSRF guard that deliberately permits loopback
@@ -395,7 +435,7 @@ fn a_regrabbed_replacement_keeps_the_password_the_priority_and_our_category() {
 #[cfg(feature = "dashboard")]
 #[test]
 fn the_dashboard_turns_an_http_error_into_a_visible_one() {
-    let src = DASHBOARD_HTML;
+    let src = dashboard_js();
     assert!(src.contains("function httpFail(r){ return {status:false, error:'HTTP '+r.status}; }"));
     assert!(src.contains("async function readJson(r){"));
     // Neither helper may parse a response without going through it.
@@ -433,7 +473,7 @@ fn the_dashboard_turns_an_http_error_into_a_visible_one() {
 #[cfg(feature = "dashboard")]
 #[test]
 fn a_secret_setting_never_travels_in_the_request_line() {
-    let src = DASHBOARD_HTML;
+    let src = dashboard_js();
     // The length rule is still there for big JSON blobs, and the
     // secret rule sits beside it as an OR - not an else.
     assert!(
@@ -545,7 +585,7 @@ fn a_secret_setting_never_travels_in_the_request_line() {
 #[cfg(feature = "dashboard")]
 #[test]
 fn a_bulk_selection_never_travels_in_the_request_line() {
-    let src = DASHBOARD_HTML;
+    let src = dashboard_js();
 
     // Arm one: the channel every bulk id list actually takes.
     let mut seen = 0usize;
@@ -671,7 +711,7 @@ fn a_bulk_selection_never_travels_in_the_request_line() {
 #[cfg(feature = "dashboard")]
 #[test]
 fn the_quick_ways_out_of_the_queue_still_keep_the_files() {
-    let src = DASHBOARD_HTML;
+    let src = dashboard_js();
     for call in [
         // The per-row ✕ and the stop button behind it.
         "await api('queue',`&name=${name}&value=${id}`)",
@@ -749,7 +789,7 @@ fn the_quick_ways_out_of_the_queue_still_keep_the_files() {
 #[cfg(feature = "dashboard")]
 #[test]
 fn the_quick_ways_out_of_the_history_still_keep_the_files() {
-    let src = DASHBOARD_HTML;
+    let src = dashboard_js();
     for call in [
         // The per-row ✕, the context menu and the workflow card.
         "await api('history',`&name=delete&value=${id}`)",
@@ -840,9 +880,9 @@ fn the_quick_ways_out_of_the_history_still_keep_the_files() {
 #[cfg(feature = "dashboard")]
 #[test]
 fn the_dashboard_says_when_a_change_is_live_but_not_durable() {
-    let src = DASHBOARD_HTML;
+    let src = dashboard_js();
     assert!(
-        src.contains(r#"<div id="durnotice"></div>"#),
+        DASHBOARD_HTML.contains(r#"<div id="durnotice"></div>"#),
         "no durability bar in the page"
     );
     assert!(src.contains("function durNotice("), "no durability notice");
@@ -932,9 +972,9 @@ fn a_stale_refusal_can_never_ask_for_a_key() {
     // with it - is pushed rather than listed. As a plain array this did
     // not compile under `--no-default-features` at all.
     #[cfg_attr(not(feature = "indexer"), expect(unused_mut))]
-    let mut pages: Vec<(&str, &str)> = vec![("dashboard", DASHBOARD_HTML)];
+    let mut pages: Vec<(&str, String)> = vec![("dashboard", dashboard_js())];
     #[cfg(feature = "indexer")]
-    pages.push(("wall", WALL_HTML));
+    pages.push(("wall", wall_js()));
     for (name, src) in pages {
         // Every adoption bumps an epoch, and every request records the
         // epoch it goes out under. Without the pair there is nothing to
@@ -944,7 +984,7 @@ fn a_stale_refusal_can_never_ask_for_a_key() {
             "{name}: key adoption no longer bumps an epoch"
         );
         assert!(
-            src.contains("const epoch = keyEpoch"),
+            src.contains("const epoch = keyEpoch") || src.contains("const epoch = st.keyEpoch"),
             "{name}: requests no longer record the key generation they were sent under"
         );
         assert!(
@@ -966,7 +1006,7 @@ fn a_stale_refusal_can_never_ask_for_a_key() {
     // The dashboard is the surface that rotates, so it carries the gate
     // and the latch. (newApiKey/openApiFix are checked for the gate in
     // the durability test above.)
-    let src = DASHBOARD_HTML;
+    let src = dashboard_js();
     assert!(
         src.contains("function keyRotateStart(") && src.contains("function keyRotateEnd("),
         "the rotation gate is gone: an old-key 403 can open the modal mid-mint"
@@ -986,8 +1026,7 @@ fn a_stale_refusal_can_never_ask_for_a_key() {
         "loadSettings blanks the key boxes again, minted value and all"
     );
     assert!(
-        DASHBOARD_HTML
-            .split("async function showApiKey(")
+        src.split("async function showApiKey(")
             .nth(1)
             .is_some_and(|b| b[..b.find("\nasync function ").unwrap_or(b.len())]
                 .contains("mintedClear('s_apikey')")),
@@ -1021,25 +1060,41 @@ fn every_served_page_gets_the_shared_design_tokens() {
     ] {
         assert!(UI_TOKENS_HTML.contains(tok), "shared tokens lost {tok}");
     }
-    // The wall and the manual were the two pages that did NOT read the
-    // user's theme; keep them wired.
-    //
-    // Two halves, because the manuals are substituted at BUILD time now
-    // (R10 / C9) and only the shell pages still pass through
-    // `ui_themed` per request. The shell pages are checked as source -
-    // placeholder in, no placeholder out - and every manual is checked
-    // as the bytes that actually ship, inflated back out of its
-    // compressed member.
-    for (name, page) in [("dashboard", DASHBOARD_HTML), ("wall", WALL_HTML)] {
-        assert!(page.contains(MARK), "{name} has no tokens placeholder");
+    // Every shell now LINKS the one design system as an external sheet and
+    // runs the pre-paint theme script from disk (strict CSP forbids an
+    // inline <style>/<script>), while the manual below still receives the
+    // tokens INLINED at build time so the standalone file works offline.
+    for (name, page) in [
+        ("dashboard", DASHBOARD_HTML),
+        ("wall", WALL_HTML),
+        ("login", LOGIN_HTML),
+    ] {
+        assert!(
+            page.contains(r#"<link rel="stylesheet" href="/assets/shared/tokens.css">"#),
+            "{name} does not link the shared design tokens"
+        );
+        assert!(
+            page.contains(r#"<script src="/assets/shared/theme-boot.js"></script>"#),
+            "{name} does not run the pre-paint theme script"
+        );
         // No page may keep a private palette that would shadow the
         // shared one.
         assert!(
             !page.contains("--bg:#0a0b10") && !page.contains("--bg:#0f1116"),
             "{name} still carries its own background token"
         );
+    }
+    // The sprite stays INLINE: `<use href="#...">` cannot reach an
+    // externally linked SVG fragment, and the icons have to be there on
+    // first paint.
+    for (name, page) in [("dashboard", DASHBOARD_HTML), ("wall", WALL_HTML)] {
         assert!(
-            !ui_themed(page).contains(MARK),
+            page.contains("__NZBFAST_UI_ICONS__"),
+            "{name} has no icon-sprite placeholder"
+        );
+        let themed = ui_themed(page);
+        assert!(
+            !themed.contains("__NZBFAST_UI_ICONS__") && !themed.contains("__NZBFAST_UI_TOKENS__"),
             "{name} kept a stray placeholder"
         );
     }
@@ -1080,33 +1135,25 @@ fn every_served_page_gets_the_shared_design_tokens() {
 #[cfg(feature = "indexer")]
 #[test]
 fn one_sound_engine_reaches_both_shell_pages() {
-    const MARK: &str = "__NZBFAST_UI_SOUND__";
-    assert!(
-        !UI_SOUND_HTML.contains(MARK),
-        "ui-sound.html names the placeholder, which re-emits it into every page"
-    );
+    let engine = shared_js();
     // The engine itself, so a gutted file cannot pass. One per layer:
     // the preference blob, the master gain, the frozen-clock guard, a
     // recipe, the door every press goes through, and the classifier.
     for tok in [
         "nzbfastSnd",
         "sndMaster.gain.value",
-        "if(ac.state!=='running') return;",
+        "if (ac.state !== 'running') return;",
         "refuse:",
         "function actSnd(",
         "function sndKindFor(",
         "SND_PRESS_SEL",
     ] {
-        assert!(
-            UI_SOUND_HTML.contains(tok),
-            "the shared sound engine lost {tok}"
-        );
+        assert!(engine.contains(tok), "the shared sound engine lost {tok}");
     }
-    for (name, page) in [("dashboard", DASHBOARD_HTML), ("wall", WALL_HTML)] {
-        assert!(page.contains(MARK), "{name} has no sound placeholder");
+    for (name, js) in [("dashboard", dashboard_js()), ("wall", wall_js())] {
         assert!(
-            !ui_themed(page).contains(MARK),
-            "{name} kept a stray placeholder"
+            js.contains("from '../shared/sound.js'"),
+            "{name} does not import the shared sound engine"
         );
         // The whole point. A page may CALL the engine; it may not carry
         // one. Anything here means somebody has started copy number
@@ -1118,13 +1165,13 @@ fn one_sound_engine_reaches_both_shell_pages() {
             "function clickBlip(",
             "function actx(",
             "function popupErr(",
-            "new (window.AudioContext",
+            "AudioContext",
         ] {
             assert!(
-                !page.contains(own),
+                !js.contains(own),
                 "{name} declares `{own}` itself - the sound engine is \
-                 web/ui-sound.html, shared by both pages. A second copy \
-                 agrees with the first until it does not."
+                 web/assets/shared/sound.js, shared by both pages. A second \
+                 copy agrees with the first until it does not."
             );
         }
     }
@@ -1149,50 +1196,43 @@ fn one_sound_engine_reaches_both_shell_pages() {
 #[cfg(feature = "indexer")]
 #[test]
 fn one_signout_control_reaches_both_shell_pages() {
-    const MARK: &str = "__NZBFAST_UI_SIGNOUT__";
-    assert!(
-        !UI_SIGNOUT_HTML.contains(MARK),
-        "ui-signout.html names the placeholder, which re-emits it into every page"
-    );
-    // The partial itself, so a gutted file cannot pass: the two doors
-    // in, and the three facts that must agree between the pages.
+    let engine = shared_js();
+    // The module itself, so a gutted file cannot pass: the two doors in,
+    // and the three facts that must agree between the pages.
     for tok in [
         "function signOut(",
         "function revealSignoutPill(",
         "'/logout'",
-        "method:'POST'",
+        "method: 'POST'",
         "location.href = '/'",
     ] {
         assert!(
-            UI_SIGNOUT_HTML.contains(tok),
+            engine.contains(tok),
             "the shared sign-out control lost {tok}"
         );
     }
-    for (name, page) in [("dashboard", DASHBOARD_HTML), ("wall", WALL_HTML)] {
-        assert!(page.contains(MARK), "{name} has no sign-out placeholder");
-        assert!(
-            !ui_themed(page).contains(MARK),
-            "{name} kept a stray placeholder"
-        );
-        // SCANNED WITH THE COMMENTS TAKEN OUT, and the negative control
-        // is why. Both pages EXPLAIN this pill in a comment beside it,
-        // and `revealSignoutPill(` appears in that prose - so deleting
-        // the real call left the page satisfying a plain `contains` and
-        // this test green over a pill that can never appear. Every arm
-        // below therefore reads `code`, never `page`.
-        let code = strip_html_comments(page);
+    for (name, page, js) in [
+        ("dashboard", DASHBOARD_HTML, dashboard_js()),
+        ("wall", WALL_HTML, wall_js()),
+    ] {
         // The control exists on this page at all. Hidden in the markup
         // and revealed at run time, so the assertion is on the id and
         // the call, not on visibility.
         assert!(
-            code.contains("id=\"navSignout\""),
-            "{name} has no #navSignout pill - the shared partial reaches a page \
+            strip_html_comments(page).contains("id=\"navSignout\""),
+            "{name} has no #navSignout pill - the shared module reaches a page \
              with nothing to reveal"
         );
         assert!(
-            code.contains("revealSignoutPill("),
-            "{name} never calls revealSignoutPill - the pill would stay hidden \
-             on an install that HAS a login form"
+            js.contains("from '../shared/signout.js'"),
+            "{name} does not import the shared sign-out control"
+        );
+        // The return `false` is what stops an <a href=\"#\"> from
+        // navigating before the POST lands.
+        assert!(
+            js.contains("revealSignoutPill(") && js.contains("signOut("),
+            "{name} never calls the shared sign-out control - the pill would \
+             stay hidden on an install that HAS a login form"
         );
         // The whole point. A page may CALL the control; it may not carry
         // one. Anything here is copy number two being born, and it would
@@ -1203,10 +1243,10 @@ fn one_signout_control_reaches_both_shell_pages() {
             "'/logout'",
         ] {
             assert!(
-                !code.contains(own),
+                !js.contains(own),
                 "{name} declares `{own}` itself - the sign-out control is \
-                 web/ui-signout.html, shared by both pages. A second copy \
-                 agrees with the first until it does not."
+                 web/assets/shared/signout.js, shared by both pages. A second \
+                 copy agrees with the first until it does not."
             );
         }
     }
@@ -1253,15 +1293,17 @@ fn strip_html_comments(page: &str) -> String {
 #[cfg(feature = "indexer")]
 #[test]
 fn no_served_page_declares_the_same_function_twice() {
-    for (name, page) in [("dashboard", DASHBOARD_HTML), ("wall", WALL_HTML)] {
-        // Column 0 only: that is exactly the top-level scope the whole
-        // page shares. Nested declarations are indented and are fine.
+    for (name, page) in [("dashboard", dashboard_js()), ("wall", wall_js())] {
+        // Column 0 only: that is exactly the top-level scope one module
+        // file shares. Nested declarations are indented and are fine.
         let mut seen: Vec<&str> = Vec::new();
         let mut dupes: Vec<&str> = Vec::new();
         for line in page.lines() {
             let rest = line
                 .strip_prefix("function ")
-                .or_else(|| line.strip_prefix("async function "));
+                .or_else(|| line.strip_prefix("async function "))
+                .or_else(|| line.strip_prefix("export function "))
+                .or_else(|| line.strip_prefix("export async function "));
             let Some(rest) = rest else { continue };
             let ident = rest.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'));
             let Some(ident) = ident.into_iter().next().filter(|s| !s.is_empty()) else {
@@ -1282,12 +1324,13 @@ fn no_served_page_declares_the_same_function_twice() {
 
     // And the formatter specifically: it is the one that got shadowed,
     // and it must keep the digit-count argument that ~20 call sites pass.
+    let src = dashboard_js();
     assert!(
-        DASHBOARD_HTML.contains("function num(v,d){"),
+        src.contains("function num(v,d){"),
         "the locale-aware number formatter is gone"
     );
     assert!(
-        !DASHBOARD_HTML.contains("function num(v){"),
+        !src.contains("function num(v){"),
         "a 1-arg num() is back and shadows the formatter"
     );
 }
