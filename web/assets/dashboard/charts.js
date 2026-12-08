@@ -1107,6 +1107,10 @@ export let busyShown='', busyAll=[], busyFolded=[], busyFoldPending=false;
 
 export function _set_busyShown(__v){ return (busyShown = __v); }
 
+// Last chip set / header width the fold actually measured. `busyShown`
+// goes to '\0' on any layout reset (core.js), so a reset still folds.
+let lastFoldKey=null, lastFoldHeaderW=-1;
+
 
 export function busyLabel(tok){
   const [k,fb]=BUSY_META[tok]||['',tok];
@@ -1355,7 +1359,7 @@ export function headerWrapped(){
   return Math.round(l.getBoundingClientRect().y) > Math.round(h.firstElementChild.getBoundingClientRect().y);
 }
 
-export function foldBusyChips(){
+export function foldBusyChips(force){
   const box=document.getElementById('busyChips'), h=document.querySelector('header');
   if(!box||!h) return;
   // A page rendered while HIDDEN (loaded in a background tab, or the
@@ -1364,12 +1368,18 @@ export function foldBusyChips(){
   // below would fold the strip away against geometry that does not
   // exist - and stay that way, because the poll memo sees no change.
   // Show everything and re-fold when the page is actually visible.
-  if(!h.getBoundingClientRect().width){
+  const w=Math.round(h.getBoundingClientRect().width);
+  if(!w){
     mountMarkup(box, busyChipHtml(busyAll,[]));
     busyFoldPending=true;
     return;
   }
+  // Memo: this runs on every 1 s poll, and an unchanged chip set on an
+  // unchanged header needs no teardown of the box, no re-measure of every
+  // chip and no fit loop - just nothing.
+  if(!force && !busyFoldPending && w===lastFoldHeaderW && busyShown===lastFoldKey) return;
   busyFoldPending=false;
+  lastFoldHeaderW=w; lastFoldKey=busyShown;
   box.replaceChildren();
   // A narrow window wraps this header on its own, with no chips at all
   // (the phone layout). Folding cannot fix that and would only fold
@@ -1392,6 +1402,48 @@ export function renderBusyChips(list){
 // keep credentials in headers. Never runs beside a poll: both move the
 // same cursors.
 export let live=null, liveRetryAt=0, liveOk=false;
+
+// Exponential retry for the dashboard stream. A logged-out tab answers
+// 401/403 on every attempt and a proxy that closes streams early ends
+// them on every attempt; retrying either at the poll's 1 Hz cadence
+// hammered the daemon from every background tab. Ascend 2s → 4s → … 60s
+// and reset only once a real `data:` frame arrives.
+export const LIVE_BACKOFF_MIN=2000, LIVE_BACKOFF_MAX=60000;
+export let liveBackoffMs=0;
+
+export function bumpLiveBackoff(){
+  liveBackoffMs = liveBackoffMs ? Math.min(liveBackoffMs*2, LIVE_BACKOFF_MAX) : LIVE_BACKOFF_MIN;
+  liveRetryAt = Date.now()+liveBackoffMs;
+  return liveBackoffMs;
+}
+
+export function resetLiveBackoff(){ return (liveBackoffMs = 0); }
+
+// Append one decoded chunk to the stream buffer. CR/CRLF is normalised in
+// the chunk just received, never in the whole buffer - re-scanning it per
+// chunk made a long-lived stream quadratic. A trailing CR is kept raw for
+// the seam, because its LF may be the first byte of the NEXT chunk.
+export function sseAppend(buf, value){
+  let v=String(value||'');
+  if(buf.endsWith('\r')){
+    buf=buf.slice(0,-1)+'\n';
+    if(v.startsWith('\n')) v=v.slice(1);
+  }
+  v=v.replace(/\r\n/g,'\n');
+  const seam=v.endsWith('\r');
+  if(seam) v=v.slice(0,-1);
+  v=v.replace(/\r/g,'\n');
+  return buf+v+(seam?'\r':'');
+}
+
+// Does this response owe the next attempt a backoff? A stream answer
+// does not; anything else (401/403, 5xx, a proxy login page) does.
+export function sseRefused(res){
+  if(res && res.ok && (res.headers.get('Content-Type')||'').startsWith('text/event-stream')) return false;
+  bumpLiveBackoff();
+  return true;
+}
+
 
 export function _set_live(__v){ return (live = __v); }
 
@@ -1426,15 +1478,13 @@ export async function liveStart(){
   try{
     const res=await fetch(`/api?mode=dashboard${extra}`,
       {headers:authHeaders(key,false), signal:me.ctl.signal});
-    if(!res.ok || !(res.headers.get('Content-Type')||'').startsWith('text/event-stream')){
-      if(res.status!==401 && res.status!==403) liveRetryAt=Date.now()+60000;
-    }else{
+    if(!sseRefused(res)){
       const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buf='';
       while(live===me){
         const {value,done}=await reader.read();
         if(done) break;
-        buf=(buf+value).replace(/\r\n/g,'\n');
+        buf=sseAppend(buf,value);
         if(buf.length>4*1024*1024) break;
         let end;
         while(live===me && (end=buf.indexOf('\n\n'))>=0){
@@ -1443,10 +1493,22 @@ export async function liveStart(){
           if(!frame.startsWith('data: ')) continue;
           me.got++;
           me.seen=Date.now();
-          if(me.win!==liveWindow()) liveStop();
-          else tick(JSON.parse(frame.slice(6)), qwin, win);
+          if(me.win!==liveWindow()){ liveStop(); break; }
+          // A malformed frame or a UI render exception is a payload bug,
+          // not the daemon going away: log it and keep the stream up, or
+          // one bad frame silently turns into "unreachable" forever.
+          let payload;
+          try{ payload=JSON.parse(frame.slice(6)); }
+          catch(err){ console.error('[sse]', err); continue; }
+          resetLiveBackoff();
+          try{ tick(payload, qwin, win); }
+          catch(err){ console.error('[sse]', err); }
         }
       }
+      // A stream that ended without one frame, or almost as soon as it
+      // opened (a proxy closing every stream early), is not idle: back
+      // off, or the reconnect becomes a 1 Hz loop.
+      if(live===me && (!me.got || Date.now()-me.opened<3000)) bumpLiveBackoff();
     }
   }catch(_){}
   if(live===me) liveStop();

@@ -72,11 +72,18 @@ export function startGlide(){
     if(!document.hidden && speedHist.length>1){
       try{
         const raw=Math.min(1,(performance.now()-lastSample)/(PERIOD*1000));
-        _set_chartFrac(chartFrac + ((raw-chartFrac)*0.18));
-        drawAllCharts(chartFrac);
+        const nextFrac = chartFrac + ((raw - chartFrac) * 0.18);
+        // Once the glide has settled (raw===1 after a stopped download)
+        // the step shrinks below half a pixel of chart: redrawing the
+        // three canvases at 60 fps to move a line that cannot be seen is
+        // pure waste, so only repaint while the fraction still moves.
+        if(Math.abs(nextFrac - chartFrac) >= 0.0005){
+          _set_chartFrac(nextFrac);
+          drawAllCharts(nextFrac);
+        }
         // Tween the headline number toward the live value - reads like a
         // real meter instead of a once-a-second flip.
-        const next=shownSpeed+(targetSpeed-shownSpeed)*0.12;
+        const next = shownSpeed + (targetSpeed - shownSpeed) * 0.12;
         if(Math.abs(next-shownSpeed)>0.005){ _set_shownSpeed(next); renderSpeedNumber(); }
       }catch(_){}
     }

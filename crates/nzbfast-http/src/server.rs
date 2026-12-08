@@ -111,7 +111,7 @@ impl Server {
         let addr = listener.local_addr()?;
         listener.set_nonblocking(true)?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
+            .worker_threads(limits.worker_threads.max(1))
             .thread_name("http")
             .enable_all()
             .build()?;

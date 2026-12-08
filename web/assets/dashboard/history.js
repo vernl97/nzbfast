@@ -1,6 +1,6 @@
 // Dashboard module: history.js (split from the oversized dashboard modules)
 // Source modules: queue-history.js
-import { applySafeCssDecl, mountMarkup } from '../shared/dom.js';
+import { applySafeCssDecl, mountMarkup, reconcileRows } from '../shared/dom.js';
 import { note } from '../shared/sound.js';
 import { originGlyph, originIconHtml, originLabel, svgIc } from './appearance.js';
 import { _set_dashHRev, _set_histLimitOverride, _set_histSearch, fmtEta, fmtSize, histFull, histLimitOverride, histSearch, lastHist, live, tick } from './charts.js';
@@ -38,6 +38,13 @@ export const HIST_BUCKETS=[
 ];
 
 export let lastHistSlots=[];
+
+// Keyed reconciliation (shared/dom.js `reconcileRows`) keeps an open drawer's
+// DOM node across ticks, and that is where a `<details>` the reader opened
+// inside it lives. The drawer's markup is built once, on demand, in
+// toggleHistRow - so its string is kept here for the row render to re-emit as
+// its own keyed item, between this row and the next.
+const histDrawerHtml=new Map();
 
 export function histFilter(){
   const v=localStorage.histFilter;
@@ -423,6 +430,12 @@ export function renderHistory(slots){
   if(hsb) hsb.style.display=(((lastHistSlots||[]).length>0)||selActive('h'))?'':'none';
   // Already filtered and windowed by the daemon.
   const rows=lastHistSlots;
+  // A drawer can only outlive its row while the row does: drop the cached
+  // markup for anything that left the window, so a later row re-using an id
+  // cannot inherit it.
+  if(histDrawerHtml.size)
+    for(const id of [...histDrawerHtml.keys()])
+      if(!rows.some(s=>s.nzo_id===id)) histDrawerHtml.delete(id);
   // §129 2f: same shape of guard as the queue's - never yank a checkbox
   // (or the bulk bar) out from under the keyboard mid-use; and the
   // selection tracks the rendered window, so a bulk op can only touch
@@ -435,8 +448,12 @@ export function renderHistory(slots){
   // second copy of the label logic would drift the first time one of
   // these buttons changes.
   const actSamples={};
-  if(!selGuard)
-  setHtml(document.querySelector('#hist tbody'), rows.map(s=>{
+  if(!selGuard){
+  // Keyed rows, not one blob: a tick that changes one row re-parses that row
+  // and nothing else, so the row under the pointer keeps its hover, its
+  // focused control keeps the caret, and an open drawer (and any <details>
+  // inside it) is not rebuilt from under the reader.
+  const histItems=rows.flatMap(s=>{
       const failed=histFailed(s);
       // The daemon says what would actually help this row (fail_action).
       // "search" means the post itself is the problem, so another
@@ -583,17 +600,27 @@ export function renderHistory(slots){
       // Space on the row's select check (or Enter on a row button) must not
       // also fold the details open with a preventDefault that swallows
       // the control's own activation.
-      return `<tr class="item ${cls}${hSel.has(s.nzo_id)?' is-sel':''}" data-id="${escA(s.nzo_id)}" data-act="toggle-history-row" tabindex="0"
+      const trHtml=`<tr class="item ${cls}${hSel.has(s.nzo_id)?' is-sel':''}${histDrawerHtml.has(s.nzo_id)?' open':''}" data-id="${escA(s.nzo_id)}" data-act="toggle-history-row" tabindex="0"
         data-ev-keydown="toggle-history-row-key"
         data-ev-dblclick="open-item-file" data-dblclick-args="${actArgs(s.nzo_id)}" data-ctx="history-menu-context" data-ctx-args="${actArgs(s.nzo_id,retryable)}">
         <td class="selcol"><span class="sdot" role="img" title="${escA(dotLabel)}" aria-label="${escA(dotLabel)}"></span>${selCheckHtml('h',s.nzo_id,s.name)}</td>
         <td class="hname"><span class="nm"><span class="hnamecol"><span class="nmtxt" data-full="${escA(s.name)}">${esc(displayTitle(s.name, s.identity_name, s.arr_title))}</span><span class="hbadges">${identName(s)}${catBadge(s.category)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${originGlyph(s.origin)}${split?` <span class="warn">· ${t('hist.split','part of it did not move')}</span>`:''}${moveFail?` <span class="warn">· ${t('hist.movefail','not moved to its destination')}</span>`:''}${movingNow?` <span class="dim">· ${t('hist.moving','moving to its destination…')}</span>`:''}${notes}</span></span></span></td>
         <td class="hprog">${bar}</td>
         <td class="hacts u-ta-end">${ctl}</td></tr>`;
-    }).join('')
-      ||`<tr><td colspan="4" class="dim">${(count('all')||histSearch||cur!=='all')
+      const item={ key:'h:'+s.nzo_id, html:trHtml };
+      // The open drawer is its own keyed row, right after this one. It is
+      // rendered from the markup toggleHistRow stored, so reconcileRows
+      // reuses that very node while the markup is unchanged.
+      const dInner=histDrawerHtml.get(s.nzo_id);
+      return dInner
+        ? [item, { key:'hd:'+s.nzo_id, html:`<tr class="drawer">${dInner}</tr>` }]
+        : [item];
+    });
+    if(!histItems.length) histItems.push({ key:'__empty', html:`<tr><td colspan="4" class="dim">${(count('all')||histSearch||cur!=='all')
           ? t('hist.noneFilter','nothing with this status')
-          : t('hist.none.empty','Nothing has finished yet. Completed downloads show up here, newest first.')}</td></tr>`);
+          : t('hist.none.empty','Nothing has finished yet. Completed downloads show up here, newest first.')}</td></tr>` });
+    reconcileRows(document.querySelector('#hist tbody'), histItems);
+  }
   updateSelBar('h');
   fitHistActs(actSamples);
   histTitles();
@@ -990,7 +1017,7 @@ export function firstClause(msg){
 
 export async function toggleHistRow(tr){
   const next=tr.nextElementSibling;
-  if(next&&next.classList.contains('drawer')){ next.remove(); tr.classList.remove('open'); return; }
+  if(next&&next.classList.contains('drawer')){ next.remove(); histDrawerHtml.delete(tr.dataset.id); tr.classList.remove('open'); return; }
   // §129 1a: the list rows are compact summaries; the drawer's detail
   // (fail hints, space math, cleanup lines, identify) is fetched per
   // row on demand and cached until the history revision moves.
@@ -1312,10 +1339,17 @@ export async function toggleHistRow(tr){
     rows.push([t('hist.identify','What this looks like'),
       lines.map(l=>esc(l)).join('<br>')]);
   }
+  const inner=`<td colspan="4"><dl class="histdet">${
+    rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl></td>`;
+  // Kept as markup as well as a node: the list render re-emits this drawer as
+  // its own keyed row, so a tick rebuilds it only when its words change - and
+  // an open <details> inside it survives every tick that does not.
+  histDrawerHtml.set(tr.dataset.id, inner);
   const d=document.createElement('tr');
   d.className='drawer';
-  mountMarkup(d, `<td colspan="4"><dl class="histdet">${
-    rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl></td>`);
+  d.dataset.rk='hd:'+tr.dataset.id;
+  d.__rkHtml=`<tr class="drawer">${inner}</tr>`;
+  mountMarkup(d, inner);
   tr.classList.add('open');
   tr.after(d);
 }

@@ -221,13 +221,18 @@ fn modular_assets_are_served_with_a_strict_csp() {
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
     assert_strict_csp(&head);
     let shell = String::from_utf8_lossy(&gunzip(&body)).into_owned();
+    let hash = nzbfast_api::assets::ASSET_BUILD_HASH;
     assert!(
-        shell.contains(r#"<link rel="stylesheet" href="/assets/shared/tokens.css">"#),
-        "the shell does not link the shared token stylesheet"
+        shell.contains(&format!(
+            r#"<link rel="stylesheet" href="/assets/v/{hash}/shared/tokens.css">"#
+        )),
+        "the shell does not link the versioned shared token stylesheet"
     );
     assert!(
-        shell.contains(r#"<script src="/assets/shared/theme-boot.js"></script>"#),
-        "the shell does not load its module entry points from /assets/"
+        shell.contains(&format!(
+            r#"<script src="/assets/v/{hash}/shared/theme-boot.js"></script>"#
+        )),
+        "the shell does not load its versioned script entry points from /assets/v/{hash}/"
     );
 
     // 2. A shared stylesheet: type, policy, validator, gzip, 304.
@@ -350,8 +355,11 @@ fn the_user_stylesheet_is_live_from_the_config_folder() {
         !page.contains("</style>"),
         "the dashboard shell still carries an inline stylesheet block"
     );
+    let hash = nzbfast_api::assets::ASSET_BUILD_HASH;
     let builtin = page
-        .find(r#"<link rel="stylesheet" href="/assets/dashboard/css/phone.css">"#)
+        .find(&format!(
+            r#"<link rel="stylesheet" href="/assets/v/{hash}/dashboard/css/phone.css">"#
+        ))
         .expect("the dashboard does not link its own built-in stylesheet");
     let link = page
         .find(r#"<link rel="stylesheet" href="/custom.css">"#)

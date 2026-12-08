@@ -4,7 +4,7 @@ import { applySafeCssDecl, mountMarkup } from '../shared/dom.js';
 import { drawerFooter } from './queue-actions.js';
 import { slotLabel } from './watchlist.js';
 import { fmtBytes, fmtEta, fmtMB, fmtSize, live } from './charts.js';
-import { actArgs, api, applyMotion, busy, css, esc, fetchFail, isTail, jobBase, key, lastStats, refreshPalette, rowKeys, setHtml, t, tErr, tStatus } from './core.js';
+import { actArgs, api, applyMotion, busy, clearCssCache, css, esc, fetchFail, isTail, jobBase, key, lastStats, refreshPalette, rowKeys, setHtml, t, tErr, tStatus } from './core.js';
 import { renderQueue, whyslowBlock } from './indexer-logs.js';
 import { previewMode, say, toast } from './upload.js';
 import { applyDensity, layoutPrefs, redrawCanvases, renderCardMgr, speedPos } from './layout.js';
@@ -155,6 +155,17 @@ export function syncThemeColor(){
   try{ if(window.nzbfastSyncThemeColor) window.nzbfastSyncThemeColor(); }catch(_){}
 }
 
+// "Auto" follows the OS through a prefers-color-scheme media query, which
+// mutates no attribute: without this the css() token cache would keep the
+// previous mode's colours in the charts until a reload.
+try{
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', ()=>{
+    clearCssCache();
+    refreshPalette();
+    redrawCanvases();
+  });
+}catch(_){}
+
 export function setAccent(v){
   const r=document.documentElement;
   if(!v){
@@ -227,6 +238,10 @@ export function setLook(key, value){
   } else if(value){ localStorage.setItem('nzbfast'+key, value); r.setAttribute('data-'+attr, value); }
   else { localStorage.removeItem('nzbfast'+key); r.removeAttribute('data-'+attr); }
   if(key==='Palette'){ refreshPalette(); paletteSwatch(); }
+  // Any look write can move the tokens css() caches (palette, spacing,
+  // font scale): drop them so the next canvas frame reads the new theme
+  // instead of the previous one's colours.
+  clearCssCache();
   // The CSS half of Movement is the attribute set just above; this is the
   // other half, and without it the glide and the speed tween carried on
   // until the page was reloaded (GH #87).

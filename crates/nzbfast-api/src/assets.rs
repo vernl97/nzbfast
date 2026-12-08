@@ -258,6 +258,49 @@ macro_rules! precompressed {
 #[cfg(feature = "dashboard")]
 include!(concat!(env!("OUT_DIR"), "/web_assets.rs"));
 
+/// The path under `web/assets/` that a `/assets/...` URL names, with a
+/// matching `/assets/v/<ASSET_BUILD_HASH>/` version prefix removed.
+///
+/// `None` for anything that is not an `/assets/` URL at all. A version
+/// segment that does NOT name this build is returned intact rather than
+/// stripped: that URL names no file this binary carries, so treating it as
+/// its unversioned equivalent would be the one thing the version prefix
+/// exists to prevent - pinning today's bytes behind somebody else's hash.
+#[cfg(feature = "dashboard")]
+pub fn asset_tail(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix("/assets/")?;
+    let Some(versioned) = rest.strip_prefix("v/") else {
+        return Some(rest);
+    };
+    match versioned.split_once('/') {
+        Some((hash, tail)) if hash == ASSET_BUILD_HASH => Some(tail),
+        _ => Some(rest),
+    }
+}
+
+/// Resolve a `/assets/...` request - either bare or under the
+/// content-hashed `/assets/v/<ASSET_BUILD_HASH>/` prefix - to the embedded
+/// asset, its content type, and whether the answer may be cached forever.
+///
+/// The fourth field is the whole point: a versioned URL names bytes that
+/// cannot change without the prefix changing, so a browser never has to
+/// revalidate it (a dashboard load used to re-check 36 of these). A
+/// version the binary does not carry is `None`, so an old page from a
+/// previous build 404s instead of being served somebody else's asset.
+#[cfg(feature = "dashboard")]
+pub fn resolve_web_asset(path: &str) -> Option<(&'static str, Precompressed, &'static str, bool)> {
+    if let Some(rest) = path.strip_prefix("/assets/v/") {
+        let (hash, tail) = rest.split_once('/')?;
+        if hash != ASSET_BUILD_HASH {
+            return None;
+        }
+        let (rel, asset, ctype) = web_asset(&format!("/assets/{tail}"))?;
+        return Some((rel, asset, ctype, true));
+    }
+    let (rel, asset, ctype) = web_asset(path)?;
+    Some((rel, asset, ctype, false))
+}
+
 /// The catalogue for a UI locale. English is absent on purpose: it is
 /// the source language, it lives inline in the pages, and its catalogue
 /// is the empty object the route answers with directly.

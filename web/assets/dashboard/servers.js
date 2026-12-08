@@ -986,12 +986,28 @@ export function renderPrefetchNow(){
   el.title = s ? t('hero.prefetch.title','A second download is running on servers the active job cannot use - the green line on the chart. Its progress is banked against the queued job it belongs to.') : '';
 }
 
+// A canvas inside a collapsed card, an inactive tab or a hidden pane has
+// no layout box: drawing it is invisible work that also keeps the glide
+// loop re-fitting a 0x0 bitmap every frame. offsetParent is null for
+// `display:none` ancestry (and for fixed-position elements, which these
+// are not).
+function chartPainted(id){
+  const el=document.getElementById(id);
+  return !!(el && el.offsetParent!==null);
+}
+
 export function drawAllCharts(frac){
   // One broken chart must not block the other two, but silence is how a
   // permanently blank chart goes unnoticed, so each arm says what failed.
-  try{ drawSpeed(frac); }catch(e){ console.error('[charts]', e); }
-  try{ if(rowOrder.length) drawStacked(document.getElementById('provChart'),rowOrder,provLive?frac:0); }catch(e){ console.error('[charts]', e); }
-  try{ drawRes(resLive?frac:0); }catch(e){ console.error('[charts]', e); }
+  if(chartPainted('speedChart')){
+    try{ drawSpeed(frac); }catch(e){ console.error('[charts]', e); }
+  }
+  if(chartPainted('provChart') && rowOrder.length){
+    try{ drawStacked(document.getElementById('provChart'),rowOrder,provLive?frac:0); }catch(e){ console.error('[charts]', e); }
+  }
+  if(chartPainted('resChart')){
+    try{ drawRes(resLive?frac:0); }catch(e){ console.error('[charts]', e); }
+  }
 }
 
 // A chart wrapper is sized in CSS, but a canvas BITMAP only catches up

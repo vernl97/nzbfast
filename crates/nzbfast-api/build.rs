@@ -161,6 +161,11 @@ fn precompress_web_assets(root: &std::path::Path, out: &std::path::Path) {
 
     let mut arms = String::new();
     let mut list = String::new();
+    // Every (path, validator) pair, in the same sorted order the table is
+    // built in. The PAIR is hashed rather than the bytes alone: a rename
+    // with identical content is still a different URL to the browser, so
+    // it must still move the prefix the shells link to.
+    let mut stamped: Vec<(String, String)> = Vec::new();
     for (rel_under_assets, full_path) in files {
         // Wall assets are only served when the `indexer` feature is compiled in.
         if !indexer_on && rel_under_assets.starts_with("wall/") {
@@ -170,17 +175,43 @@ fn precompress_web_assets(root: &std::path::Path, out: &std::path::Path) {
             continue;
         };
         let key = format!("asset-{}", rel_under_assets.replace('/', "__"));
-        emit_page(&full_path, out, &key, None, None);
+        let etag = emit_page(&full_path, out, &key, None, None);
         let url_path = format!("/assets/{rel_under_assets}");
         let dev_rel = format!("assets/{rel_under_assets}");
         arms.push_str(&format!(
             "        {url_path:?} => ({dev_rel:?}, precompressed!({key:?}), {ctype:?}),\n"
         ));
         list.push_str(&format!("    ({url_path:?}, {dev_rel:?}),\n"));
+        stamped.push((rel_under_assets, etag));
     }
 
+    // The content hash the shells link under (`/assets/v/<hash>/...`).
+    // FNV-1a 64 over the sorted (path, etag) pairs, formatted like every
+    // other tag this build script writes. Two properties matter: it is
+    // derived from the served bytes AND their names, and it is stable
+    // across rebuilds of the same tree, so an unchanged build does not
+    // move the URL a browser has cached for a year.
+    let mut h: u64 = 0xcbf29ce484222325;
+    for (rel, etag) in &stamped {
+        for &b in rel
+            .as_bytes()
+            .iter()
+            .chain(etag.as_bytes().iter())
+            .chain(b"\0".iter())
+        {
+            h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+        }
+    }
+    let asset_hash = format!("{h:016x}");
+
     let generated = format!(
-        "/// Precompressed static `/assets/*` table generated from `web/assets/` by `build.rs`.\n\
+        "/// Content hash of every embedded static asset, computed by `build.rs`\n\
+         /// over the sorted (path, ETag) pairs. The shells link\n\
+         /// `/assets/v/<this>/...` so the whole module graph is cacheable for a\n\
+         /// year; a stale hash names nothing and 404s instead of pinning bytes.\n\
+         #[cfg(feature = \"dashboard\")]\n\
+         pub const ASSET_BUILD_HASH: &str = \"{asset_hash}\";\n\n\
+         /// Precompressed static `/assets/*` table generated from `web/assets/` by `build.rs`.\n\
          #[cfg(feature = \"dashboard\")]\n\
          pub fn web_asset(path: &str) -> Option<(&'static str, Precompressed, &'static str)> {{\n\
              Some(match path {{\n\
@@ -320,14 +351,16 @@ fn manual_nav(tpl: &str, root: &std::path::Path, lang: &str) -> String {
     out
 }
 
-/// Write one asset's gzip member and its ETag into OUT_DIR under `key`.
+/// Write one asset's gzip member and its ETag into OUT_DIR under `key`,
+/// returning the bare 16-hex-digit tag (the ETag without its quotes) so
+/// the caller can fold it into the build hash.
 fn emit_page(
     src: &std::path::Path,
     out: &std::path::Path,
     key: &str,
     tokens: Option<&str>,
     nav: Option<&str>,
-) {
+) -> String {
     use std::io::Write as _;
     println!("cargo:rerun-if-changed={}", src.display());
     let body = std::fs::read(src).unwrap_or_else(|e| panic!("{}: {e}", src.display()));
@@ -383,4 +416,6 @@ fn emit_page(
     let gz = out.join(format!("{key}.gz"));
     std::fs::write(&gz, enc.finish().expect("gzip trailer"))
         .unwrap_or_else(|e| panic!("{}: {e}", gz.display()));
+
+    format!("{h:016x}")
 }

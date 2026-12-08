@@ -1,5 +1,5 @@
 // Dashboard module: indexer-logs (auto-modularized from web/dashboard.html)
-import { mountMarkup } from '../shared/dom.js';
+import { mountMarkup, reconcileRows } from '../shared/dom.js';
 import { paintPauseHint, pauseCostGB, qSel, selActive, selCheckHtml, updateSelBar } from './queue-actions.js';
 import { JF_FOLD, drawerHtml, originGlyph, svgIc } from './appearance.js';
 import { QUEUE_PAGE, fmtEta, fmtMB, jobEta, live, pollIdxStats, qCount, qMatched, qSearch, qTableSlots, qTruncated, tick } from './charts.js';
@@ -1004,7 +1004,11 @@ export function renderQueue(){
   const qIdxs=slots.filter(x=>x.status!=='Downloading'&&!isTail(x)).map(x=>x.index||0);
   const firstQ=qIdxs.length?Math.min(...qIdxs):0, lastIdx=qCount(lastQ)-1;
   const showReorder = qIdxs.length > 1 || (!!qSearch && qCount(lastQ) > 1);
-  setHtml(tb, slots.map((s,i)=>{
+  // Keyed rows, one item per <tr>: a tick re-parses only the rows whose
+  // markup actually changed, so a row under the pointer keeps its hover, a
+  // focused control keeps the caret, and an open drawer (and any <details>
+  // inside it) is not rebuilt every second.
+  const qItems=slots.flatMap((s,i)=>{
     // A downloading row's ETA is its OWN bytes over its OWN rate; only a
     // queued row is estimated from the line (everything ahead of it, over
     // the whole line's rate). See jobEta.
@@ -1175,7 +1179,7 @@ export function renderQueue(){
     if(tm) tm.m=tm.m.charAt(0).toLocaleUpperCase()+tm.m.slice(1);
     const stall=tail?null:stallMsg(s,est.kind);
     // §129 2f: the checkbox renders its state straight from the Set, so
-    // selection survives every setHtml tbody re-render by construction.
+    // selection survives every reconcileRows() re-render by construction.
     // The lead cell: Pause normally; in select mode (queueCard.selmode,
     // CSS swaps the two) a round check that renders its state from qSel
     // (selCheckHtml).
@@ -1269,16 +1273,23 @@ export function renderQueue(){
     // cut. No second copy where there is no fill edge: a fresh row has
     // no fill, and an indeterminate one is a sweeping band.
     const onFill=fresh||indet?'':`<span class="qbar-txt on-fill" aria-hidden="true">${lblAll}</span>`;
-    return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${isPaused?' is-paused':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` data-ctx="qRowMenu" data-ctx-args="${menuArgs}"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(displayTitle(s.filename||s.name, s.identity_name, s.arr_title))}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${originGlyph(s.origin)}${ruleBadge(s)}${defer}${pipe.meta}${lagTxt}${why}</div></td>
+    const row=`<tr class="qrow${open?' open':''}${dl?' is-active':''}${isPaused?' is-paused':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" aria-expanded="${open}"${menuArgs?` data-ctx="qRowMenu" data-ctx-args="${menuArgs}"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(displayTitle(s.filename||s.name, s.identity_name, s.arr_title))}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${originGlyph(s.origin)}${ruleBadge(s)}${defer}${pipe.meta}${lagTxt}${why}</div></td>
       <td class="qprog"${pipe.tip?` title="${escA(pipe.tip+' \u00b7 '+t('pipe.open','click for the per-stage detail'))}"`:''}><div class="qbar${pipe.cls}${fresh?' is-fresh':''}${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" data-s="--p:${indet?0:pct}%" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}${pipe.cls?` data-act="toggle-pipe-card" data-stop="1"`:''}>${fresh?'':'<i></i>'}<span class="qbar-txt">${lblAll}</span>${onFill}${pipe.strips}</div></td>
-      <td class="nowrap u-ta-end qacts">${ctl}</td></tr>`+
-      // The bar's per-stage detail, right under the row whose bar opened it.
-      (pipeCardOn&&pipe.cls?`<tr class="qpipe"><td colspan="4">${pipeDetailHtml(lastStats)}</td></tr>`:'')+
-      (open?`<tr class="drawer"><td colspan="4">${drawerHtml(s)}</td></tr>`:'');
-  }).join('')||(qSearch?`<tr><td colspan="4" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
-    :`<tr><td colspan="4" class="dim"><button type="button" class="idlepick" title="${
+      <td class="nowrap u-ta-end qacts">${ctl}</td></tr>`;
+    const items=[{ key:'q:'+s.nzo_id, html:row }];
+    // The bar's per-stage detail, right under the row whose bar opened it.
+    if(pipeCardOn&&pipe.cls)
+      items.push({ key:'qp:'+s.nzo_id, html:`<tr class="qpipe"><td colspan="4">${pipeDetailHtml(lastStats)}</td></tr>` });
+    if(open)
+      items.push({ key:'qd:'+s.nzo_id, html:`<tr class="drawer"><td colspan="4">${drawerHtml(s)}</td></tr>` });
+    return items;
+  });
+  if(!qItems.length) qItems.push({ key:'__empty', html: qSearch
+    ? `<tr><td colspan="4" class="dim">${esc(t('queue.search.none','No download in the queue matches "{q}".',{q:qSearch}))}</td></tr>`
+    : `<tr><td colspan="4" class="dim"><button type="button" class="idlepick" title="${
       escA(t('queue.empty.nzblnk','An nzblnk link works too: paste it anywhere on this page.'))}">${
-      t('queue.empty.drop','Nothing downloading. Drop a .nzb anywhere, or click here to choose one.')}</button></td></tr>`));
+      t('queue.empty.drop','Nothing downloading. Drop a .nzb anywhere, or click here to choose one.')}</button></td></tr>` });
+  reconcileRows(tb, qItems);
   updateSelBar('q');
   // Say what is being withheld rather than just stopping - a
   // queue that ends silently at 250 of 15,000 reads as lost downloads.

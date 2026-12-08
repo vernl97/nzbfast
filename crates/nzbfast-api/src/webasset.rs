@@ -38,7 +38,7 @@ pub fn respond_page(req: nzbfast_http::Request, body: String, ctype: &str) {
     let etag = fnv_etag(body.as_bytes());
     let (gzip_ok, unchanged) = negotiate(&req, &etag);
     if unchanged {
-        return respond_304(req, &etag);
+        return respond_304(req, &etag, NO_CACHE);
     }
     // Tiny bodies (an absent stylesheet, 404 fallbacks and the like) are
     // not worth a gzip member's overhead.
@@ -70,32 +70,58 @@ pub struct Precompressed {
     pub etag: &'static str,
 }
 
+/// The freshness every non-versioned page and asset carries: the browser
+/// may keep a copy but must revalidate, so a daemon upgrade reaches the UI
+/// on the next load as a 304-sized check.
+const NO_CACHE: &str = "no-cache";
+
+/// The freshness a content-addressed URL earns: the path names the bytes,
+/// so a copy can never go stale under it.
+const IMMUTABLE_CACHE: &str = "public, max-age=31536000, immutable";
+
 /// Serve a build-time compressed asset with strict CSP.
 ///
 /// The whole request is two header reads and a write: no substitution,
 /// no hash, no deflate. A 304 does not even touch the body.
 pub fn respond_static(req: nzbfast_http::Request, asset: Precompressed, ctype: &str) {
-    respond_static_csp(req, asset, ctype, STRICT_CSP);
+    respond_static_csp(req, asset, ctype, STRICT_CSP, NO_CACHE);
+}
+
+/// Serve a build-time compressed asset that arrived under its
+/// content-hashed URL (`/assets/v/<ASSET_BUILD_HASH>/...`).
+///
+/// Same bytes, same strict CSP, same validator - only the freshness
+/// differs. The URL names the bytes, so the answer is good for a year and
+/// a browser must not ask again: that is the 36 revalidations a dashboard
+/// load used to pay for, spent once per release instead.
+pub fn respond_static_immutable(req: nzbfast_http::Request, asset: Precompressed, ctype: &str) {
+    respond_static_csp(req, asset, ctype, STRICT_CSP, IMMUTABLE_CACHE);
 }
 
 /// Serve a build-time compressed standalone manual page with baseline CSP
 /// (manuals still inline `ui-tokens.html` so the same files work offline in
 /// DMG bundles and on GitHub Pages).
 pub fn respond_manual(req: nzbfast_http::Request, asset: Precompressed, ctype: &str) {
-    respond_static_csp(req, asset, ctype, MANUAL_CSP);
+    respond_static_csp(req, asset, ctype, MANUAL_CSP, NO_CACHE);
 }
 
-fn respond_static_csp(req: nzbfast_http::Request, asset: Precompressed, ctype: &str, csp: &str) {
+fn respond_static_csp(
+    req: nzbfast_http::Request,
+    asset: Precompressed,
+    ctype: &str,
+    csp: &str,
+    cache: &str,
+) {
     let (gzip_ok, unchanged) = negotiate(&req, asset.etag);
     if unchanged {
-        return respond_304(req, asset.etag);
+        return respond_304(req, asset.etag, cache);
     }
     let body = if gzip_ok {
         asset.gz.to_vec()
     } else {
         inflate(asset.gz)
     };
-    send_csp(req, body, gzip_ok, ctype, asset.etag, csp);
+    send_csp(req, body, gzip_ok, ctype, asset.etag, csp, cache);
 }
 
 /// Which compiled-in shell page a request wants.
@@ -205,13 +231,29 @@ impl ShellKey {
         // it borrows the compiled-in `&'static str` and costs nothing.
         let src = devweb::text_or(rel, embedded);
         let bit = |on: bool| if on { "1" } else { "0" };
-        ui_themed(&src)
+        let page = ui_themed(&src)
             .replace("__NZBFAST_INDEX__", bit(self.index_on))
             .replace("__NZBFAST_SPOTS__", bit(self.spots))
             .replace("__NZBFAST_INDEXERS__", &self.indexers.to_string())
             .replace("__NZBFAST_WEBLOGIN__", bit(self.web_login))
             .replace("__NZBFAST_LOCALE__", &self.locale)
-            .replace("__NZBFAST_CSRF_COOKIE__", &self.csrf_cookie)
+            .replace("__NZBFAST_CSRF_COOKIE__", &self.csrf_cookie);
+        // The content-hashed asset prefix, in the shipped build only.
+        //
+        // A native ES module resolves every relative import against its
+        // OWN URL, so moving the shell's <link>/<script> hrefs under
+        // `/assets/v/<hash>/` moves the entire module graph with them:
+        // no JS changes, one module instance each, and every one of those
+        // URLs is immutable. Dev mode keeps the plain prefix on purpose -
+        // an edited file behind a year-long cache is exactly what the
+        // override exists to avoid.
+        if devweb::dev_web_dir().is_some() {
+            return page;
+        }
+        page.replace(
+            "\"/assets/",
+            &format!("\"/assets/v/{}/", crate::assets::ASSET_BUILD_HASH),
+        )
     }
 }
 
@@ -248,7 +290,7 @@ pub fn respond_shell(req: nzbfast_http::Request, d: &Daemon, page: Shell) {
         // The point of the cache: a revalidation compares two headers.
         // It used to re-substitute and re-hash 1.2 MB to answer "you
         // already have this".
-        return respond_304(req, &entry.etag);
+        return respond_304(req, &entry.etag, NO_CACHE);
     }
     let (body, gzipped) = match (entry.gzipped, gzip_ok) {
         (true, true) => (entry.body.clone(), true),
@@ -385,13 +427,19 @@ fn with_hdr<R: std::io::Read>(
 ///
 /// `Vary: Accept-Encoding` rides along because a 304 is still negotiated
 /// against the encoding: a cache that stored the gzip body must not answer
-/// an identity-only client from it just because the ETag matched.
-fn respond_304(req: nzbfast_http::Request, etag: &str) {
+/// an identity-only client from it just because the ETag matched. The
+/// freshness is the CALLER's, not a constant: a 304 has to leave a cache
+/// holding the same lifetime the 200 did, or an immutable asset would be
+/// revalidated on every load anyway.
+fn respond_304(req: nzbfast_http::Request, etag: &str, cache: &str) {
+    let _ = req.respond(revalidated(etag, cache));
+}
+
+fn revalidated(etag: &str, cache: &str) -> nzbfast_http::Response<std::io::Empty> {
     let resp = nzbfast_http::Response::empty(304);
     let resp = with_hdr(resp, "ETag", etag);
-    let resp = with_hdr(resp, "Cache-Control", "no-cache");
-    let resp = with_hdr(resp, "Vary", "Accept-Encoding");
-    let _ = req.respond(resp);
+    let resp = with_hdr(resp, "Cache-Control", cache);
+    with_hdr(resp, "Vary", "Accept-Encoding")
 }
 
 /// Strict CSP for all modularized app shells (`/`, `/wall`, `/login`) and
@@ -429,7 +477,7 @@ pub const MANUAL_CSP: &str = concat!(
 
 /// A 200 with the house headers and strict CSP.
 fn send(req: nzbfast_http::Request, body: Vec<u8>, gzipped: bool, ctype: &str, etag: &str) {
-    send_csp(req, body, gzipped, ctype, etag, STRICT_CSP);
+    send_csp(req, body, gzipped, ctype, etag, STRICT_CSP, NO_CACHE);
 }
 
 fn send_csp(
@@ -439,8 +487,11 @@ fn send_csp(
     ctype: &str,
     etag: &str,
     csp: &str,
+    cache: &str,
 ) {
-    let _ = req.respond(asset_response_with_csp(body, gzipped, ctype, etag, csp));
+    let _ = req.respond(asset_response_with_csp(
+        body, gzipped, ctype, etag, csp, cache,
+    ));
 }
 
 /// The response every page and asset above goes out as.
@@ -458,7 +509,7 @@ fn asset_response(
     ctype: &str,
     etag: &str,
 ) -> nzbfast_http::Response<std::io::Cursor<Vec<u8>>> {
-    asset_response_with_csp(body, gzipped, ctype, etag, STRICT_CSP)
+    asset_response_with_csp(body, gzipped, ctype, etag, STRICT_CSP, NO_CACHE)
 }
 
 fn asset_response_with_csp(
@@ -467,6 +518,7 @@ fn asset_response_with_csp(
     ctype: &str,
     etag: &str,
     csp: &str,
+    cache: &str,
 ) -> nzbfast_http::Response<std::io::Cursor<Vec<u8>>> {
     let resp = nzbfast_http::Response::from_data(body);
     let resp = match gzipped {
@@ -474,7 +526,7 @@ fn asset_response_with_csp(
         false => resp,
     };
     let resp = with_hdr(resp, "Content-Type", ctype);
-    let resp = with_hdr(resp, "Cache-Control", "no-cache");
+    let resp = with_hdr(resp, "Cache-Control", cache);
     let resp = with_hdr(resp, "Vary", "Accept-Encoding");
     let resp = with_hdr(resp, "ETag", etag);
     let resp = with_hdr(resp, "X-Content-Type-Options", "nosniff");
@@ -607,7 +659,14 @@ mod tests {
     /// CSP, and every response says `Referrer-Policy: no-referrer`.
     #[test]
     fn app_responses_carry_the_strict_csp_and_no_referrer() {
-        let r = asset_response_with_csp(b"x".to_vec(), false, "text/html", "\"e\"", STRICT_CSP);
+        let r = asset_response_with_csp(
+            b"x".to_vec(),
+            false,
+            "text/html",
+            "\"e\"",
+            STRICT_CSP,
+            NO_CACHE,
+        );
         assert_eq!(
             header_value(&r, "Content-Security-Policy").as_deref(),
             Some(STRICT_CSP),
@@ -625,7 +684,14 @@ mod tests {
     /// `default-src 'self'` alone would strip that stylesheet.
     #[test]
     fn manuals_carry_the_manual_csp_and_no_referrer() {
-        let r = asset_response_with_csp(b"x".to_vec(), false, "text/html", "\"e\"", MANUAL_CSP);
+        let r = asset_response_with_csp(
+            b"x".to_vec(),
+            false,
+            "text/html",
+            "\"e\"",
+            MANUAL_CSP,
+            NO_CACHE,
+        );
         assert_eq!(
             header_value(&r, "Content-Security-Policy").as_deref(),
             Some(MANUAL_CSP),
@@ -665,6 +731,170 @@ mod tests {
                 "{url}: ETag covers other bytes"
             );
         }
+    }
+
+    /// The version prefix the shells link under is a 16-lowercase-hex
+    /// content hash, and the shipped shells use it for EVERY asset URL.
+    ///
+    /// Both halves matter. A wrong-looking hash still works as a URL but
+    /// stops being a validator-shaped token; and a shell that kept a bare
+    /// `/assets/...` href would drag that one file (and, for a module, its
+    /// whole import subgraph) back onto the no-cache path.
+    #[test]
+    fn embedded_shells_link_the_content_hashed_asset_prefix() {
+        let hash = crate::assets::ASSET_BUILD_HASH;
+        assert_eq!(hash.len(), 16, "{hash:?} is not a 16-digit hash");
+        assert!(
+            hash.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+            "{hash:?} is not lowercase hex"
+        );
+        let body = key(Shell::Dashboard).render();
+        let versioned = format!("/assets/v/{hash}/dashboard/main.js");
+        match devweb::dev_web_dir() {
+            // Hot reload: the plain prefix stays, because a versioned URL
+            // would pin a file the developer just edited.
+            Some(_) => assert!(
+                body.contains("src=\"/assets/dashboard/main.js\""),
+                "dev mode must keep unversioned asset URLs"
+            ),
+            None => {
+                assert!(
+                    body.contains(&format!("src=\"{versioned}\"")),
+                    "the shell does not link its module entry under the content hash"
+                );
+                assert!(
+                    !body.contains("src=\"/assets/dashboard/main.js\""),
+                    "the shell still links the unversioned entry point"
+                );
+                // Every `/assets/` URL in the page, not just the entry
+                // point: one bare href would put that file (and, for a
+                // module, its whole import subgraph) back on no-cache.
+                let bare = format!("\"/assets/v/{hash}/");
+                for (at, _) in body.match_indices("\"/assets/") {
+                    assert!(
+                        body[at..].starts_with(&bare),
+                        "a bare /assets/ URL survived: {}",
+                        &body[at..(at + 80).min(body.len())]
+                    );
+                }
+            }
+        }
+    }
+
+    /// `/assets/v/<hash>/<tail>` is the SAME asset as `/assets/<tail>`, but
+    /// only the current hash may be served as immutable: a stale or bogus
+    /// prefix must 404 rather than answer with today's bytes under a URL
+    /// that claims to describe them.
+    #[test]
+    fn resolve_web_asset_serves_only_the_current_hash_immutably() {
+        let hash = crate::assets::ASSET_BUILD_HASH;
+        let (rel, asset, ctype, immutable) =
+            crate::assets::resolve_web_asset("/assets/dashboard/main.js")
+                .expect("the unversioned entry resolves");
+        assert_eq!(rel, "assets/dashboard/main.js");
+        assert!(!immutable, "an unversioned URL must keep revalidating");
+
+        let url = format!("/assets/v/{hash}/dashboard/main.js");
+        let (v_rel, v_asset, v_ctype, v_immutable) =
+            crate::assets::resolve_web_asset(&url).expect("the versioned entry resolves");
+        assert_eq!(v_rel, rel, "the version prefix changed the file");
+        assert_eq!(v_ctype, ctype);
+        assert_eq!(
+            v_asset.etag, asset.etag,
+            "the version prefix changed the bytes"
+        );
+        assert!(v_immutable, "a content-hashed URL must be immutable");
+
+        let stale = match hash {
+            "ffffffffffffffff" => "0000000000000000",
+            _ => "ffffffffffffffff",
+        };
+        assert!(
+            crate::assets::resolve_web_asset(&format!("/assets/v/{stale}/dashboard/main.js"))
+                .is_none(),
+            "a stale hash served today's bytes as immutable"
+        );
+        assert!(
+            crate::assets::resolve_web_asset(&format!("/assets/v/{hash}/dashboard/nope.js"))
+                .is_none(),
+            "an unknown file under a valid hash must stay unknown"
+        );
+        assert!(
+            crate::assets::resolve_web_asset(&format!("/assets/v/{hash}")).is_none(),
+            "a version prefix with no tail names no file"
+        );
+
+        // The auth gate's own view: the tail is the same file either way.
+        assert_eq!(
+            crate::assets::asset_tail(&url),
+            Some("dashboard/main.js"),
+            "the login gate must see the unversioned tail"
+        );
+        assert_eq!(
+            crate::assets::asset_tail("/assets/dashboard/main.js"),
+            Some("dashboard/main.js")
+        );
+        assert_eq!(crate::assets::asset_tail("/manual"), None);
+        let stale_url = format!("/assets/v/{stale}/shared/dom.js");
+        assert_eq!(
+            crate::assets::asset_tail(&stale_url),
+            Some(format!("v/{stale}/shared/dom.js").as_str()),
+            "a stale hash is not quietly treated as its unversioned twin"
+        );
+    }
+
+    /// A content-addressed asset answer - 200 or 304 - is cacheable for a
+    /// year, and it says so on both: a 304 that answered `no-cache` would
+    /// make the browser ask again on every load anyway. Everything else
+    /// keeps `no-cache`, the property that lets a daemon upgrade reach the
+    /// UI on the next load.
+    #[test]
+    fn an_immutable_asset_is_cacheable_for_a_year_on_both_answers() {
+        let r = asset_response_with_csp(
+            b"x".to_vec(),
+            false,
+            "text/javascript; charset=utf-8",
+            "\"e\"",
+            STRICT_CSP,
+            IMMUTABLE_CACHE,
+        );
+        assert_eq!(
+            header_value(&r, "Cache-Control").as_deref(),
+            Some("public, max-age=31536000, immutable")
+        );
+        for (name, want) in [
+            ("Vary", "Accept-Encoding"),
+            ("X-Content-Type-Options", "nosniff"),
+            ("Referrer-Policy", "no-referrer"),
+            ("Content-Security-Policy", STRICT_CSP),
+        ] {
+            assert_eq!(
+                header_value(&r, name).as_deref(),
+                Some(want),
+                "the immutable answer dropped {name}"
+            );
+        }
+        let re = revalidated("\"e\"", IMMUTABLE_CACHE);
+        assert_eq!(
+            header_value(&re, "Cache-Control").as_deref(),
+            Some("public, max-age=31536000, immutable"),
+            "the 304 must keep the 200's year"
+        );
+        assert_eq!(
+            header_value(&re, "Vary").as_deref(),
+            Some("Accept-Encoding")
+        );
+        // ...and the ordinary paths are untouched.
+        let plain = asset_response(b"x".to_vec(), false, "text/html", "\"e\"");
+        assert_eq!(
+            header_value(&plain, "Cache-Control").as_deref(),
+            Some("no-cache")
+        );
+        assert_eq!(
+            header_value(&revalidated("\"e\"", NO_CACHE), "Cache-Control").as_deref(),
+            Some("no-cache")
+        );
     }
 
     /// `q=0` is a refusal, not a preference. The old substring scan

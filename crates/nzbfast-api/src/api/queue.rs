@@ -90,6 +90,79 @@ mod body_door_tests {
     }
 }
 
+#[cfg(test)]
+mod disk_stat_cache_tests {
+    use super::*;
+
+    /// The cache is one process-global cell, so these cases must not
+    /// interleave with each other. Only this module touches it directly.
+    static CACHE_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    fn put(path: &std::path::Path, at: Instant, stat: Option<(u64, u64)>) {
+        *DISK_STAT_CACHE.lock_ok() = Some((path.to_path_buf(), at, stat));
+    }
+
+    /// A sentinel no real filesystem can report: free bytes of 7 and a total
+    /// of 13 would make a regression unmistakable.
+    const SENTINEL: Option<(u64, u64)> = Some((7, 13));
+
+    fn temp_dir() -> std::path::PathBuf {
+        std::env::temp_dir()
+    }
+
+    /// Within the window and for the same path, the cached reading is reused
+    /// - that is what collapses N dashboard tabs onto one walk.
+    #[test]
+    fn a_fresh_entry_for_the_same_path_is_reused() {
+        let _gate = CACHE_TEST_LOCK.lock_ok();
+        let dir = temp_dir();
+        put(&dir, Instant::now(), SENTINEL);
+        assert_eq!(cached_disk_stat(&dir), SENTINEL);
+    }
+
+    /// At or past the window the walk runs again: a `ttl` of zero makes every
+    /// entry stale, so this pins the `duration_since(at) < ttl` comparison
+    /// without sleeping for the production five seconds.
+    #[test]
+    fn an_expired_entry_is_recomputed() {
+        let _gate = CACHE_TEST_LOCK.lock_ok();
+        let dir = temp_dir();
+        put(&dir, Instant::now(), SENTINEL);
+        let fresh = cached_disk_stat_within(&dir, std::time::Duration::ZERO);
+        assert_ne!(fresh, SENTINEL, "an expired entry must not be served");
+        assert!(
+            fresh.is_some(),
+            "the temp dir exists, so the walk must measure it"
+        );
+        // The recomputed reading replaced the stale one, path and all.
+        let cached = DISK_STAT_CACHE.lock_ok().clone().expect("a cache entry");
+        assert_eq!(cached.0, dir);
+        assert_ne!(cached.2, SENTINEL);
+    }
+
+    /// A different path never reads another path's reading, however fresh it
+    /// is: the out-dir can change (a new data folder) without a restart.
+    #[test]
+    fn a_different_path_is_never_answered_from_the_cached_one() {
+        let _gate = CACHE_TEST_LOCK.lock_ok();
+        let first = temp_dir();
+        let second = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert_ne!(first, second);
+        put(&first, Instant::now(), SENTINEL);
+        let got = cached_disk_stat(second);
+        assert_ne!(
+            got, SENTINEL,
+            "another path must not be answered from the cached reading"
+        );
+        assert!(
+            got.is_some(),
+            "the crate directory exists and is measureable"
+        );
+        let cached = DISK_STAT_CACHE.lock_ok().clone().expect("a cache entry");
+        assert_eq!(cached.0, second, "the cache follows the path change");
+    }
+}
+
 fn m_pause(
     d: &Arc<Daemon>,
     _req: &mut nzbfast_http::Request,
@@ -1067,10 +1140,7 @@ pub fn dashboard_payload(
     // harmless in that direction and impossible in the other.
     let qrev = d.queue_rev.load(Ordering::Relaxed);
     let hrev = d.history_rev.load(Ordering::Relaxed);
-    let any_active = d.queue.lock_ok().iter().any(|j| {
-        let g = j.lock_ok();
-        matches!(g.state, JobState::Downloading | JobState::Finishing) || g.finalizing
-    });
+    let any_active = any_active_cached(d, qrev);
     let queue = if client_q != qrev || any_active {
         queue_json(d, params)
             .get("queue")
@@ -1127,6 +1197,86 @@ pub fn dashboard_payload(
     })
 }
 
+/// How long one `disk_stat_walk` answer is reused. Long enough that N
+/// dashboard tabs (and the event stream) cost one `statvfs` per window,
+/// short enough that a disk filling up is visible within a poll or two.
+const DISK_STAT_TTL: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The last [`cached_disk_stat`] reading: `(path, taken_at, stat)`.
+///
+/// One entry, not a map: every caller asks about the same out-dir, and a
+/// second path must never be answered from the first one's reading.
+static DISK_STAT_CACHE: Mutex<Option<(PathBuf, Instant, Option<(u64, u64)>)>> = Mutex::new(None);
+
+/// [`disk_stat_walk`] memoised for [`DISK_STAT_TTL`], invalidated at once
+/// when the path changes.
+///
+/// `statvfs` itself is cheap, but the dashboard computes `stats` per open
+/// tab per second and the walk can touch several ancestors before it finds
+/// a measurable one.
+fn cached_disk_stat(path: &std::path::Path) -> Option<(u64, u64)> {
+    cached_disk_stat_within(path, DISK_STAT_TTL)
+}
+
+/// [`cached_disk_stat`] with the freshness window passed in, so the tests can
+/// drive the expiry branch without sleeping or winding `Instant` back past
+/// boot.
+fn cached_disk_stat_within(path: &std::path::Path, ttl: std::time::Duration) -> Option<(u64, u64)> {
+    let now = Instant::now();
+    let mut cache = DISK_STAT_CACHE.lock_ok();
+    if let Some((cached_path, at, stat)) = cache.as_ref()
+        && cached_path == path
+        && now.duration_since(*at) < ttl
+    {
+        return *stat;
+    }
+    let stat = disk_stat_walk(path);
+    *cache = Some((path.to_path_buf(), now, stat));
+    stat
+}
+
+/// How long a negative `any_active` answer is trusted. The downloading half
+/// is answered O(1) every tick; this bounds only how long a job that STARTED
+/// transferring or finalizing off-revision can stay unseen.
+const ANY_ACTIVE_TTL: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// `(daemon, queue_rev, taken_at, any_active)` for [`any_active_cached`].
+static IDLE_ANY_ACTIVE_CACHE: Mutex<Option<(usize, u64, Instant, bool)>> = Mutex::new(None);
+
+/// Whether any queued job is transferring or finishing, without the O(queue)
+/// per-job lock walk when nothing can have changed.
+///
+/// The cheap path is the point: the download half is one look at `active_dl`
+/// / `drain_dl`, and an empty queue is a single `is_empty`. The expensive
+/// half - one mutex per row - is memoised for [`ANY_ACTIVE_TTL`], keyed on
+/// the daemon and `queue_rev`. The revision alone is NOT enough: the tail
+/// sets `JobState::Finishing` and `finalizing = true` without bumping it, so
+/// a revision-only cache would miss that transition; the TTL bounds the
+/// staleness instead.
+fn any_active_cached(d: &Arc<Daemon>, qrev: u64) -> bool {
+    if d.active_dl.lock_ok().is_some() || d.drain_dl.lock_ok().is_some() {
+        return true;
+    }
+    if d.queue.lock_ok().is_empty() {
+        return false;
+    }
+    let key = Arc::as_ptr(d) as usize;
+    let now = Instant::now();
+    if let Some((cached_key, cached_rev, at, active)) = *IDLE_ANY_ACTIVE_CACHE.lock_ok()
+        && cached_key == key
+        && cached_rev == qrev
+        && now.duration_since(at) < ANY_ACTIVE_TTL
+    {
+        return active;
+    }
+    let active = d.queue.lock_ok().iter().any(|j| {
+        let g = j.lock_ok();
+        matches!(g.state, JobState::Downloading | JobState::Finishing) || g.finalizing
+    });
+    *IDLE_ANY_ACTIVE_CACHE.lock_ok() = Some((key, qrev, now, active));
+    active
+}
+
 fn stats_payload(d: &Arc<Daemon>, cfg_path: &std::path::Path) -> Value {
     // Host resources for the dashboard's combined chart -
     // one getrusage + task_info + statvfs per poll, no
@@ -1142,7 +1292,7 @@ fn stats_payload(d: &Arc<Daemon>, cfg_path: &std::path::Path) -> Value {
     // beside `downloaded` read after it - two instants in one
     // answer. Monotone snapshots come last, beside the build.
     let cpu_pct = d.cpu_pct();
-    let (disk_free, disk_total) = disk_stat_walk(&crate::naming::out_dir(d)).unwrap_or((0, 0));
+    let (disk_free, disk_total) = cached_disk_stat(&crate::naming::out_dir(d)).unwrap_or((0, 0));
     // Phase 0(b) nested-archive prevalence: how often nested layers
     // appear, of what inner type, and whether they streamed or
     // demoted - real-world data for future nested-format priorities.

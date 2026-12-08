@@ -66,73 +66,118 @@ export function idxNavPill(){
   const tip=t('hdr.find.title','Search for releases and grab them');
   a.title=tip; a.setAttribute('data-i18n-title','hdr.find.title');
 }
+// How long a non-English page waits for its catalogue before booting in
+// English. The catalogue is embedded in the binary, so it normally wins
+// this race by a wide margin.
+const CATALOGUE_WAIT_MS=500;
+
 export function init_boot(){
 
-initUnitMode();
-
-
-// ---- i18n loader: last, so every render helper above already exists.
-// English needs no catalogue; other locales fetch theirs (embedded in
-// the binary, so this is a local round-trip) and re-apply the static
-// markup plus the one-shot renders that may have painted English first.
-// The per-tick renders (queue, tiles, providers…) pick t() up on their
-// next pass within a second or two.
-injectHelp();
-
-idxNavPill();
-
-if(LOCALE!=='en'){
-  document.documentElement.lang=LOCALE;
-  // RTL: stamped synchronously during initial script execution, so the
-  // first paint is already mirrored (no LTR flash). Canvas charts stay
-  // LTR by design - see the [dir=rtl] notes in the stylesheet.
-  if(IS_RTL) document.documentElement.dir='rtl';
-  fetch('/i18n/'+LOCALE+'.json').then(r=>r.ok?r.json():{}).then(d=>{
-    _set_I18N(d||{});
-    applyI18n();
-    // §6 layout tooltips + Hidden bar were built before the catalogue
-    // arrived - rebuild the translated bits. Both attributes, not just
-    // the tooltip: every one of these controls set aria-label from its
-    // English title at creation, and a re-stamp that only touches .title
-    // leaves a screen reader announcing English on a translated page.
-    const restamp=(sel,txt)=>document.querySelectorAll(sel).forEach(el=>{ el.title=txt; el.setAttribute('aria-label',txt); });
-    restamp('.draghandle', t('layout.drag.title','move this card: drag it, or press the up and down arrow keys'));
-    restamp('.cardhide', t('layout.hide.title','hide this card: bring it back from the Hidden bar at the bottom, or Settings → Interface → Reset layout'));
-    restamp('.chgrip', t('chart.resize','Drag to make this chart taller or shorter'));
-    restamp('.cardgrip[data-wired]', t('card.grip','Drag to make this list shorter or taller'));
-    // Every card ? that carries a compound tooltip (row hint + manual
-    // line) has no data-i18n-title for applyI18n to follow, so each is
-    // rebuilt the way injectHelp composed it, off the same map.
-    for(const [card,hint] of Object.entries(helpHints()))
-      restamp('#'+card+' h3 a.hlp', hint+'\n'+t('hlp.title','Open the manual for this section'));
-    colRelabel();   // table headings were named before the catalogue landed
-    // Both of these are built entirely in JS, so the data-i18n pass
-    // above reaches nothing in them. A rebuild restamps every title AND
-    // every aria-label at once, which is what the per-selector restamps
-    // above have to do by hand for the card tools.
-    layoutModeSync();   // §6d: the Settings toggle's label + tooltip are JS-stamped
-    installSync();      // its Safari hint is JS-stamped for the same reason
-    renderHiddenBar();
-    renderCardMgr();
-    renderSndEvents(); fillVoices(); checkWelcome(); idxNavPill();
-    // (The 📖 pill + ? links are already locale-aware via injectHelp/manualUrl.)
-    // refreshWatchStatus too, not just loadWatchlist: the "Given up on"
-    // list is built inside it, so without this it sat in English until
-    // the 15 s poll came round.
-    pollIdxStats(); loadWatchlist(); refreshWatchStatus(); loadBenchHist(); refreshUsage(); loadSetup();
-    if(inSettings) loadSettings();
-    tick();
-    // Last: if we got here from a language change, go back to the control.
-    // After the catalogue has applied, so the row is already translated.
-    restoreAfterLangChange();
-  }).catch(()=>{});
+if(LOCALE==='en'){
+  // English is the inline source language: nothing to fetch, so the page
+  // boots straight away, before the first frame.
+  bootShell();
+  startupPass();
+  setTimeout(restoreAfterLangChange, 0);
+  return;
 }
 
-// The i18n block above only runs when a catalogue is fetched; English is
-// the inline source language and loads none, so switching TO English would
-// otherwise never restore. Call it here too - the marker is one-shot, so
-// whichever path runs first wins and the other is a no-op.
-setTimeout(restoreAfterLangChange, 0);
+// ---- i18n loader: non-English locales fetch their catalogue (embedded
+// in the binary, so this is a local round-trip) and re-apply the static
+// markup before the one-shot renders paint. It is started FIRST and
+// awaited behind a short race, so the fast path renders translated text
+// on the first pass - no English flash and no second startup API burst.
+//
+// RTL is stamped synchronously here, during initial script execution, so
+// the first paint is already mirrored (no LTR flash). Canvas charts stay
+// LTR by design - see the [dir=rtl] notes in the stylesheet.
+document.documentElement.lang=LOCALE;
+if(IS_RTL) document.documentElement.dir='rtl';
+
+const cat=fetch('/i18n/'+LOCALE+'.json')
+  .then(r=>r.ok?r.json():null)
+  .catch(()=>null);
+// A stalled fetch (proxy, flaky disk) must not hold the page hostage:
+// past 500ms boot in English, and translate whatever is on screen when
+// the catalogue finally lands.
+const slow=new Promise(res=>setTimeout(()=>res(null), CATALOGUE_WAIT_MS));
+
+Promise.race([cat, slow]).then(d=>{
+  if(d){
+    applyCatalogue(d);
+    bootShell();
+    startupPass();
+    setTimeout(restoreAfterLangChange, 0);
+    return;
+  }
+  // Fallback English boot right away. A late catalogue still applies
+  // cleanly; the per-tick renders (queue, tiles, providers…) pick t() up
+  // on their next pass, so this must NOT run the startup calls again.
+  bootShell();
+  startupPass();
+  setTimeout(restoreAfterLangChange, 0);
+  cat.then(late=>{ if(late) applyCatalogue(late); });
+});
+}
+
+// Everything that paints in the source language and must see a catalogue
+// that already landed - both boot paths call this after applyCatalogue().
+function bootShell(){
+  initUnitMode();
+  injectHelp();
+  idxNavPill();
+}
+
+// The one startup pass. It used to run twice for non-English locales (an
+// English burst, then the same burst again once the catalogue arrived),
+// doubling the daemon's first-load query load for no visible gain.
+function startupPass(){
+  // refreshWatchStatus too, not just loadWatchlist: the "Given up on"
+  // list is built inside it, so without this it sat in English until
+  // the 15 s poll came round.
+  pollIdxStats(); loadWatchlist(); refreshWatchStatus(); loadBenchHist(); refreshUsage(); loadSetup();
+  if(inSettings) loadSettings();
+  tick();
+}
+
+// The catalogue, applied on top of a page that may already be painted:
+// the static data-i18n text, then the bits that were built before it
+// landed.
+function applyCatalogue(d){
+  _set_I18N(d||{});
+  applyI18n();
+  // §6 layout tooltips + Hidden bar were built before the catalogue
+  // arrived - rebuild the translated bits. Both attributes, not just
+  // the tooltip: every one of these controls set aria-label from its
+  // English title at creation, and a re-stamp that only touches .title
+  // leaves a screen reader announcing English on a translated page.
+  const restamp=(sel,txt)=>document.querySelectorAll(sel).forEach(el=>{ el.title=txt; el.setAttribute('aria-label',txt); });
+  restamp('.draghandle', t('layout.drag.title','move this card: drag it, or press the up and down arrow keys'));
+  restamp('.cardhide', t('layout.hide.title','hide this card: bring it back from the Hidden bar at the bottom, or Settings → Interface → Reset layout'));
+  restamp('.chgrip', t('chart.resize','Drag to make this chart taller or shorter'));
+  restamp('.cardgrip[data-wired]', t('card.grip','Drag to make this list shorter or taller'));
+  // Every card ? that carries a compound tooltip (row hint + manual
+  // line) has no data-i18n-title for applyI18n to follow, so each is
+  // rebuilt the way injectHelp composed it, off the same map.
+  for(const [card,hint] of Object.entries(helpHints()))
+    restamp('#'+card+' h3 a.hlp', hint+'\n'+t('hlp.title','Open the manual for this section'));
+  colRelabel();   // table headings were named before the catalogue landed
+  // Both of these are built entirely in JS, so the data-i18n pass
+  // above reaches nothing in them. A rebuild restamps every title AND
+  // every aria-label at once, which is what the per-selector restamps
+  // above have to do by hand for the card tools.
+  layoutModeSync();   // §6d: the Settings toggle's label + tooltip are JS-stamped
+  installSync();      // its Safari hint is JS-stamped for the same reason
+  renderHiddenBar();
+  renderCardMgr();
+  renderSndEvents(); fillVoices(); checkWelcome(); idxNavPill();
+  // (The 📖 pill + ? links are already locale-aware via injectHelp/manualUrl.)
+}
+
+// The i18n loader above only fetches a catalogue for non-English locales;
+// English is the inline source language. Both paths call
+// restoreAfterLangChange themselves (see above) - the marker is one-shot,
+// so whichever path runs first wins and a second call is a no-op.
 
 /* Grow-only widths: why nothing next to a live readout moves.
  *
@@ -243,5 +288,3 @@ setTimeout(restoreAfterLangChange, 0);
   }
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
 })();
-}
-
