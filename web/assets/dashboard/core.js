@@ -417,7 +417,13 @@ export const PC = paletteNow();
 // an idle dashboard's charts do not keep the previous colours (the rAF
 // loop only covers them while a download is running). In place on
 // purpose - see PC above.
-export function refreshPalette(){ PC.splice(0, PC.length, ...paletteNow()); }
+export function refreshPalette(){
+  PC.splice(0, PC.length, ...paletteNow());
+  // Every css() token is a property lookup that this repaint invalidates.
+  // Guarded like the name check in css(): the Node unit tests lift this
+  // function into a sandbox that has no _cssCache/clearCssCache in scope.
+  if(typeof clearCssCache==='function') clearCssCache();
+}
 
 // TODO 19 (public request #4): the dashboard session's CSRF token, read
 // from the readable companion cookie the daemon sets beside the HttpOnly
@@ -1522,7 +1528,26 @@ export function setHtml(id, html){
   if(el && el.__h !== html){ el.__h = html; mountMarkup(el, html); }
 }
 
-export function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+// Theme tokens change when the user edits the look, but they are read on
+// every canvas frame while a download runs (grid colours, fills), and a
+// getComputedStyle read forces style recalc. Cache per token; palette
+// refreshes clear it (refreshPalette below), as does setLook.
+const _cssCache = new Map();
+
+export function clearCssCache(){ _cssCache.clear(); }
+
+export function css(v){
+  // charts_render_test.js lifts this function into a sandbox with no
+  // module scope, so a missing cache degrades to a plain read instead of
+  // a ReferenceError.
+  const cache = typeof _cssCache==='undefined' ? null : _cssCache;
+  if(cache && cache.has(v)) return cache.get(v);
+  let out='';
+  if(typeof document!=='undefined' && document && typeof getComputedStyle==='function')
+    out=getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  if(cache) cache.set(v,out);
+  return out;
+}
 
 // Sizes/rates go through num() so decimal-comma locales read naturally
 // (units and the h/m/s ETA shorthand stay universal).

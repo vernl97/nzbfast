@@ -188,6 +188,11 @@ pub struct Response<R> {
     pub(crate) length: Option<usize>,
     pub(crate) in_memory: bool,
     pub(crate) close: bool,
+    /// The body of a [`Response::from_data`] response, kept whole so `send`
+    /// can hand it to hyper without a copy through `reader`. `reader` stays
+    /// empty in that case; `in_memory` still marks every already-resident
+    /// body, `owned_data` only the ones that came in as a `Vec<u8>`.
+    pub(crate) owned_data: Option<Vec<u8>>,
 }
 
 impl<R: Read> Response<R> {
@@ -207,6 +212,7 @@ impl<R: Read> Response<R> {
             length,
             in_memory: false,
             close: false,
+            owned_data: None,
         };
         for h in headers {
             resp.add_header(h);
@@ -289,13 +295,18 @@ impl Response<Cursor<Vec<u8>>> {
     pub fn from_data<D: Into<Vec<u8>>>(data: D) -> Response<Cursor<Vec<u8>>> {
         let data = data.into();
         let length = Some(data.len());
+        // The bytes move into `owned_data` and `send` hands them straight to
+        // hyper: an empty cursor plus the owned buffer is one Vec move, where
+        // filling a fresh Vec from the cursor was a full copy of every JSON,
+        // HTML, asset and poster body on every request.
         Response {
             status: StatusCode(200),
             headers: Vec::new(),
-            reader: Cursor::new(data),
+            reader: Cursor::new(Vec::new()),
             length,
             in_memory: true,
             close: false,
+            owned_data: Some(data),
         }
     }
 
@@ -319,6 +330,7 @@ impl Response<std::io::Empty> {
             length: Some(0),
             in_memory: true,
             close: false,
+            owned_data: None,
         }
     }
 }
@@ -358,6 +370,12 @@ pub struct ServerLimits {
     pub max_drain_time: Duration,
     /// Concurrent event streams ([`crate::Request::respond_events`]).
     pub max_event_streams: usize,
+    /// Threads in the server's own Tokio runtime, which accepts sockets and
+    /// writes replies. Clamped to at least one. The default scales with the
+    /// machine: this runtime also feeds the blocking pool that runs the
+    /// daemon's handlers, and a fixed two threads throttled every dashboard
+    /// and API request on a busy box.
+    pub worker_threads: usize,
 }
 
 impl Default for ServerLimits {
@@ -379,6 +397,74 @@ impl Default for ServerLimits {
             max_drain: 1024 * 1024,
             max_drain_time: Duration::from_secs(2),
             max_event_streams: 32,
+            // Two cores were never the right number for a daemon whose own
+            // API is the only thing on this runtime, and eight keeps a
+            // 64-core server from spending a thread per connection group.
+            worker_threads: std::thread::available_parallelism().map_or(2, |n| n.get().clamp(2, 8)),
         }
+    }
+}
+
+#[cfg(test)]
+mod body_tests {
+    use super::*;
+
+    /// `from_data` keeps the exact bytes it was handed, in `owned_data`, so
+    /// `send` can hand them over without a copy - and still reports the
+    /// length the Content-Length header is built from.
+    #[test]
+    fn from_data_preserves_the_owned_bytes_and_length() {
+        let body = b"{\"status\": true}".to_vec();
+        let resp = Response::from_data(body.clone());
+        assert_eq!(resp.data_length(), Some(body.len()));
+        assert!(resp.in_memory);
+        assert_eq!(resp.owned_data.as_deref(), Some(body.as_slice()));
+        assert!(
+            resp.reader.get_ref().is_empty(),
+            "the cursor must not keep a second copy of the body"
+        );
+    }
+
+    /// A JSON/asset body is byte-exact: the response is not re-encoded, so a
+    /// non-UTF-8 poster or a gzip blob survives unchanged.
+    #[test]
+    fn from_data_preserves_non_utf8_bytes() {
+        let body = vec![0x1f, 0x8b, 0x08, 0x00, 0xff, 0xfe];
+        let resp = Response::from_data(body.clone());
+        assert_eq!(resp.data_length(), Some(6));
+        assert_eq!(resp.owned_data.as_deref(), Some(body.as_slice()));
+    }
+
+    /// `from_string` is `from_data` plus the content type, and the string's
+    /// exact UTF-8 bytes ride the owned buffer.
+    #[test]
+    fn from_string_preserves_the_bytes_and_sets_the_content_type() {
+        let text = "ünïcode ✓";
+        let resp = Response::from_string(text);
+        assert_eq!(resp.data_length(), Some(text.len()));
+        assert_eq!(resp.owned_data.as_deref(), Some(text.as_bytes()));
+        assert!(
+            resp.headers().iter().any(
+                |h| h.field.equiv("Content-Type") && h.value.as_str().starts_with("text/plain")
+            )
+        );
+    }
+
+    /// `empty` and a streamed `new` carry no owned body: `send` falls back to
+    /// the `in_memory`/streaming paths.
+    #[test]
+    fn empty_and_streamed_responses_have_no_owned_data() {
+        let empty = Response::empty(204);
+        assert!(empty.in_memory);
+        assert!(empty.owned_data.is_none());
+        let streamed = Response::new(
+            StatusCode(200),
+            Vec::new(),
+            Cursor::new(Vec::new()),
+            None,
+            None,
+        );
+        assert!(!streamed.in_memory);
+        assert!(streamed.owned_data.is_none());
     }
 }

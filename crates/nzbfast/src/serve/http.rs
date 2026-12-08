@@ -1855,9 +1855,15 @@ fn respond_icon(req: nzbfast_http::Request, body: Vec<u8>, mime: &str) {
 /// Does a static `/assets/*` path need the login gate? Shared and login
 /// assets are public so `/login` can dress itself; the shells' modules sit
 /// behind the same gate as their HTML.
+///
+/// The path is classified by its `web/assets/` tail, so the content-hashed
+/// `/assets/v/<hash>/shared/...` the shells now link to is as public as
+/// `/assets/shared/...` - while `/assets/v/<hash>/dashboard/...` stays
+/// exactly as gated as `/assets/dashboard/...`.
 #[cfg(feature = "dashboard")]
 fn asset_needs_auth(path: &str, d: &Daemon, req: &nzbfast_http::Request) -> bool {
-    let public = path.starts_with("/assets/shared/") || path.starts_with("/assets/login/");
+    let rel = asset_tail(path).unwrap_or(path);
+    let public = rel.starts_with("shared/") || rel.starts_with("login/");
     !public
         && nzbfast_daemon::websession::login_on(d)
         && !d.auth.sessions.is_live(session_id(req, d).as_deref())
@@ -2139,10 +2145,11 @@ fn dispatch_http_request(req: nzbfast_http::Request, d: &Arc<Daemon>, cfg_path: 
         respond_icon(req, body.into_owned(), mime);
         return;
     }
-    // Static modular CSS / ES module assets under `/assets/*`.
-    // Shared and login assets are served unauthenticated so `/login`
-    // renders; dashboard and wall assets sit behind the same login
-    // gate as their HTML shells.
+    // Static modular CSS / ES module assets under `/assets/*`, bare or
+    // under the content-hashed `/assets/v/<hash>/` prefix the shells
+    // link to. Shared and login assets are served unauthenticated so
+    // `/login` renders; dashboard and wall assets sit behind the same
+    // login gate as their HTML shells.
     #[cfg(feature = "dashboard")]
     if path.starts_with("/assets/") {
         if asset_needs_auth(path, d, &req) {
@@ -2150,9 +2157,13 @@ fn dispatch_http_request(req: nzbfast_http::Request, d: &Arc<Daemon>, cfg_path: 
                 .respond(nzbfast_http::Response::from_string("unauthorized").with_status_code(401));
             return;
         }
-        if let Some((rel, asset, ctype)) = web_asset(path) {
+        if let Some((rel, asset, ctype, immutable)) = resolve_web_asset(path) {
             match devweb::asset_text(rel) {
                 Some(disk) => respond_page(req, disk, ctype),
+                // The dev override never versions, so `immutable` cannot be
+                // true here while it is active; the year-long cache belongs
+                // to the shipped build alone.
+                None if immutable => respond_static_immutable(req, asset, ctype),
                 None => respond_static(req, asset, ctype),
             }
             return;
@@ -2752,6 +2763,58 @@ mod tests {
         *d.auth.web_username.lock_ok() = Some("u".into());
         *d.auth.web_password.lock_ok() = Some("p".into());
         assert!(!api_keyless_open(&d), "a dashboard login closes it");
+        drop(d);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Versioned asset URLs keep the login gate on the right half.
+    ///
+    /// The shells link `/assets/v/<hash>/shared/...` for the login page's
+    /// own dressing and `/assets/v/<hash>/dashboard/...` for the app's
+    /// modules. Classifying the VERSIONED path without stripping the
+    /// prefix would either lock the sign-in stylesheet out of its own page
+    /// or hand the dashboard's modules to anyone who asks.
+    #[cfg(feature = "dashboard")]
+    #[test]
+    fn versioned_asset_urls_keep_the_login_gate_on_the_right_half() {
+        let dir = std::env::temp_dir().join(format!("nzbfast-assetgate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let d = nzbfast_daemon::testutil::test_daemon(&dir);
+        // The gate only exists while a login is configured.
+        *d.auth.web_username.lock_ok() = Some("owner".into());
+        *d.auth.web_password.lock_ok() = Some("hash".into());
+        let req: nzbfast_http::Request = nzbfast_http::TestRequest::new().into();
+        let hash = ASSET_BUILD_HASH;
+        for path in [
+            format!("/assets/v/{hash}/shared/dom.js"),
+            format!("/assets/v/{hash}/login/login.js"),
+            "/assets/shared/dom.js".to_string(),
+            "/assets/login/login.js".to_string(),
+        ] {
+            assert!(
+                !asset_needs_auth(&path, &d, &req),
+                "{path} must stay public: /login needs it before there is a session"
+            );
+        }
+        for path in [
+            format!("/assets/v/{hash}/dashboard/main.js"),
+            format!("/assets/v/{hash}/wall/state.js"),
+            "/assets/dashboard/main.js".to_string(),
+            "/assets/wall/state.js".to_string(),
+        ] {
+            assert!(
+                asset_needs_auth(&path, &d, &req),
+                "{path} is app code and must stay behind the gate"
+            );
+        }
+        // With no login configured nothing is gated, versioned or not.
+        *d.auth.web_username.lock_ok() = None;
+        assert!(!asset_needs_auth(
+            &format!("/assets/v/{hash}/dashboard/main.js"),
+            &d,
+            &req
+        ));
         drop(d);
         let _ = std::fs::remove_dir_all(&dir);
     }

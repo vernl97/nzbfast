@@ -221,6 +221,7 @@ fn send<R: Read>(
         length,
         in_memory,
         close,
+        owned_data,
     } = response;
     let status =
         http::StatusCode::from_u16(status.0).unwrap_or(http::StatusCode::INTERNAL_SERVER_ERROR);
@@ -250,6 +251,14 @@ fn send<R: Read>(
             resp.headers_mut()
                 .insert(http::header::CONTENT_LENGTH, n.into());
         }
+        return reply.head.send(resp).map_err(|_| gone());
+    }
+
+    // A `from_data` body is already one contiguous Vec: hand it over as is.
+    // Reading it back out of the cursor first was a full copy of every JSON,
+    // HTML, asset and poster response.
+    if let Some(data) = owned_data {
+        let resp = build(OutBody::Full(Some(Bytes::from(data))));
         return reply.head.send(resp).map_err(|_| gone());
     }
 

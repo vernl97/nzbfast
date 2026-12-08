@@ -454,6 +454,65 @@ export function appendMarkup(parent, markup) {
   parent.appendChild(parseMarkupNodes(markup, parent.ownerDocument || document));
 }
 
+/**
+ * Reconcile a `<tbody>` against a keyed list of rows, reusing the exact DOM
+ * nodes whose markup did not change. `items` is `[{ key, html }]` where each
+ * `html` is a single `<tr>` parsed by the same CSP-safe allowlist parser as
+ * `mountMarkup` (so no `.innerHTML`, and no `<table>` wrapper is needed:
+ * rows are built as nodes, never handed to the HTML table parser).
+ *
+ * Reuse is what preserves the things a full repaint destroys: focus and the
+ * caret in a row control, `:hover`, a text selection being dragged, and an
+ * open `<details>` in a drawer row. A changed row is re-parsed, and rows are
+ * moved with `insertBefore` only when they are out of place.
+ *
+ * The reconcile key lives on `dataset.rk`, stamped here on every node this
+ * function owns; `__rkHtml` remembers the markup a node was built from.
+ */
+export function reconcileRows(tbody, items) {
+  if (typeof tbody === 'string') {
+    tbody = typeof document === 'undefined' ? null : document.getElementById(tbody);
+  }
+  if (!tbody || !Array.isArray(items)) return;
+  // `setHtml`'s change cache is per element, keyed on the whole markup
+  // string. This function now owns the tbody, so a stale cache entry would
+  // make the next `setHtml` call skip a rebuild that is actually needed.
+  if (tbody.__h !== undefined) delete tbody.__h;
+  const doc = tbody.ownerDocument || document;
+  const existing = new Map();
+  for (const child of Array.from(tbody.children)) {
+    const k = child.dataset && child.dataset.rk;
+    if (k) existing.set(k, child);
+  }
+  const keep = new Set();
+  const kept = new Map();
+  let cursor = tbody.firstElementChild;
+  for (const item of items) {
+    if (!item || item.key == null) continue;
+    const key = String(item.key);
+    if (keep.has(key)) continue;
+    keep.add(key);
+    const html = item.html == null ? '' : String(item.html);
+    let node = existing.get(key);
+    if (!node || node.__rkHtml !== html) {
+      node = parseMarkupNodes(html, doc).firstElementChild;
+      if (!node) continue;
+      node.dataset.rk = key;
+      node.__rkHtml = html;
+    }
+    kept.set(key, node);
+    if (node === cursor) cursor = cursor.nextElementSibling;
+    else tbody.insertBefore(node, cursor);
+  }
+  // Anything still in the tbody that this render did not claim is gone from
+  // the list (a finished job, a filtered row, a closed drawer) - and so is
+  // the superseded node of a key that was re-parsed above.
+  for (const child of Array.from(tbody.children)) {
+    const k = child.dataset && child.dataset.rk;
+    if (!k || kept.get(k) !== child) child.remove();
+  }
+}
+
 export function replaceWithMarkup(target, markup) {
   if (!target || !target.parentNode) return;
   target.replaceWith(parseMarkupNodes(markup, target.ownerDocument || document));
