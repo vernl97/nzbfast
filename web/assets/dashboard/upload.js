@@ -2,7 +2,7 @@
 // Source modules: ladder-sounds.js
 import { authHeaders, sessionLapsed } from '../shared/auth.js';
 import { el as domEl, mountMarkup, setChildren } from '../shared/dom.js';
-import { actSnd, getSndOn, note, popupErr, saveSndPrefs, sndPrefs } from '../shared/sound.js';
+import { ACT, actSnd, getSndOn, note, popupErr, saveSndPrefs, setSndOn, sndPrefs } from '../shared/sound.js';
 import { _set_dashEHave, _set_dashESeq, emaHist, live, tick } from './charts.js';
 import { MOTION_OFF, _set_urlKey, adoptKey, api, authFail, busy, ensureKey, esc, gb, key, lastMbps, lastQ, num, paused, signInIfAsked, t, tErr, tn, urlKey } from './core.js';
 import { ALTHUNT, altSwitch, firstClause, toggleHistRow } from './history.js';
@@ -607,7 +607,7 @@ export function paintSndBtn(){
 }
 
 export function setSounds(on){
-  getSndOn()=!!on; localStorage.nzbfastSounds=getSndOn()?'on':'off';
+  setSndOn(on); localStorage.nzbfastSounds=getSndOn()?'on':'off';
   const cb=document.getElementById('ui_sounds'); if(cb) cb.checked=getSndOn();
   paintSndBtn();
   if(getSndOn()) actSnd('on');

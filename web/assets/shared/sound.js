@@ -82,7 +82,7 @@ export function note(freq, { at = 0, dur = 0.3, type = 'sine', gain = 0.09, to =
   o.stop(t + dur + 0.02);
 }
 
-const ACT = {
+export const ACT = {
   click:  () => note(1750, { dur: 0.07, gain: 0.14, to: 650 }),
   up:     () => { note(587.33, { dur: 0.06, gain: 0.12 }); note(880, { at: 0.05, dur: 0.1, gain: 0.12 }); },
   down:   () => { note(880, { dur: 0.06, gain: 0.12 }); note(587.33, { at: 0.05, dur: 0.1, gain: 0.12 }); },

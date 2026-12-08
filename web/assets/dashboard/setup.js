@@ -2,7 +2,7 @@
 // Source modules: servers-diag.js
 import { el as domEl, mountMarkup, setChildren } from '../shared/dom.js';
 import { getSndOn, sndPrefs } from '../shared/sound.js';
-import { loadLookControls, setTheme } from './appearance.js';
+import { LOOK_KEYS, loadLookControls, setTheme } from './appearance.js';
 import { heroHist, live, tick } from './charts.js';
 import { PERIOD, actArgs, api, busy, esc, fmtRate, key, manualUrl, provSortSecs, t, tErr, tn, unit } from './core.js';
 import { IDX_ON, LOCALES } from './env.js';
