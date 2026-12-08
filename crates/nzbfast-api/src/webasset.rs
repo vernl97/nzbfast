@@ -363,17 +363,35 @@ fn negotiate(req: &nzbfast_http::Request, etag: &str) -> (bool, bool) {
     (gzip_ok, unchanged)
 }
 
-fn header(k: &str, v: &str) -> nzbfast_http::Header {
-    nzbfast_http::Header::from_bytes(k.as_bytes(), v.as_bytes()).unwrap()
+/// Attach one header, or leave the response untouched if the name/value is
+/// not a legal header field.
+///
+/// The values here are all ASCII literals and a hex ETag, so `from_bytes`
+/// cannot fail in practice - but a request path must never panic over a
+/// response header, and a silently-dropped optional header is the cheapest
+/// way to keep that promise.
+fn with_hdr<R: std::io::Read>(
+    resp: nzbfast_http::Response<R>,
+    k: &str,
+    v: &str,
+) -> nzbfast_http::Response<R> {
+    match nzbfast_http::Header::from_bytes(k.as_bytes(), v.as_bytes()) {
+        Ok(h) => resp.with_header(h),
+        Err(()) => resp,
+    }
 }
 
 /// A revalidation that succeeded: the validator and nothing else.
+///
+/// `Vary: Accept-Encoding` rides along because a 304 is still negotiated
+/// against the encoding: a cache that stored the gzip body must not answer
+/// an identity-only client from it just because the ETag matched.
 fn respond_304(req: nzbfast_http::Request, etag: &str) {
-    let _ = req.respond(
-        nzbfast_http::Response::empty(304)
-            .with_header(header("ETag", etag))
-            .with_header(header("Cache-Control", "no-cache")),
-    );
+    let resp = nzbfast_http::Response::empty(304);
+    let resp = with_hdr(resp, "ETag", etag);
+    let resp = with_hdr(resp, "Cache-Control", "no-cache");
+    let resp = with_hdr(resp, "Vary", "Accept-Encoding");
+    let _ = req.respond(resp);
 }
 
 /// Strict CSP for all modularized app shells (`/`, `/wall`, `/login`) and
@@ -452,16 +470,16 @@ fn asset_response_with_csp(
 ) -> nzbfast_http::Response<std::io::Cursor<Vec<u8>>> {
     let resp = nzbfast_http::Response::from_data(body);
     let resp = match gzipped {
-        true => resp.with_header(header("Content-Encoding", "gzip")),
+        true => with_hdr(resp, "Content-Encoding", "gzip"),
         false => resp,
     };
-    resp.with_header(header("Content-Type", ctype))
-        .with_header(header("Cache-Control", "no-cache"))
-        .with_header(header("Vary", "Accept-Encoding"))
-        .with_header(header("ETag", etag))
-        .with_header(header("X-Content-Type-Options", "nosniff"))
-        .with_header(header("Referrer-Policy", "no-referrer"))
-        .with_header(header("Content-Security-Policy", csp))
+    let resp = with_hdr(resp, "Content-Type", ctype);
+    let resp = with_hdr(resp, "Cache-Control", "no-cache");
+    let resp = with_hdr(resp, "Vary", "Accept-Encoding");
+    let resp = with_hdr(resp, "ETag", etag);
+    let resp = with_hdr(resp, "X-Content-Type-Options", "nosniff");
+    let resp = with_hdr(resp, "Referrer-Policy", "no-referrer");
+    with_hdr(resp, "Content-Security-Policy", csp)
 }
 
 /// Does this `Accept-Encoding` value permit a gzip body?
@@ -503,10 +521,7 @@ mod tests {
     use super::*;
 
     /// The header `name` on a built response, if present.
-    fn header_value(
-        r: &nzbfast_http::Response<std::io::Cursor<Vec<u8>>>,
-        name: &str,
-    ) -> Option<String> {
+    fn header_value<R: std::io::Read>(r: &nzbfast_http::Response<R>, name: &str) -> Option<String> {
         r.headers()
             .iter()
             .find(|h| h.field.equiv(name))
@@ -521,6 +536,45 @@ mod tests {
         assert_eq!(
             header_value(&r, "X-Content-Type-Options").as_deref(),
             Some("nosniff")
+        );
+    }
+
+    /// `with_hdr` is the panic-free header setter: a legal pair lands, an
+    /// illegal one is dropped rather than panicking the worker thread (the
+    /// old `header()` helper unwrapped `from_bytes` and could take a
+    /// request down over a response header).
+    #[test]
+    fn with_hdr_sets_legal_headers_and_drops_illegal_ones() {
+        let r = with_hdr(nzbfast_http::Response::empty(304), "ETag", "\"e\"");
+        assert_eq!(
+            header_value(&r, "ETag").as_deref(),
+            Some("\"e\""),
+            "a legal header must land"
+        );
+        let r = with_hdr(r, "X-Not-A-Header", "caf\u{e9}");
+        assert_eq!(
+            header_value(&r, "X-Not-A-Header"),
+            None,
+            "a non-ASCII value must be dropped, not panic"
+        );
+    }
+
+    /// Every 200 asset answer varies on `Accept-Encoding`, and the 304 path
+    /// says so too: a cache that stored the gzip body must not answer an
+    /// identity-only client from it just because the ETag matched.
+    #[test]
+    fn the_asset_response_and_the_304_both_vary_on_accept_encoding() {
+        let r = asset_response(b"x".to_vec(), false, "text/html", "\"e\"");
+        assert_eq!(header_value(&r, "Vary").as_deref(), Some("Accept-Encoding"));
+        let r = with_hdr(
+            nzbfast_http::Response::empty(304),
+            "Vary",
+            "Accept-Encoding",
+        );
+        assert_eq!(
+            header_value(&r, "Vary").as_deref(),
+            Some("Accept-Encoding"),
+            "the 304 must carry the same Vary as the 200 it revalidates"
         );
     }
 

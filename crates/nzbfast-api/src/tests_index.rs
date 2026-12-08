@@ -839,17 +839,19 @@ fn compaction_defers_while_busy_and_fires_when_idle() {
 #[cfg(feature = "indexer")]
 #[test]
 fn evict_pass_count_is_bounded_and_useful() {
-    assert!(
-        super::EVICT_MAX_PASSES >= 2,
-        "one pass is what undershoot needs a retry for"
-    );
-    assert!(
-        super::EVICT_MAX_PASSES <= 32,
-        "a bound this loose is not a bound"
-    );
-    // The touch log is bounded on both halves so a scripted crawl of
-    // the wall cannot grow the protected set without limit.
-    assert!(super::OPENED_MAX_ENTRIES > 0);
+    const {
+        assert!(
+            super::EVICT_MAX_PASSES >= 2,
+            "one pass is what undershoot needs a retry for"
+        );
+        assert!(
+            super::EVICT_MAX_PASSES <= 32,
+            "a bound this loose is not a bound"
+        );
+        // The touch log is bounded on both halves so a scripted crawl of
+        // the wall cannot grow the protected set without limit.
+        assert!(super::OPENED_MAX_ENTRIES > 0);
+    }
 }
 
 /// Two very different reasons a prune stops short, and telling the

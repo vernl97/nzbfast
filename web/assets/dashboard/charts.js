@@ -610,7 +610,7 @@ export function drawStacked(cv, rows, frac=0){
       const px=w-tt*pxSec; if(px<14) break;
       ctx.beginPath(); ctx.moveTo(px,plotB); ctx.lineTo(px,plotB+3); ctx.stroke();
       const m=Math.floor(tt/60), sc=tt%60;
-      ctx.fillText(tt===0?window.t('chart.now','now'):`-${m}:${String(sc).padStart(2,'0')}`, Math.min(px,w-14), h-3);
+      ctx.fillText(tt===0?t('chart.now','now'):`-${m}:${String(sc).padStart(2,'0')}`, Math.min(px,w-14), h-3);
     }
     ctx.textAlign='left';
   }
@@ -660,12 +660,12 @@ export function drawLines(cv, series, frac=0){
   // right edge. Dropped entirely in summary: no room below the plot.
   ctx.textAlign='center';
   const tickStep=Math.max(30, Math.ceil((vis-1)*PERIOD/12/30)*30);
-  if(det!=='summary') for(let t=0;t<=(vis-1)*PERIOD;t+=tickStep){
-    const px=w-t*pxSec; if(px<14) break;
+  if(det!=='summary') for(let tt=0;tt<=(vis-1)*PERIOD;tt+=tickStep){
+    const px=w-tt*pxSec; if(px<14) break;
     ctx.strokeStyle=css('--line');
     ctx.beginPath(); ctx.moveTo(px,h-padB); ctx.lineTo(px,h-padB+3); ctx.stroke();
-    const m=Math.floor(t/60), s=t%60;
-    ctx.fillText(t===0?window.t('chart.now','now'):`-${m}:${String(s).padStart(2,'0')}`, Math.min(px,w-14), h-3);
+    const m=Math.floor(tt/60), s=tt%60;
+    ctx.fillText(tt===0?t('chart.now','now'):`-${m}:${String(s).padStart(2,'0')}`, Math.min(px,w-14), h-3);
   }
   // Series lines (only the visible tail of each buffer).
   series.forEach(s=>{

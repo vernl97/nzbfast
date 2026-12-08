@@ -922,10 +922,12 @@ async fn a_capacity_refusal_stands_the_second_ceiling_down_on_the_wire() {
         SECOND_CEILING_GRANT,
         "a measured anchor must be able to reach past the first ceiling here"
     );
-    assert!(
-        SECOND_CEILING_GRANT > linecap::LINE_CAP_MAX_FLEET,
-        "the grant must be past the first ceiling or there is nothing to stand down"
-    );
+    const {
+        assert!(
+            SECOND_CEILING_GRANT > linecap::LINE_CAP_MAX_FLEET,
+            "the grant must be past the first ceiling or there is nothing to stand down"
+        );
+    }
     let (srv, ids, want) = second_ceiling_fixture_refusing(None, REFUSAL_GHOST_MS).await;
     let (servers, live, target) = second_ceiling_fleet(&srv, true);
     let (tx, mut rx) = mpsc::channel(64);

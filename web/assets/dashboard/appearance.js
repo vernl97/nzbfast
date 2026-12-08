@@ -4,7 +4,7 @@ import { applySafeCssDecl, mountMarkup } from '../shared/dom.js';
 import { drawerFooter } from './queue-actions.js';
 import { slotLabel } from './watchlist.js';
 import { fmtBytes, fmtEta, fmtMB, fmtSize, live } from './charts.js';
-import { actArgs, api, applyMotion, busy, css, esc, fetchFail, isTail, jobBase, key, lastStats, rowKeys, setHtml, t, tErr, tStatus } from './core.js';
+import { actArgs, api, applyMotion, busy, css, esc, fetchFail, isTail, jobBase, key, lastStats, refreshPalette, rowKeys, setHtml, t, tErr, tStatus } from './core.js';
 import { renderQueue, whyslowBlock } from './indexer-logs.js';
 import { previewMode, say, toast } from './upload.js';
 import { applyDensity, layoutPrefs, redrawCanvases, renderCardMgr, speedPos } from './layout.js';
@@ -142,7 +142,9 @@ export function setTheme(v){
   // the page rather than at the next load.
   syncThemeColor();
   // The theme changes what the accent is measured against, and repaints
-  // the charts' palette.
+  // the charts' palette - which is read from the tokens at draw time, so
+  // they need both a fresh palette and a redraw to show it.
+  refreshPalette(); drawAllCharts(0);
   updateContrastReport();
 }
 
@@ -164,6 +166,9 @@ export function setAccent(v){
   }
   const el=document.getElementById('s_accent');
   if(el&&v) el.value=v;
+  // The accent can be one of the identity tokens' source, so the charts'
+  // palette moves with it too.
+  refreshPalette(); drawAllCharts(0);
   updateContrastReport();
 }
 
@@ -221,7 +226,7 @@ export function setLook(key, value){
     applyDensity();
   } else if(value){ localStorage.setItem('nzbfast'+key, value); r.setAttribute('data-'+attr, value); }
   else { localStorage.removeItem('nzbfast'+key); r.removeAttribute('data-'+attr); }
-  if(key==='Palette') paletteSwatch();
+  if(key==='Palette'){ refreshPalette(); paletteSwatch(); }
   // The CSS half of Movement is the attribute set just above; this is the
   // other half, and without it the glide and the speed tween carried on
   // until the page was reloaded (GH #87).
@@ -243,7 +248,7 @@ export function setLookColor(which, value){
   // A custom background is what the page now paints, so it is what the
   // chrome around it must paint too.
   if(which==='userbg') syncThemeColor();
-  updateContrastReport(); drawAllCharts(0);
+  updateContrastReport(); refreshPalette(); drawAllCharts(0);
 }
 
 export function clearLookColors(){
@@ -254,7 +259,7 @@ export function clearLookColors(){
     r.removeAttribute('data-'+k);
   }
   syncThemeColor();
-  loadLookControls(); updateContrastReport(); drawAllCharts(0);
+  loadLookControls(); updateContrastReport(); refreshPalette(); drawAllCharts(0);
 }
 
 export function paletteSwatch(){

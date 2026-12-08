@@ -33,7 +33,10 @@ fn the_band_admits_the_framing_a_small_member_cannot_amortize() {
     assert!(alias_size_band(788, 648, 1));
     // ...and the same file under the RATIO alone is outside it, which
     // is the defect stated as an assertion rather than as prose.
-    assert!(788 * 100 > 648 * 120);
+    #[expect(clippy::assertions_on_constants)]
+    const {
+        assert!(788 * 100 > 648 * 120);
+    }
     // The three-member index, which fitted before and must still fit.
     assert!(alias_size_band(1_404, 1_244, 1));
 

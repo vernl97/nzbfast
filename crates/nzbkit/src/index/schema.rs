@@ -1933,7 +1933,7 @@ mod tests {
         assert_eq!(of(&writer), -(WRITER_CACHE_MIB * 1024));
         let scratch = Index::open_scratch(&db).unwrap();
         assert_eq!(of(&scratch), -(SCRATCH_CACHE_MIB * 1024));
-        assert!(SCRATCH_CACHE_MIB < WRITER_CACHE_MIB);
+        const { assert!(SCRATCH_CACHE_MIB < WRITER_CACHE_MIB) };
         // The scratch connection is a full read-write Index, migrations
         // and all - it is a scan's own handle, not a reader.
         assert!(scratch.kv_set("k", "v").is_ok());

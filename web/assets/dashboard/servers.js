@@ -987,9 +987,11 @@ export function renderPrefetchNow(){
 }
 
 export function drawAllCharts(frac){
-  try{ drawSpeed(frac); }catch(_){}
-  try{ if(rowOrder.length) drawStacked(document.getElementById('provChart'),rowOrder,provLive?frac:0); }catch(_){}
-  try{ drawRes(resLive?frac:0); }catch(_){}
+  // One broken chart must not block the other two, but silence is how a
+  // permanently blank chart goes unnoticed, so each arm says what failed.
+  try{ drawSpeed(frac); }catch(e){ console.error('[charts]', e); }
+  try{ if(rowOrder.length) drawStacked(document.getElementById('provChart'),rowOrder,provLive?frac:0); }catch(e){ console.error('[charts]', e); }
+  try{ drawRes(resLive?frac:0); }catch(e){ console.error('[charts]', e); }
 }
 
 // A chart wrapper is sized in CSS, but a canvas BITMAP only catches up

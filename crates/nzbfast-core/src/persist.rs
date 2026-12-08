@@ -42,7 +42,14 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     // worker threads - save_queue via the watch poller, QuotaLedger::save
     // on the download runner. Same starvation class as blocking_db's doc:
     // demote the worker for the duration; off the runtime it runs inline.
-    blocking_db(|| write_atomic_sync(path, bytes))
+    let result = blocking_db(|| write_atomic_sync(path, bytes));
+    // Callers still own the decision (most `let _ =` it), but a failed
+    // atomic write is the one signal that the state they just changed did
+    // not reach disk: surface it here rather than only at the call site.
+    if let Err(ref e) = result {
+        error!(target: "persist", path = %path.display(), "atomic write failed: {e}");
+    }
+    result
 }
 
 #[cfg(any(test, feature = "test-support"))]

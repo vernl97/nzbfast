@@ -15,7 +15,7 @@
 <div class="box">
   <h1 data-i18n="login.title">Sign in</h1>
   <p class="sub" data-i18n="login.sub">This nzbfast asks for a name and password before it opens the dashboard.</p>
-  <form id="f" autocomplete="on">
+  <form id="f" method="post" action="/login" autocomplete="on">
     <label for="u" data-i18n="login.user">Username</label>
     <input id="u" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
     <label for="p" data-i18n="login.pass">Password</label>

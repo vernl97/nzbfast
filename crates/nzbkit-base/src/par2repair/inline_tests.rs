@@ -506,7 +506,7 @@ fn ntt_row_gate_rises_with_the_block_size_on_gfni256_only() {
             "single-source at {bs}"
         );
     }
-    assert!(NTT_MIN_MISSING_GFNI256_LARGE_BLOCK > NTT_MIN_MISSING);
+    const { assert!(NTT_MIN_MISSING_GFNI256_LARGE_BLOCK > NTT_MIN_MISSING) };
     // Past any window the slab plan builds at that size, and no window at all
     // for a 1 MiB block on a 128 MiB budget.
     assert!(128 * mib / mib < NTT_MIN_WINDOW_PRESENT);
@@ -1806,7 +1806,7 @@ fn fast_par_setting_gates_the_auto_path() {
 /// side effect.
 #[test]
 fn fast_par_defaults_on_for_every_entry_point() {
-    assert!(FAST_PAR_DEFAULT, "fast par mode ships default ON");
+    const { assert!(FAST_PAR_DEFAULT, "fast par mode ships default ON") };
 }
 
 /// The self-prove covers the WHOLE SET, not just the files that

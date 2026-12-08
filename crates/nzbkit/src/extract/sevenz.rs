@@ -1334,7 +1334,7 @@ impl SevenZSet {
             if st.part_size > 0 {
                 return Ok(st.total);
             }
-            st = self.arrived.wait(st).unwrap();
+            st = self.arrived.wait(st).unwrap_or_else(|e| e.into_inner());
         }
     }
 
@@ -1436,7 +1436,7 @@ impl SevenZSet {
                 // "past the end" cannot be answered. Wait rather than
                 // report EOF at offset 0.
                 if st.part_size == 0 {
-                    st = self.arrived.wait(st).unwrap();
+                    st = self.arrived.wait(st).unwrap_or_else(|e| e.into_inner());
                     continue;
                 }
                 if at >= st.total {
@@ -1455,7 +1455,7 @@ impl SevenZSet {
                 if let Some(p) = st.parts.get(&idx) {
                     break (p.buf.clone(), room, local);
                 }
-                st = self.arrived.wait(st).unwrap();
+                st = self.arrived.wait(st).unwrap_or_else(|e| e.into_inner());
             }
         };
         let take = crate::disk::chunk_len(room, buf.len());
