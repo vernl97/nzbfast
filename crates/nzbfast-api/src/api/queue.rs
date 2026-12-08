@@ -1410,6 +1410,7 @@ fn stats_payload(d: &Arc<Daemon>, cfg_path: &std::path::Path) -> Value {
             "rss_budget": d.mem_budget_total,
             "disk_free_bytes": disk_free,
             "disk_total_bytes": disk_total,
+            "disk_path": crate::naming::out_dir(d).to_string_lossy(),
             // Cumulative engine disk writes - the client
             // derives a live write rate from the deltas.
             "disk_write_bytes": nzbkit::disk::bytes_written(),
@@ -1490,6 +1491,7 @@ fn m_addfile(
                             params.get("script").map(String::as_str),
                             ctx.via_add_only,
                         );
+                        nzbfast_daemon::giveup::spawn_arr_title_lookup(d, &id, &origin);
                         if stream {
                             json!({
                                 "status": true, "nzo_ids": [id],
@@ -1567,6 +1569,7 @@ fn m_addurl(
                             params.get("script").map(String::as_str),
                             ctx.via_add_only,
                         );
+                        nzbfast_daemon::giveup::spawn_arr_title_lookup(d, &id, &origin);
                         if stream {
                             json!({
                                 "status": true, "nzo_ids": [id],
