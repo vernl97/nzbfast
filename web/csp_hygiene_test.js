@@ -53,6 +53,7 @@ function walk(dir, out) {
   return out;
 }
 const jsFiles = walk(ASSETS).filter(f => f.endsWith('.js')).sort();
+const cssFiles = walk(ASSETS).filter(f => f.endsWith('.css')).sort();
 
 // ---- comment-stripping + template-literal scanning ----------------------
 // Strip // and /* */ comments while leaving strings and template literals
@@ -347,8 +348,31 @@ for (const file of jsFiles) {
   }
 }
 
+// ---- CSS stylesheets ----------------------------------------------------
+ok(cssFiles.length > 0, 'found CSS stylesheets under web/assets/');
+
+for (const file of cssFiles) {
+  const rel = path.relative(WEB, file);
+  const src = fs.readFileSync(file, 'utf8');
+  const stray = src.match(/<\/?(?:style|script)\b|<!--|-->|__NZBFAST_[A-Z0-9_]+__/gi) || [];
+  eq(stray, [], rel + ': zero stray HTML/script/style tags or build markers in CSS');
+
+  // Verify balanced braces after stripping CSS comments and strings so a
+  // broken splitter fragment can never silently swallow `:root` tokens.
+  const stripped = src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
+  let depth = 0;
+  let minDepth = 0;
+  for (const ch of stripped) {
+    if (ch === '{') depth++;
+    else if (ch === '}') { depth--; if (depth < minDepth) minDepth = depth; }
+  }
+  ok(depth === 0 && minDepth === 0, rel + ': balanced CSS braces (depth=' + depth + ', min=' + minDepth + ')');
+}
+
 if (failed) {
-  console.error(failed + ' failure(s) across ' + (HTML.length + jsFiles.length) + ' files');
+  console.error(failed + ' failure(s) across ' + (HTML.length + jsFiles.length + cssFiles.length) + ' files');
   process.exit(1);
 }
-console.log('csp_hygiene_test: ok (' + HTML.length + ' shells, ' + jsFiles.length + ' JS modules)');
+console.log('csp_hygiene_test: ok (' + HTML.length + ' shells, ' + jsFiles.length + ' JS modules, ' + cssFiles.length + ' CSS files)');

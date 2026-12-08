@@ -1,27 +1,3 @@
-below has been parsed, so there is no computed --bg
-// to read yet. They ARE the palette's --bg - move them when it moves.
-window.nzbfastSyncThemeColor = function(){
-  var THEME_BG = {light:'#eef0f5', dark:'#0e1014', contrast:'#000000'};
-  var tags = document.querySelectorAll('meta[name="theme-color"]');
-  if(!tags.length) return;
-  var c = null;
-  try{
-    // A user's own background outranks the theme's, exactly as the
-    // [data-userbg] rule below outranks the theme's --bg. Same literal
-    // #rrggbb test as everywhere else: this value reaches a colour.
-    var ub = localStorage.getItem('nzbfastuserbg');
-    if(ub && /^#[0-9a-f]{6}$/i.test(ub)) c = ub;
-  }catch(e){/* private mode: fall through to the theme */}
-  if(!c) c = THEME_BG[document.documentElement.getAttribute('data-theme')] || null;
-  for(var i=0;i<tags.length;i++){
-    var t = tags[i];
-    if(c){ if(t.dataset.auto===undefined) t.dataset.auto = t.content; t.content = c; }
-    else if(t.dataset.auto!==undefined){ t.content = t.dataset.auto; delete t.dataset.auto; }
-  }
-};
-window.nzbfastSyncThemeColor();
-</script>
-<style>
 :root{
   /* Tell the browser this is a dark UI. Without it, every control the OS
      draws itself - <select> popups, scrollbars, number spinners, date

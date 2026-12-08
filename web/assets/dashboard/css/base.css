@@ -1,22 +1,3 @@
-so page rules can still override a token if they must. -->
-__NZBFAST_UI_TOKENS__
-<!-- The shared press/warning/error sound engine, substituted by
-     assets.rs from web/ui-sound.html. One copy for both shell pages -
-     the wall used to carry a stale hand-made fork of it. -->
-__NZBFAST_UI_SOUND__
-<!-- The shared sign-out control, substituted by assets.rs from
-     web/ui-signout.html. One copy for both shell pages: the endpoint,
-     the method and where a signed-out browser lands are daemon
-     decisions the pages only mirror. -->
-__NZBFAST_UI_SIGNOUT__
-<!--
-  nzbfast dashboard - richer visual layer over the daemon's JSON API.
-  Self-contained (no external deps): all charts are hand-rolled canvas
-  drawn from a client-side ring buffer of poll samples, so this adds ZERO
-  server-side work - same queue/stats/history/version calls the old
-  dashboard made, once per 2 s. Drop-in replacement for DASHBOARD_HTML.
--->
-<style>
 *{box-sizing:border-box}
 body{margin:0;font:var(--fs-md)/1.5 -apple-system,BlinkMacSystemFont,system-ui,Segoe UI,sans-serif;
   background:var(--page,var(--bg));color:var(--fg);-webkit-font-smoothing:antialiased}
