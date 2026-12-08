@@ -24,10 +24,25 @@
 // check.py validates per-locale plural-category completeness against the
 // base.one/base.many families this file emits.
 const fs = require('fs');
-// TODO 19 added the third shell page. Its t() defaults and data-i18n
-// markup are scraped exactly like the other two - a page whose strings
-// are not in the reference is a page that ships English in 27 locales.
-const files = ['web/dashboard.html', 'web/wall.html', 'web/login.html'];
+const path = require('path');
+// Collect the three shell HTML files plus every modular JS file under web/assets/
+// so every data-i18n* attribute and t()/tn() default is scraped into en.reference.json.
+function walkJs(dir) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const p = path.join(dir, ent.name);
+    if (ent.isDirectory()) out.push(...walkJs(p));
+    else if (ent.isFile() && ent.name.endsWith('.js')) out.push(p);
+  }
+  return out;
+}
+const files = [
+  'web/dashboard.html',
+  'web/wall.html',
+  'web/login.html',
+  ...walkJs('web/assets'),
+];
 const out = {};
 const clash = [];
 function put(k, v) {

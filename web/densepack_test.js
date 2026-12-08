@@ -16,12 +16,12 @@
 // where node is not assumed.
 const fs = require('fs');
 
-const page = fs.readFileSync(__dirname + '/dashboard.html', 'utf8');
+const page = fs.readFileSync(__dirname + '/assets/dashboard/layout.js', 'utf8');
 
 function lift(name) {
   // Function bodies are brace-balanced; scan from the declaration.
   const at = page.indexOf('function ' + name + '(');
-  if (at < 0) throw new Error('no function ' + name + ' in dashboard.html');
+  if (at < 0) throw new Error('no function ' + name + ' in layout.js');
   let i = page.indexOf('{', at), depth = 0, end = -1;
   for (let j = i; j < page.length; j++) {
     if (page[j] === '{') depth++;

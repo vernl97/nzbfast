@@ -766,11 +766,13 @@ async fn wall_groups_dedupes_and_serves() {
         // hours ago - so mapping it to `latest` silently sorts the
         // grouped view by something the column does not say.
         //
-        // Asserted against the served source because the wall's logic is
-        // inline JavaScript and this repo has no JS test runner; the
-        // mapping is the smallest thing that still means the behaviour.
+        // Asserted against the served wall module because the wall's
+        // state lives in `/assets/wall/state.js`; the mapping is the
+        // smallest thing that still means the behaviour.
         // Whitespace-normalized so reformatting cannot fail it.
-        let js: String = html.chars().filter(|c| !c.is_whitespace()).collect();
+        let (code, state_js) = http_get(port, "/assets/wall/state.js");
+        assert_eq!(code, 200, "wall state module served");
+        let js: String = state_js.chars().filter(|c| !c.is_whitespace()).collect();
         assert!(
             js.contains("seen:'arrived'"),
             "the grouped view's Added sort must map to the index's arrival order"

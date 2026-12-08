@@ -190,6 +190,16 @@ pub fn i18n_json(lang: &str) -> Option<String> {
     read(&format!("i18n/{lang}.json")).map(|b| String::from_utf8_lossy(&b).into_owned())
 }
 
+/// The disk copy of a static `/assets/*` file whose relative path the
+/// compile-time `assets::web_asset` table has already matched. `None`
+/// means "serve the embedded precompressed copy".
+pub fn asset_text(rel: &str) -> Option<String> {
+    if !rel.starts_with("assets/") {
+        return None;
+    }
+    read(rel).map(|b| String::from_utf8_lossy(&b).into_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,12 +214,16 @@ mod tests {
             "dashboard.html",
             "wall.html",
             "ui-tokens.html",
-            "ui-sound.html",
-            "ui-signout.html",
             "site.webmanifest",
             "i18n/fr.json",
             "icons/favicon-16.png",
             "screens/dash-wide.jpg",
+            "assets/shared/tokens.css",
+            "assets/shared/theme-boot.js",
+            "assets/dashboard/css/base.css",
+            "assets/dashboard/main.js",
+            "assets/wall/main.js",
+            "assets/login/login.js",
         ] {
             assert_eq!(
                 confine(dir, ok),

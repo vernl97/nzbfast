@@ -13,21 +13,25 @@
 //!      invisible to a daemon that did not ask for it, because the
 //!      embedded copy is what actually ships.
 //!   2. SET - the same routes serve what is on disk: the shell, the
-//!      shared design tokens inlined into it, an i18n catalogue, the web
+//!      shared icon sprite inlined into it, an external `/assets/*`
+//!      stylesheet and ES module, an i18n catalogue, and the web
 //!      manifest.
 //!   3. A CHANGED file reaches the browser: a second GET after a write
 //!      returns the new bytes under a NEW ETag, and a revalidation of
 //!      the old one is answered 200 rather than 304 - with no restart.
 //!      Serving changed bytes under a build-time validator would leave
 //!      the loop as broken as the rebuild it replaces, and would do it
-//!      invisibly, the browser 304-ing its way past every edit.
+//!      invisibly, the browser 304-ing its way past every edit. This
+//!      holds for the shell, an inlined asset and a served asset.
 //!   4. A MISSING file falls back to the embedded copy PER ASSET rather
 //!      than blanking the page, so a half-populated directory costs one
-//!      asset and not the dashboard.
+//!      asset and not the dashboard. The fallback applies to `/assets/*`
+//!      too, not just the shell and catalogues.
 //!   5. It is NOT a file server. A file sitting in the directory under a
-//!      name the embedded table does not know is not served, and neither
-//!      is a traversal-shaped name - including one that reaches a real
-//!      file just outside the directory.
+//!      name the embedded table does not know is not served - including
+//!      one under `/assets/` - and neither is a traversal-shaped name,
+//!      including one that reaches a real file just outside the
+//!      directory.
 //!
 //! No NNTP server and no job: every assertion here is a GET.
 
@@ -37,6 +41,16 @@ use super::*;
 /// `raw` already retries a refusal-to-serve.
 fn get(port: u16, path: &str) -> (String, String) {
     let req = format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+    raw_get(port, &req)
+}
+
+/// A GET carrying one extra header (used for `If-None-Match`).
+fn get_with(port: u16, path: &str, header: &str) -> (String, String) {
+    let req = format!("GET {path} HTTP/1.1\r\nHost: x\r\n{header}Connection: close\r\n\r\n");
+    raw_get(port, &req)
+}
+
+fn raw_get(port: u16, req: &str) -> (String, String) {
     let out = String::from_utf8_lossy(&raw(port, req.as_bytes())).to_string();
     match out.split_once("\r\n\r\n") {
         Some((head, body)) => (head.to_string(), body.to_string()),
@@ -51,6 +65,33 @@ fn etag_of(head: &str) -> String {
         .and_then(|l| l.split_once(':'))
         .map(|(_, v)| v.trim().to_string())
         .unwrap_or_default()
+}
+
+/// One response header, case-insensitively.
+fn header_of<'a>(head: &'a str, name: &str) -> Option<&'a str> {
+    head.lines().find_map(|l| {
+        let (k, v) = l.split_once(':')?;
+        k.eq_ignore_ascii_case(name).then(|| v.trim())
+    })
+}
+
+/// The checkout's copy of a `web/` file, which is also the embedded copy
+/// the running binary was built from.
+fn repo_file(rel: &str) -> String {
+    let repo_web = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web");
+    std::fs::read_to_string(repo_web.join(rel))
+        .unwrap_or_else(|e| panic!("this checkout has no web/{rel}: {e}"))
+}
+
+/// Copy a repo file into the dev directory and add a marker the test can
+/// find in a served body. The marker is a comment in the file's own
+/// syntax so a served copy is still plausible input.
+fn mark(web: &Path, rel: &str, comment: &str) {
+    let dst = web.join(rel);
+    if let Some(parent) = dst.parent() {
+        std::fs::create_dir_all(parent).unwrap();
+    }
+    std::fs::write(dst, format!("{}\n{comment}\n", repo_file(rel))).unwrap();
 }
 
 /// Launch a daemon under `dir`, with the override exported or removed.
@@ -102,11 +143,11 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
             dash.to_ascii_lowercase().contains("<!doctype html>"),
             "the dashboard is not html"
         );
-        // The shared tokens are INLINED into the shell, so finding the
-        // disk copy later means finding a marker in this same body.
+        // No substitution placeholder survives into the served page -
+        // the icon sprite is inlined in this same body.
         assert!(
-            !dash.contains("__NZBFAST_UI_TOKENS__"),
-            "the tokens placeholder survived into the served page"
+            !dash.contains("__NZBFAST_"),
+            "a substitution placeholder survived into the served page"
         );
         let (fr_head, fr) = get(plain, "/i18n/fr.json");
         assert!(fr_head.starts_with("HTTP/1.1 200"), "{fr_head}");
@@ -127,22 +168,21 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
     // be confused for one another in the log.
     drop(d);
 
-    // ---- The dev directory: our own copies of four assets, each marked
+    // ---- The dev directory: our own copies of the shell, an inlined
+    // asset, two served assets, a catalogue and the manifest, each marked
     // so a served body says which copy it came from. ----
     let web = dir.join("web");
+    mark(&web, "dashboard.html", "<!-- DISK-DASHBOARD-V1 -->");
+    mark(&web, "assets/shared/icons.svg", "<!-- DISK-ICONS-V1 -->");
+    mark(&web, "assets/shared/tokens.css", "/* DISK-TOKENS-V1 */");
+    mark(&web, "assets/dashboard/core.js", "// DISK-CORE-V1");
     std::fs::create_dir_all(web.join("i18n")).unwrap();
-    let repo_web = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web");
-    let marked = |name: &str, mark: &str| {
-        let src = std::fs::read_to_string(repo_web.join(name))
-            .unwrap_or_else(|e| panic!("this checkout has no web/{name}: {e}"));
-        std::fs::write(web.join(name), format!("{src}\n<!-- {mark} -->\n")).unwrap();
-    };
-    marked("dashboard.html", "DISK-DASHBOARD-V1");
-    marked("ui-tokens.html", "DISK-TOKENS-V1");
     std::fs::write(web.join("i18n/fr.json"), "{\"disk\":\"FR-V1\"}").unwrap();
     std::fs::write(web.join("site.webmanifest"), "{\"disk\":\"MANIFEST-V1\"}").unwrap();
-    // wall.html is deliberately ABSENT - arm 4's fallback leg.
-    // Two files under names the embedded table does not know - arm 5.
+    // wall.html is deliberately ABSENT - arm 4's page-fallback leg.
+    // Two files under names the embedded table does not know - arm 5 -
+    // one of them under `/assets/`, where the new pipeline lives.
+    std::fs::write(web.join("assets/evil.js"), "// EVIL-ASSET\n").unwrap();
     std::fs::write(web.join("i18n/zz.json"), "{\"disk\":\"NOT-A-LOCALE\"}").unwrap();
     std::fs::write(web.join("secret.txt"), "NOT-AN-ASSET").unwrap();
 
@@ -151,7 +191,7 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
     let port = d.port;
     let (embedded_dash, embedded_fr, embedded_de, embedded_mf) = embedded;
     tokio::task::spawn_blocking(move || {
-        // -- Arm 2: the pages come off disk. --
+        // -- Arm 2: the shell and its assets come off disk. --
         let (head, dash) = get(port, "/");
         assert!(head.starts_with("HTTP/1.1 200"), "{head}");
         assert!(
@@ -159,16 +199,47 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
             "the dashboard did not come from disk"
         );
         assert_ne!(dash, embedded_dash, "the served page did not change");
+        // The icon sprite is INLINED into the shell from
+        // `assets/shared/icons.svg`, so its disk marker must appear in
+        // the dashboard body.
         assert!(
-            dash.contains("DISK-TOKENS-V1"),
-            "the shared design tokens did not come from disk"
+            dash.contains("DISK-ICONS-V1"),
+            "the inlined icon sprite did not come from disk"
         );
         assert!(
-            !dash.contains("__NZBFAST_UI_TOKENS__") && !dash.contains("__NZBFAST_LOCALE__"),
+            !dash.contains("__NZBFAST_"),
             "a disk-served page must still have its placeholders substituted"
         );
         let first_etag = etag_of(&head);
         assert!(!first_etag.is_empty(), "no validator on a dev-served shell");
+
+        // An external stylesheet, served at its own `/assets/*` route.
+        let (tok_head, tok) = get(port, "/assets/shared/tokens.css");
+        assert!(tok_head.starts_with("HTTP/1.1 200"), "{tok_head}");
+        assert!(
+            header_of(&tok_head, "Content-Type").is_some_and(|c| c.starts_with("text/css")),
+            "the token stylesheet has the wrong type: {tok_head}"
+        );
+        assert!(
+            tok.contains("DISK-TOKENS-V1"),
+            "the token stylesheet did not come from disk"
+        );
+        let tok_etag = etag_of(&tok_head);
+        assert!(!tok_etag.is_empty(), "no validator on a dev-served asset");
+
+        // An external ES module, same route family.
+        let (core_head, core) = get(port, "/assets/dashboard/core.js");
+        assert!(core_head.starts_with("HTTP/1.1 200"), "{core_head}");
+        assert!(
+            header_of(&core_head, "Content-Type").is_some_and(|c| c.starts_with("text/javascript")),
+            "the dashboard module has the wrong type: {core_head}"
+        );
+        assert!(
+            core.contains("DISK-CORE-V1"),
+            "the dashboard module did not come from disk"
+        );
+        let core_etag = etag_of(&core_head);
+        assert!(!core_etag.is_empty(), "no validator on a dev-served module");
 
         let (fr_head, fr) = get(port, "/i18n/fr.json");
         assert_eq!(fr, "{\"disk\":\"FR-V1\"}", "the catalogue is not from disk");
@@ -209,14 +280,74 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
             first_etag, second_etag,
             "changed bytes under the SAME ETag: every browser would 304 past the edit"
         );
-        let cond = format!(
-            "GET / HTTP/1.1\r\nHost: x\r\nIf-None-Match: {first_etag}\r\nConnection: close\r\n\r\n"
-        );
-        let out = String::from_utf8_lossy(&raw(port, cond.as_bytes())).to_string();
+        let (stale_head, _) = get_with(port, "/", &format!("If-None-Match: {first_etag}\r\n"));
         assert!(
-            out.starts_with("HTTP/1.1 200"),
+            stale_head.starts_with("HTTP/1.1 200"),
             "a stale validator was answered 304: {}",
-            out.lines().next().unwrap_or("")
+            stale_head.lines().next().unwrap_or("")
+        );
+
+        // The inlined sprite is re-read too: an edit shows up inside `/`.
+        let icons_path = web.join("assets/shared/icons.svg");
+        let icons_v1 = std::fs::read_to_string(&icons_path).unwrap();
+        std::fs::write(
+            &icons_path,
+            icons_v1.replace("DISK-ICONS-V1", "DISK-ICONS-V2"),
+        )
+        .unwrap();
+        let (head3, dash3) = get(port, "/");
+        assert!(
+            dash3.contains("DISK-ICONS-V2"),
+            "an edit to the inlined icon sprite did not reach `/`"
+        );
+        assert_ne!(
+            second_etag,
+            etag_of(&head3),
+            "a changed inlined sprite kept the shell's old validator"
+        );
+
+        // A served stylesheet re-reads from disk under a new validator.
+        let tokens_path = web.join("assets/shared/tokens.css");
+        let tok_v1 = std::fs::read_to_string(&tokens_path).unwrap();
+        std::fs::write(
+            &tokens_path,
+            tok_v1.replace("DISK-TOKENS-V1", "DISK-TOKENS-V2"),
+        )
+        .unwrap();
+        let (tok2_head, tok2) = get(port, "/assets/shared/tokens.css");
+        assert!(
+            tok2.contains("DISK-TOKENS-V2"),
+            "a stylesheet edit did not reach the next request"
+        );
+        assert_ne!(
+            tok_etag,
+            etag_of(&tok2_head),
+            "a changed stylesheet kept its build-time validator"
+        );
+        let (stale_head, _) = get_with(
+            port,
+            "/assets/shared/tokens.css",
+            &format!("If-None-Match: {tok_etag}\r\n"),
+        );
+        assert!(
+            stale_head.starts_with("HTTP/1.1 200"),
+            "a stale asset validator was answered 304: {}",
+            stale_head.lines().next().unwrap_or("")
+        );
+
+        // And so does a served module.
+        let core_path = web.join("assets/dashboard/core.js");
+        let core_v1 = std::fs::read_to_string(&core_path).unwrap();
+        std::fs::write(&core_path, core_v1.replace("DISK-CORE-V1", "DISK-CORE-V2")).unwrap();
+        let (core2_head, core2) = get(port, "/assets/dashboard/core.js");
+        assert!(
+            core2.contains("DISK-CORE-V2"),
+            "a module edit did not reach the next request"
+        );
+        assert_ne!(
+            core_etag,
+            etag_of(&core2_head),
+            "a changed module kept its build-time validator"
         );
 
         std::fs::write(web.join("i18n/fr.json"), "{\"disk\":\"FR-V2\"}").unwrap();
@@ -232,6 +363,9 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
         );
 
         // -- Arm 4: a missing file falls back PER ASSET. --
+        // wall.html has no disk copy, so the page falls back to the
+        // embedded shell - while the icon sprite it shares with the
+        // dashboard still comes from disk.
         let (wall_head, wall) = get(port, "/wall");
         assert!(
             wall_head.starts_with("HTTP/1.1 200"),
@@ -245,12 +379,9 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
             !wall.contains("DISK-DASHBOARD"),
             "the wall must not fall back to the dashboard"
         );
-        // The fallback is per asset, not per page: the wall has no disk
-        // copy, the tokens do, and the page it fell back to still gets
-        // them.
         assert!(
-            wall.contains("DISK-TOKENS-V1"),
-            "one missing file took the whole page down the embedded path"
+            wall.contains("DISK-ICONS-V2"),
+            "one missing page took a shared asset down the embedded path"
         );
         // A locale with no disk copy is served the embedded catalogue,
         // byte for byte - the fallback is per asset here too.
@@ -276,6 +407,18 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
             !sec.contains("NOT-AN-ASSET"),
             "the dev directory is being served as a file tree: {sec_head}"
         );
+        // The same, under `/assets/*`: the build-time asset table is the
+        // allowlist, so a file physically present in the dev directory
+        // is still refused when the table has no arm for it.
+        let (evil_head, evil) = get(port, "/assets/evil.js");
+        assert!(
+            evil_head.starts_with("HTTP/1.1 404"),
+            "an unknown /assets/* name must be a 404, not a file read: {evil_head}"
+        );
+        assert!(
+            !evil.contains("EVIL-ASSET"),
+            "a file in the dev directory under an unknown /assets/* name was served"
+        );
         // Traversal, in the spellings a proxy or a browser might hand
         // over, at a file that really exists one level up.
         assert!(dir.join("config.json").is_file(), "fixture needs a target");
@@ -293,11 +436,54 @@ async fn dev_web_dir_serves_from_disk_and_is_invisible_when_unset() {
                 "{probe} reached a file outside web/: {head}\n{body}"
             );
         }
+
+        // -- Arm 6: `/assets/*` falls back per asset too, not to a blank
+        // page or a 404. Delete each disk copy and the embedded one is
+        // served at the same URL while its neighbours stay on disk. --
+        std::fs::remove_file(web.join("assets/shared/tokens.css")).unwrap();
+        let (fb_head, fb_tok) = get(port, "/assets/shared/tokens.css");
+        assert!(fb_head.starts_with("HTTP/1.1 200"), "{fb_head}");
+        assert!(
+            !fb_tok.contains("DISK-TOKENS"),
+            "a deleted stylesheet was still served from disk"
+        );
+        assert_eq!(
+            fb_tok,
+            repo_file("assets/shared/tokens.css"),
+            "a missing stylesheet did not fall back to its embedded copy"
+        );
+
+        std::fs::remove_file(web.join("assets/dashboard/core.js")).unwrap();
+        let (fb_head, fb_core) = get(port, "/assets/dashboard/core.js");
+        assert!(fb_head.starts_with("HTTP/1.1 200"), "{fb_head}");
+        assert_eq!(
+            fb_core,
+            repo_file("assets/dashboard/core.js"),
+            "a missing module did not fall back to its embedded copy"
+        );
+
+        std::fs::remove_file(web.join("assets/shared/icons.svg")).unwrap();
+        let (fb_head, fb_dash) = get(port, "/");
+        assert!(fb_head.starts_with("HTTP/1.1 200"), "{fb_head}");
+        assert!(
+            !fb_dash.contains("DISK-ICONS"),
+            "a deleted sprite was still inlined from disk"
+        );
+        assert!(
+            fb_dash.contains("id=\"i-bolt\""),
+            "the embedded icon sprite was not inlined after the disk copy vanished"
+        );
+        assert!(
+            fb_dash.contains("DISK-DASHBOARD-V2"),
+            "one missing asset took the whole shell down the embedded path"
+        );
+
         println!(
             "NZBFAST_DEV_WEB_DIR: unset serves the embedded pages with the shipped headers; \
-             set serves web/ from disk (shell, inlined tokens, catalogue, manifest); an edit \
-             reaches the next request under a new ETag with no restart and no 304; a missing \
-             file falls back per asset; and a name the embedded table does not know - on disk \
+             set serves web/ from disk (shell, inlined icon sprite, /assets/* CSS and ES module, \
+             catalogue, manifest); an edit reaches the next request under a new ETag with no \
+             restart and no 304; a missing file falls back per asset, including under \
+             /assets/*; and a name the embedded table does not know - on disk, under /assets/*, \
              or traversal-shaped - reaches nothing."
         );
     })

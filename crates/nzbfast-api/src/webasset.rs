@@ -70,11 +70,22 @@ pub struct Precompressed {
     pub etag: &'static str,
 }
 
-/// Serve a build-time compressed asset.
+/// Serve a build-time compressed asset with strict CSP.
 ///
 /// The whole request is two header reads and a write: no substitution,
 /// no hash, no deflate. A 304 does not even touch the body.
 pub fn respond_static(req: nzbfast_http::Request, asset: Precompressed, ctype: &str) {
+    respond_static_csp(req, asset, ctype, STRICT_CSP);
+}
+
+/// Serve a build-time compressed standalone manual page with baseline CSP
+/// (manuals still inline `ui-tokens.html` so the same files work offline in
+/// DMG bundles and on GitHub Pages).
+pub fn respond_manual(req: nzbfast_http::Request, asset: Precompressed, ctype: &str) {
+    respond_static_csp(req, asset, ctype, MANUAL_CSP);
+}
+
+fn respond_static_csp(req: nzbfast_http::Request, asset: Precompressed, ctype: &str, csp: &str) {
     let (gzip_ok, unchanged) = negotiate(&req, asset.etag);
     if unchanged {
         return respond_304(req, asset.etag);
@@ -84,7 +95,7 @@ pub fn respond_static(req: nzbfast_http::Request, asset: Precompressed, ctype: &
     } else {
         inflate(asset.gz)
     };
-    send(req, body, gzip_ok, ctype, asset.etag);
+    send_csp(req, body, gzip_ok, ctype, asset.etag, csp);
 }
 
 /// Which compiled-in shell page a request wants.
@@ -365,9 +376,53 @@ fn respond_304(req: nzbfast_http::Request, etag: &str) {
     );
 }
 
-/// A 200 with the house headers.
+/// Strict CSP for all modularized app shells (`/`, `/wall`, `/login`) and
+/// static assets (`/assets/*`, `/i18n/*`, `/custom.css`): no `'unsafe-inline'`,
+/// no `'unsafe-eval'`, no `object-src`, no `base-uri`, self-only `form-action`.
+/// Frame headers (`frame-ancestors` / `X-Frame-Options`) remain omitted per the
+/// framing policy on `asset_response` (dashboard iframes `/manual` and users
+/// embed the UI in Organizr).
+pub const STRICT_CSP: &str = concat!(
+    "default-src 'self'; ",
+    "script-src 'self'; ",
+    "style-src 'self'; ",
+    "img-src 'self' data: blob:; ",
+    "media-src 'self' blob:; ",
+    "font-src 'self'; ",
+    "connect-src 'self'; ",
+    "object-src 'none'; ",
+    "base-uri 'none'; ",
+    "form-action 'self'"
+);
+
+/// Baseline CSP for standalone offline-capable manuals (`/manual*`), which
+/// inline `ui-tokens.html` so the same HTML ships on GitHub Pages and in DMGs.
+pub const MANUAL_CSP: &str = concat!(
+    "default-src 'self'; ",
+    "script-src 'self' 'unsafe-inline'; ",
+    "style-src 'self' 'unsafe-inline'; ",
+    "img-src 'self' data:; ",
+    "font-src 'self'; ",
+    "connect-src 'self'; ",
+    "object-src 'none'; ",
+    "base-uri 'none'; ",
+    "form-action 'self'"
+);
+
+/// A 200 with the house headers and strict CSP.
 fn send(req: nzbfast_http::Request, body: Vec<u8>, gzipped: bool, ctype: &str, etag: &str) {
-    let _ = req.respond(asset_response(body, gzipped, ctype, etag));
+    send_csp(req, body, gzipped, ctype, etag, STRICT_CSP);
+}
+
+fn send_csp(
+    req: nzbfast_http::Request,
+    body: Vec<u8>,
+    gzipped: bool,
+    ctype: &str,
+    etag: &str,
+    csp: &str,
+) {
+    let _ = req.respond(asset_response_with_csp(body, gzipped, ctype, etag, csp));
 }
 
 /// The response every page and asset above goes out as.
@@ -378,11 +433,22 @@ fn send(req: nzbfast_http::Request, body: Vec<u8>, gzipped: bool, ctype: &str, e
 /// dashboard frames its own manual, and dashboards such as Organizr
 /// embed SABnzbd-style UIs from a sibling origin, so which framers to
 /// allow is a setting for the owner to decide, not a default to impose.
+#[cfg(test)]
 fn asset_response(
     body: Vec<u8>,
     gzipped: bool,
     ctype: &str,
     etag: &str,
+) -> nzbfast_http::Response<std::io::Cursor<Vec<u8>>> {
+    asset_response_with_csp(body, gzipped, ctype, etag, STRICT_CSP)
+}
+
+fn asset_response_with_csp(
+    body: Vec<u8>,
+    gzipped: bool,
+    ctype: &str,
+    etag: &str,
+    csp: &str,
 ) -> nzbfast_http::Response<std::io::Cursor<Vec<u8>>> {
     let resp = nzbfast_http::Response::from_data(body);
     let resp = match gzipped {
@@ -394,6 +460,8 @@ fn asset_response(
         .with_header(header("Vary", "Accept-Encoding"))
         .with_header(header("ETag", etag))
         .with_header(header("X-Content-Type-Options", "nosniff"))
+        .with_header(header("Referrer-Policy", "no-referrer"))
+        .with_header(header("Content-Security-Policy", csp))
 }
 
 /// Does this `Accept-Encoding` value permit a gzip body?
@@ -434,17 +502,115 @@ fn gzip_accepted(value: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// The header `name` on a built response, if present.
+    fn header_value(
+        r: &nzbfast_http::Response<std::io::Cursor<Vec<u8>>>,
+        name: &str,
+    ) -> Option<String> {
+        r.headers()
+            .iter()
+            .find(|h| h.field.equiv(name))
+            .map(|h| h.value.as_str().to_string())
+    }
+
     /// Pages and assets carry `X-Content-Type-Options: nosniff` (bug
     /// sweep 9 Nov 2026, section C).
     #[test]
     fn every_page_and_asset_says_nosniff() {
         let r = asset_response(b"x".to_vec(), false, "text/html", "\"e\"");
-        let got = r
-            .headers()
-            .iter()
-            .find(|h| h.field.equiv("X-Content-Type-Options"))
-            .map(|h| h.value.as_str().to_string());
-        assert_eq!(got.as_deref(), Some("nosniff"));
+        assert_eq!(
+            header_value(&r, "X-Content-Type-Options").as_deref(),
+            Some("nosniff")
+        );
+    }
+
+    /// The served app runs under a CSP that permits nothing inline and no
+    /// eval: the shells and assets carry no `on*=` handler, no `style=`
+    /// attribute and no inline script, so there is nothing to whitelist.
+    #[test]
+    fn the_strict_csp_allows_only_self_and_bans_inline_and_eval() {
+        for must in [
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self'",
+        ] {
+            assert!(
+                STRICT_CSP.contains(must),
+                "strict CSP lost `{must}`: {STRICT_CSP}"
+            );
+        }
+        assert!(
+            !STRICT_CSP.contains("'unsafe-inline'"),
+            "strict CSP permits inline script/style again"
+        );
+        assert!(
+            !STRICT_CSP.contains("'unsafe-eval'"),
+            "strict CSP permits eval again"
+        );
+    }
+
+    /// `respond_static` (and every app page: `send`) answers with the strict
+    /// CSP, and every response says `Referrer-Policy: no-referrer`.
+    #[test]
+    fn app_responses_carry_the_strict_csp_and_no_referrer() {
+        let r = asset_response_with_csp(b"x".to_vec(), false, "text/html", "\"e\"", STRICT_CSP);
+        assert_eq!(
+            header_value(&r, "Content-Security-Policy").as_deref(),
+            Some(STRICT_CSP),
+            "respond_static/send must emit the strict CSP"
+        );
+        assert_eq!(
+            header_value(&r, "Referrer-Policy").as_deref(),
+            Some("no-referrer"),
+            "a served page may not leak its origin to an outbound link"
+        );
+    }
+
+    /// `respond_manual` carries the manual CSP instead: the translated
+    /// manuals still inline `ui-tokens.html` so they work offline, and
+    /// `default-src 'self'` alone would strip that stylesheet.
+    #[test]
+    fn manuals_carry_the_manual_csp_and_no_referrer() {
+        let r = asset_response_with_csp(b"x".to_vec(), false, "text/html", "\"e\"", MANUAL_CSP);
+        assert_eq!(
+            header_value(&r, "Content-Security-Policy").as_deref(),
+            Some(MANUAL_CSP),
+            "respond_manual must emit the manual CSP"
+        );
+        assert!(
+            MANUAL_CSP.contains("'unsafe-inline'"),
+            "a manual with inlined tokens needs style-src 'unsafe-inline'"
+        );
+        assert_eq!(
+            header_value(&r, "Referrer-Policy").as_deref(),
+            Some("no-referrer")
+        );
+    }
+
+    /// Every path build.rs precompressed resolves through the runtime table,
+    /// inflates back to the UTF-8 source it was built from, and carries the
+    /// same FNV validator the request path would compute. A missing arm here
+    /// is a page asset that 404s only once a browser asks for it.
+    #[test]
+    fn every_web_asset_resolves_and_round_trips() {
+        assert!(
+            crate::assets::WEB_ASSET_PATHS.len() >= 20,
+            "the generated asset table looks empty"
+        );
+        for (url, dev_rel) in crate::assets::WEB_ASSET_PATHS {
+            let (rel, asset, ctype) = crate::assets::web_asset(url)
+                .unwrap_or_else(|| panic!("{url} is in WEB_ASSET_PATHS but web_asset refuses it"));
+            assert_eq!(rel, *dev_rel, "{url}: dev path drifted from the table");
+            assert!(!ctype.is_empty(), "{url}: no content type");
+            let plain = inflate(asset.gz);
+            std::str::from_utf8(&plain)
+                .unwrap_or_else(|e| panic!("{url} does not inflate to UTF-8: {e}"));
+            assert_eq!(
+                asset.etag,
+                fnv_etag(&plain),
+                "{url}: ETag covers other bytes"
+            );
+        }
     }
 
     /// `q=0` is a refusal, not a preference. The old substring scan
@@ -488,14 +654,13 @@ mod tests {
     /// rather than by serving one visitor another visitor's daemon.
     #[test]
     fn every_shell_substitution_is_a_key_field() {
-        // The tokens, sound and sign-out placeholders are substituted
-        // from compiled-in files, so they are constant for the life of
-        // the binary and need no key field; the other six are
-        // `ShellKey`'s state fields.
-        const KEYED: [&str; 9] = [
+        // The icon and token placeholders are substituted from
+        // compiled-in files, so they are constant for the life of the
+        // binary and need no key field; the other six are `ShellKey`'s
+        // state fields.
+        const KEYED: [&str; 8] = [
+            "__NZBFAST_UI_ICONS__",
             "__NZBFAST_UI_TOKENS__",
-            "__NZBFAST_UI_SOUND__",
-            "__NZBFAST_UI_SIGNOUT__",
             "__NZBFAST_INDEX__",
             "__NZBFAST_SPOTS__",
             "__NZBFAST_INDEXERS__",
@@ -504,7 +669,8 @@ mod tests {
             "__NZBFAST_CSRF_COOKIE__",
         ];
         #[cfg_attr(not(feature = "indexer"), expect(unused_mut))]
-        let mut pages: Vec<(&str, &str)> = vec![("dashboard", DASHBOARD_HTML)];
+        let mut pages: Vec<(&str, &str)> =
+            vec![("dashboard", DASHBOARD_HTML), ("login", LOGIN_HTML)];
         #[cfg(feature = "indexer")]
         pages.push(("wall", WALL_HTML));
         for (name, src) in pages {
@@ -653,7 +819,7 @@ mod tests {
                     ..key(page)
                 };
                 let body = k.render();
-                let want = format!("('nzbfast_csrf_{port}')");
+                let want = format!("data-csrf-cookie=\"nzbfast_csrf_{port}\"");
                 assert_eq!(
                     body.matches(&want).count(),
                     1,
@@ -665,6 +831,10 @@ mod tests {
                         "port {port}: the page names port {other}'s cookie"
                     );
                 }
+                assert!(
+                    !body.contains("__NZBFAST_CSRF_COOKIE__"),
+                    "the raw CSRF placeholder reached the wire"
+                );
                 assert!(
                     !body.contains(r"nzbfast_csrf_\d+="),
                     "the first-match prefix read is back"

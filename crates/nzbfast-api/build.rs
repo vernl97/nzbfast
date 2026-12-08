@@ -136,6 +136,100 @@ fn precompress_pages(root: &std::path::Path, out: &std::path::Path) {
         Some(&tokens),
         Some(&manual_nav(&nav_tpl, root, "en")),
     );
+
+    precompress_web_assets(root, out);
+}
+
+/// Precompress every static asset under `web/assets/` (CSS, ES modules, SVG)
+/// and emit a compile-time lookup table (`OUT_DIR/web_assets.rs`).
+///
+/// The table preserves `devweb`'s structural non-file-server guarantee: only
+/// paths present in `web/assets/` at build time are reachable at runtime, and
+/// each arm carries its own relative `web/` path alongside its build-time
+/// precompressed gzip member and FNV-1a ETag.
+fn precompress_web_assets(root: &std::path::Path, out: &std::path::Path) {
+    let assets_root = root.join("web/assets");
+    let indexer_on = std::env::var_os("CARGO_FEATURE_INDEXER").is_some();
+    let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
+    collect_web_assets(&assets_root, &assets_root, &mut files);
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+
+    let mut arms = String::new();
+    let mut list = String::new();
+    for (rel_under_assets, full_path) in files {
+        // Wall assets are only served when the `indexer` feature is compiled in.
+        if !indexer_on && rel_under_assets.starts_with("wall/") {
+            continue;
+        }
+        let Some(ctype) = asset_content_type(&rel_under_assets) else {
+            continue;
+        };
+        let key = format!("asset-{}", rel_under_assets.replace('/', "__"));
+        emit_page(&full_path, out, &key, None, None);
+        let url_path = format!("/assets/{rel_under_assets}");
+        let dev_rel = format!("assets/{rel_under_assets}");
+        arms.push_str(&format!(
+            "        {url_path:?} => ({dev_rel:?}, precompressed!({key:?}), {ctype:?}),\n"
+        ));
+        list.push_str(&format!("    ({url_path:?}, {dev_rel:?}),\n"));
+    }
+
+    let generated = format!(
+        "/// Precompressed static `/assets/*` table generated from `web/assets/` by `build.rs`.\n\
+         #[cfg(feature = \"dashboard\")]\n\
+         pub fn web_asset(path: &str) -> Option<(&'static str, Precompressed, &'static str)> {{\n\
+             Some(match path {{\n\
+         {arms}\
+                 _ => return None,\n\
+             }})\n\
+         }}\n\n\
+         #[cfg(all(test, feature = \"dashboard\"))]\n\
+         pub(crate) const WEB_ASSET_PATHS: &[(&str, &str)] = &[\n\
+         {list}\
+         ];\n"
+    );
+    let table_path = out.join("web_assets.rs");
+    std::fs::write(&table_path, generated)
+        .unwrap_or_else(|e| panic!("{}: {e}", table_path.display()));
+}
+
+fn collect_web_assets(
+    base: &std::path::Path,
+    dir: &std::path::Path,
+    out: &mut Vec<(String, std::path::PathBuf)>,
+) {
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut paths: Vec<std::path::PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    paths.sort();
+    for path in paths {
+        if path.is_dir() {
+            collect_web_assets(base, &path, out);
+        } else if path.is_file() {
+            let rel = path
+                .strip_prefix(base)
+                .expect("asset inside web/assets")
+                .to_string_lossy()
+                .replace('\\', "/");
+            if asset_content_type(&rel).is_some() {
+                out.push((rel, path));
+            }
+        }
+    }
+}
+
+fn asset_content_type(rel: &str) -> Option<&'static str> {
+    if rel.ends_with(".js") || rel.ends_with(".mjs") {
+        Some("text/javascript; charset=utf-8")
+    } else if rel.ends_with(".css") {
+        Some("text/css; charset=utf-8")
+    } else if rel.ends_with(".svg") {
+        Some("image/svg+xml")
+    } else {
+        None
+    }
 }
 
 /// The marker every manual carries where the four destinations go.

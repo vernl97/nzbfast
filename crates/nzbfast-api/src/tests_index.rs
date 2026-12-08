@@ -6,6 +6,37 @@
 
 use super::*;
 
+/// Concatenate one `web/assets/` module directory, sorted, for the
+/// source guards below that used to read a monolithic page.
+#[cfg(feature = "indexer")]
+fn js_bundle(dir: &str) -> String {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../web/assets")
+        .join(dir);
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&root)
+        .unwrap_or_else(|e| panic!("{}: {e}", root.display()))
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "js"))
+        .collect();
+    files.sort();
+    files
+        .iter()
+        .map(|p| std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display())))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[cfg(feature = "indexer")]
+fn wall_js() -> String {
+    js_bundle("wall")
+}
+
+#[cfg(feature = "indexer")]
+fn dashboard_js() -> String {
+    js_bundle("dashboard")
+}
+
 /// A scratch data dir + download dir, returned as (dir, config, out).
 /// `new` is the spool beside the config, `old` the one in the download
 /// folder. An empty `new` is created as an empty DIRECTORY (that is the
@@ -419,18 +450,19 @@ fn a_failed_tip_read_is_not_a_cursor_of_zero() {
 #[cfg(feature = "indexer")]
 #[test]
 fn the_wall_poll_refuses_to_latch_a_failed_tip() {
-    let poll = WALL_HTML
+    let wall = wall_js();
+    let poll = wall
         .split("async function tipPoll")
         .nth(1)
         .and_then(|s| s.split("function renderPill").next())
-        .expect("wall.html no longer has a tipPoll to guard");
+        .expect("wall JS no longer has a tipPoll to guard");
     assert!(
-        poll.contains("typeof j.latest!=='number'"),
+        poll.contains("typeof j.latest !== 'number'"),
         "the arrivals poll must drop a tip it cannot read as a number"
     );
     // The guard has to come BEFORE the latch, or it guards nothing.
-    let guard = poll.find("typeof j.latest!=='number'").unwrap();
-    let latch = poll.find("tipMark=j.latest").expect("the latch moved");
+    let guard = poll.find("typeof j.latest !== 'number'").unwrap();
+    let latch = poll.find("st.tipMark = j.latest").expect("the latch moved");
     assert!(guard < latch, "the guard must precede the latch");
 }
 
@@ -447,23 +479,24 @@ fn the_wall_poll_refuses_to_latch_a_failed_tip() {
 #[cfg(feature = "indexer")]
 #[test]
 fn the_empty_wall_reads_the_stand_down_answer_and_repaints_on_it() {
+    let wall = wall_js();
     // The mid-pass bit is deliberately NOT what the copy turns on: it
     // is false for the whole post-pass database section and the gap
     // between passes, so a healthy install would flip copy every poll.
     assert!(
-        WALL_HTML.contains("idxPaused=!!j.idxpaused"),
+        wall.contains("st.idxPaused = !!j.idxpaused"),
         "the wall must read the daemon's stand-down answer, not infer one"
     );
-    let ladder = WALL_HTML
+    let ladder = wall
         .split("wall.empty.scanning")
         .next()
         .expect("the empty-state ladder moved");
     assert!(
-        ladder.contains("idxGroups>0 && idxPaused"),
+        ladder.contains("st.idxGroups > 0 && st.idxPaused"),
         "a stood-down index must be told apart from one that is scanning"
     );
-    let sig = WALL_HTML
-        .split("const sig=`")
+    let sig = wall
+        .split("const sig = `")
         .nth(1)
         .and_then(|s| s.split('`').next())
         .expect("the unchanged-page signature moved");
@@ -486,17 +519,18 @@ fn the_empty_wall_reads_the_stand_down_answer_and_repaints_on_it() {
 #[cfg(feature = "indexer")]
 #[test]
 fn the_wall_nav_pill_keeps_a_selector_across_the_catalogue() {
-    let f = WALL_HTML
+    let wall = wall_js();
+    let f = wall
         .split("function navPillName()")
         .nth(1)
-        .and_then(|s| s.split("\nfunction ").next())
-        .expect("wall.html no longer has navPillName");
+        .and_then(|s| s.split("\n}").next())
+        .expect("wall JS no longer has navPillName");
     assert!(
         !f.contains("removeAttribute('data-i18n')"),
         "the label must keep a marker the retry (and applyI18n) can find"
     );
     assert!(
-        f.contains("dataset.i18n='hdr.find'"),
+        f.contains("dataset.i18n = 'hdr.find'"),
         "the renamed label must be re-keyed to the string it now shows"
     );
 }
@@ -516,36 +550,38 @@ fn the_wall_nav_pill_keeps_a_selector_across_the_catalogue() {
 #[cfg(feature = "indexer")]
 #[test]
 fn every_grouped_indexer_copy_renders_its_own_name() {
-    let f = WALL_HTML
-        .split("function extSrcRow(")
+    let wall = wall_js();
+    let f = wall
+        .split("function extSrcRowNode(")
         .nth(1)
-        .and_then(|s| s.split("\nfunction ").next())
-        .expect("wall.html no longer has extSrcRow");
+        .and_then(|s| s.split("\nexport function ").next())
+        .expect("wall JS no longer has extSrcRowNode");
     // The name a child renders may not be conditional on differing.
     assert!(
-        !f.contains("s.title!==headTitle\n") && !f.contains("s.title!==headTitle?"),
+        !f.contains("s.title !== headTitle\n") && !f.contains("s.title !== headTitle ?"),
         "a copy's name must not be rendered only when it differs from \
          the headline's - that is what left the cell empty: {f}"
     );
     // It falls back to the headline rather than to nothing, so a copy
     // that somehow arrives without a title still names its release.
     assert!(
-        f.contains("s.title||headTitle"),
+        f.contains("s.title || headTitle"),
         "a titleless copy must fall back to the headline's name: {f}"
     );
-    // And the name reaches the cell.
+    // And the name reaches the cell (as a DOM text node; strict CSP
+    // means no esc() into innerHTML).
     assert!(
-        f.contains("esc(nm)"),
+        f.contains(", nm)"),
         "the copy's name must be written into the row: {f}"
     );
     // Truncation at 520px is why the cell is titled: the tooltip is the
     // only way to read a long name in full.
     let cell = f
-        .split("<td class=\"name\"")
+        .split("el('td', { className: 'name'")
         .nth(1)
         .expect("the name cell moved");
     assert!(
-        cell.starts_with(" title="),
+        cell.starts_with(", title: nm }"),
         "the name cell must carry a tooltip, or a clipped name is \
          unreadable and a blank one is unexplained: {cell}"
     );
@@ -559,40 +595,59 @@ fn every_grouped_indexer_copy_renders_its_own_name() {
 #[cfg(feature = "indexer")]
 #[test]
 fn both_release_surfaces_render_their_poster_the_same_way() {
-    let rel = WALL_HTML
-        .split("function relRow(")
+    let wall = wall_js();
+    let rel = wall
+        .split("function relRowNode(")
         .nth(1)
-        .and_then(|s| s.split("\nfunction ").next())
-        .expect("wall.html no longer has relRow");
+        .and_then(|s| s.split("\nexport function ").next())
+        .expect("wall JS no longer has relRowNode");
     // A release nested under its title row must NOT repeat the poster
     // the title row above it is already showing. `sub` is what tells
     // the two apart, and dropping that guard puts one image down forty
     // rows of one title.
     assert!(
-        rel.contains("rowArt&&!sub?artImg("),
+        rel.contains("st.rowArt && !sub ? artImgNode("),
         "a nested release row must not repeat its title's poster: {rel}"
     );
-    let grp = WALL_HTML
-        .split("function grpRow(")
+    let grp = wall
+        .split("function grpRowNode(")
         .nth(1)
-        .and_then(|s| s.split("\nfunction ").next())
-        .expect("wall.html no longer has grpRow");
+        .and_then(|s| s.split("\nexport function ").next())
+        .expect("wall JS no longer has grpRowNode");
     // The title row's art comes off the card payload `wall2` already
     // sends, not from the release rows' `art` - a grouped page never
     // asks index_browse at all.
     assert!(
-        grp.contains("artImg(c.poster)"),
+        grp.contains("artImgNode(c.poster)"),
         "a title row must show the card's own poster: {grp}"
     );
     // One preference, two surfaces. Both pages carry a visible toggle
     // and both read and write the SAME key: "show posters in release
     // lists" is one wish, and a later edit that gives one page a key of
     // its own splits it in silence.
-    for (page, name) in [(WALL_HTML, "wall.html"), (DASHBOARD_HTML, "dashboard.html")] {
+    for (page, name, read, write) in [
+        (
+            wall_js(),
+            "wall",
+            "storage.nzbfastRowArt !== 'off'",
+            "localStorage.nzbfastRowArt = st.rowArt ? 'on' : 'off'",
+        ),
+        (
+            dashboard_js(),
+            "dashboard",
+            "localStorage.nzbfastRowArt !== 'off'",
+            "localStorage.nzbfastRowArt=browseArt?'on':'off'",
+        ),
+    ] {
         assert_eq!(
-            page.matches("localStorage.nzbfastRowArt").count(),
-            2,
-            "{name} must read and write the shared poster preference exactly once each"
+            page.matches(read).count(),
+            1,
+            "{name} must read the shared poster preference exactly once"
+        );
+        assert_eq!(
+            page.matches(write).count(),
+            1,
+            "{name} must write the shared poster preference exactly once"
         );
     }
 }

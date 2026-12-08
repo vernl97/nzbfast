@@ -255,6 +255,9 @@ macro_rules! precompressed {
     };
 }
 
+#[cfg(feature = "dashboard")]
+include!(concat!(env!("OUT_DIR"), "/web_assets.rs"));
+
 /// The catalogue for a UI locale. English is absent on purpose: it is
 /// the source language, it lives inline in the pages, and its catalogue
 /// is the empty object the route answers with directly.
@@ -340,74 +343,25 @@ pub(super) const UI_TOKENS_HTML: &str = include_str!(concat!(
     "/../../web/ui-tokens.html"
 ));
 
-/// The one press/warning/error sound engine, shared by the dashboard and
-/// the wall: the master switch, the preferences, the WebAudio synth, the
-/// sixteen press recipes, the classifier that picks one for a control,
-/// and the four global hooks. Each shell page carries a
-/// `__NZBFAST_UI_SOUND__` placeholder in its `<head>`; `ui_themed()`
-/// substitutes this in.
-///
-/// NOT folded into `UI_TOKENS_HTML` beside it, and the reason is the
-/// manuals: build.rs substitutes the tokens into all sixteen of them at
-/// build time (R10 / C9), and a manual has no controls to acknowledge -
-/// it would be carrying an audio engine sixteen times over for nothing.
-/// The tokens reach every page nzbfast serves; this reaches every page
-/// that has something to press.
+/// The shared SVG icon sprite, inlined into shell pages with zero inline style
+/// attributes (positioned via `.icon-sprite` in `tokens.css`).
 #[cfg(feature = "dashboard")]
-pub(super) const UI_SOUND_HTML: &str = include_str!(concat!(
+pub(super) const UI_ICONS_SVG: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../web/ui-sound.html"
+    "/../../web/assets/shared/icons.svg"
 ));
 
-/// TODO 19: the one sign-out control, shared by the dashboard and the
-/// wall - the action (`POST /logout`, then `/`) and the reveal that
-/// decides whether the pill exists for this visitor at all. Each shell
-/// page carries a `__NZBFAST_UI_SIGNOUT__` placeholder in its `<head>`;
-/// `ui_themed()` substitutes this in.
-///
-/// A partial from the start rather than the wall growing a hand copy of
-/// the dashboard's, because this repo already has the register for what
-/// that costs: `UI_SOUND_HTML` above exists because the wall DID carry
-/// one, and it agreed with the original until it did not. The three
-/// facts here are daemon decisions (`route_logout`) that the pages only
-/// mirror, so there is no version of this the two should disagree
-/// about.
-///
-/// The MARKUP is not here - each page keeps the pill in its own nav,
-/// and holding the navs to one set of destinations is
-/// `tools/nav-destinations-gate.py`'s job.
-#[cfg(feature = "dashboard")]
-pub(super) const UI_SIGNOUT_HTML: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../web/ui-signout.html"
-));
-
-/// Inline the shared design tokens, sound engine and sign-out control
-/// into a page.
-///
-/// Only the two shell pages come through here now: the manuals carry the
-/// tokens substitution, but build.rs folds it in for them (R10 / C9), so
-/// nothing re-does it per request - and they carry neither the sound nor
-/// the sign-out placeholder at all, which is why those two are only
-/// here.
-///
-/// All three go through `devweb` so a token, a sound-recipe or a
-/// sign-out edit reloads like the pages do; unset - which is every
-/// install - each is the borrowed `&'static str` above and nothing is
-/// copied.
+/// Inline the shared icon sprite (and legacy partial markers where present)
+/// into a shell page.
 #[cfg(feature = "dashboard")]
 pub(super) fn ui_themed(page: &str) -> String {
     page.replace(
+        "__NZBFAST_UI_ICONS__",
+        &devweb::text_or("assets/shared/icons.svg", UI_ICONS_SVG),
+    )
+    .replace(
         "__NZBFAST_UI_TOKENS__",
         &devweb::text_or("ui-tokens.html", UI_TOKENS_HTML),
-    )
-    .replace(
-        "__NZBFAST_UI_SOUND__",
-        &devweb::text_or("ui-sound.html", UI_SOUND_HTML),
-    )
-    .replace(
-        "__NZBFAST_UI_SIGNOUT__",
-        &devweb::text_or("ui-signout.html", UI_SIGNOUT_HTML),
     )
 }
 
@@ -426,7 +380,55 @@ pub(super) const LOGIN_HTML: &str =
 
 #[cfg(all(test, feature = "dashboard"))]
 mod tests {
-    use super::{DASHBOARD_HTML, USER_CSS_FILE, user_css, web_icon};
+    use std::path::{Path, PathBuf};
+
+    use super::{DASHBOARD_HTML, LOGIN_HTML, USER_CSS_FILE, user_css, web_icon};
+
+    /// Read one file below `web/`, the same way the browser gets it.
+    fn web_file(rel: &str) -> String {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../web")
+            .join(rel);
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    }
+
+    /// Concatenate every `.js` module in one asset directory, sorted so
+    /// the bundle is deterministic. This is the shipped source - not a
+    /// build product - which is what lets these tests read the modules
+    /// the pages actually load under strict CSP.
+    fn js_bundle(dir: &str) -> String {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../web/assets")
+            .join(dir);
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&root)
+            .unwrap_or_else(|e| panic!("{}: {e}", root.display()))
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "js"))
+            .collect();
+        files.sort();
+        files
+            .iter()
+            .map(|p| std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display())))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn dashboard_js() -> &'static str {
+        static JS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        JS.get_or_init(|| js_bundle("dashboard"))
+    }
+
+    #[cfg_attr(not(feature = "indexer"), allow(dead_code))]
+    fn wall_js() -> &'static str {
+        static JS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        JS.get_or_init(|| js_bundle("wall"))
+    }
+
+    fn shared_js() -> &'static str {
+        static JS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        JS.get_or_init(|| js_bundle("shared"))
+    }
 
     /// The web manifest, read the way a browser reads it.
     const MANIFEST: &str = include_str!(concat!(
@@ -530,16 +532,15 @@ mod tests {
     }
 
     /// Body of `function NAME(` up to its balanced closing brace. The
-    /// page has no runtime under `cargo test`, so the tests below read
-    /// it as a string; `web/densepack_test.js` and `web/fmt_test.js`
-    /// exercise the same code under node, where a developer has one.
-    #[cfg(test)]
+    /// modules have no runtime under `cargo test`, so the tests below
+    /// read them as strings; `web/densepack_test.js` and
+    /// `web/fmt_test.js` exercise the same code under node, where a
+    /// developer has one.
     fn fn_body(name: &str) -> &'static str {
-        fn_body_in(DASHBOARD_HTML, name)
+        fn_body_in(dashboard_js(), name)
     }
 
-    /// [`fn_body`] over any embedded page (the wall too).
-    #[cfg(test)]
+    /// [`fn_body`] over any shipped JS bundle (the wall too).
     fn fn_body_in(page: &'static str, name: &str) -> &'static str {
         let at = page
             .find(&format!("function {name}("))
@@ -561,6 +562,83 @@ mod tests {
         panic!("unbalanced body for {name}");
     }
 
+    /// A page with its `<!-- ... -->` blocks removed, so a source scan
+    /// cannot be satisfied by an example in a comment.
+    fn strip_html_comments(src: &str) -> String {
+        let mut out = String::with_capacity(src.len());
+        let mut rest = src;
+        while let Some(start) = rest.find("<!--") {
+            out.push_str(&rest[..start]);
+            let after = &rest[start + 4..];
+            match after.find("-->") {
+                Some(end) => rest = &after[end + 3..],
+                None => return out,
+            }
+        }
+        out.push_str(rest);
+        out
+    }
+
+    /// JS with its comments removed. Only for forbidden-token scans; these
+    /// modules are heavily commented and several comments name the very
+    /// properties the CSP forbids. A `/` is a comment opener only in code
+    /// position: `'image/*'` and `'https://...'` keep theirs, because the
+    /// character before them is part of a token rather than whitespace.
+    fn strip_js_comments(src: &str) -> String {
+        let b = src.as_bytes();
+        let mut out = Vec::with_capacity(b.len());
+        let mut i = 0;
+        let in_token = |c: u8| {
+            c.is_ascii_alphanumeric() || matches!(c, b'_' | b'$' | b':' | b'/' | b'\\' | b'.')
+        };
+        while i < b.len() {
+            let c = b[i];
+            let n = b.get(i + 1).copied().unwrap_or(0);
+            let prev = if i == 0 { b'\n' } else { b[i - 1] };
+            if c == b'/' && n == b'*' && !in_token(prev) {
+                i += 2;
+                while i < b.len() {
+                    if b[i] == b'*' && b.get(i + 1) == Some(&b'/') {
+                        i += 2;
+                        break;
+                    }
+                    if b[i] == b'\n' {
+                        out.push(b'\n');
+                    }
+                    i += 1;
+                }
+                out.push(b' ');
+                continue;
+            }
+            if c == b'/' && n == b'/' && !in_token(prev) {
+                i += 2;
+                while i < b.len() && b[i] != b'\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            out.push(c);
+            i += 1;
+        }
+        String::from_utf8(out).expect("utf-8 source")
+    }
+
+    /// Every shipped `.js` file under `web/assets/`, recursively.
+    fn asset_js_files(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+        paths.sort();
+        for path in paths {
+            if path.is_dir() {
+                asset_js_files(&path, out);
+            } else if path.extension().is_some_and(|e| e == "js") {
+                out.push(path);
+            }
+        }
+    }
+
     /// 18 Nov 2026 sweep, B178: the wall's background refreshes - the
     /// 45 s timer (`periodicRefresh`, which the visibilitychange
     /// catch-up also calls) and the automatic arrivals catch-up
@@ -574,7 +652,7 @@ mod tests {
     #[cfg(feature = "indexer")]
     #[test]
     fn wall_background_refreshes_never_ask_the_indexers() {
-        let wall = super::WALL_HTML;
+        let wall = wall_js();
         let calls = |body: &str| -> Vec<String> {
             body.match_indices("browseFetch(")
                 .map(|(i, _)| {
@@ -584,7 +662,7 @@ mod tests {
                 .collect()
         };
         let periodic = calls(fn_body_in(wall, "periodicRefresh"));
-        assert_eq!(periodic, ["browseFetch({bg:true})"], "periodicRefresh");
+        assert_eq!(periodic, ["browseFetch({ bg: true })"], "periodicRefresh");
         // The pill click is the user asking; only the automatic
         // catch-up is background, and only from page 1 (a later page has
         // no external rows left to keep).
@@ -593,41 +671,51 @@ mod tests {
         // foreground search in flight) leaves the arrivals pending rather
         // than consuming them unshown.
         let hold = arrivals_body
-            .find("if(!explicit && view==='releases' && lfgPending>0){ renderPill(); return; }")
+            .find(
+                "if (!explicit && st.view === 'releases' && st.lfgPending > 0) { renderPill(); return; }",
+            )
             .expect("no hold-back for a skipped catch-up");
-        let consume = arrivals_body.find("pendNew=0;").expect("no consume");
+        let consume = arrivals_body.find("st.pendNew = 0;").expect("no consume");
         assert!(hold < consume, "the hold-back must precede the consume");
         let arrivals = calls(arrivals_body);
         assert_eq!(
             arrivals,
-            ["browseFetch({bg:!explicit && firstPage})"],
+            ["browseFetch({ bg: !explicit && firstPage })"],
             "showArrivals"
         );
 
         let fetch = fn_body_in(wall, "browseFetch");
-        assert!(fetch.contains("const bg=!!(opts&&opts.bg);"), "no bg flag");
+        assert!(
+            fetch.contains("const bg = !!(opts && opts.bg);"),
+            "no bg flag"
+        );
         // A background tick never supersedes a foreground fetch still in
         // flight: it returns BEFORE it can bump the sequence that would
         // discard the user's answer (Fable review of the first cut).
         let guard = fetch
-            .find("if(bg && lfgPending>0) return;")
+            .find("if (bg && st.lfgPending > 0) return;")
             .expect("no in-flight guard");
-        let bump = fetch.find("const seq=++lseq;").expect("no sequence bump");
+        let bump = fetch
+            .find("const seq = ++st.lseq;")
+            .expect("no sequence bump");
         assert!(guard < bump, "the in-flight guard must precede the bump");
-        assert!(fetch.contains("if(!bg) lfgPending++;"), "no pending count");
         assert!(
-            fetch.contains("if(!bg) lfgPending--;"),
+            fetch.contains("if (!bg) st.lfgPending++;"),
+            "no pending count"
+        );
+        assert!(
+            fetch.contains("if (!bg) st.lfgPending--;"),
             "no pending release"
         );
         // Neither failure arm drops the kept external rows in background.
         assert_eq!(
-            fetch.matches("if(!bg) dropExt();").count(),
+            fetch.matches("if (!bg) dropExt();").count(),
             2,
             "both the error arm and the catch arm must spare a bg tick's rows"
         );
         let want_ext = fetch
             .lines()
-            .find(|l| l.contains("const wantExt="))
+            .find(|l| l.contains("const wantExt ="))
             .expect("no wantExt");
         assert!(
             want_ext.contains("!bg &&"),
@@ -635,11 +723,9 @@ mod tests {
         );
         // The background arm returns BEFORE the reset that throws the
         // external rows away, and before the pin is spent.
-        let bg_arm = fetch.find("if(bg){").expect("no background arm");
-        let reset = fetch
-            .find("extNotes=[]; extRows=[]; xexp.clear();")
-            .expect("no reset");
-        let pin = fetch.find("if(extPinned){").expect("no pin arm");
+        let bg_arm = fetch.find("if (bg) {").expect("no background arm");
+        let reset = fetch.find("st.extNotes = [];").expect("no reset");
+        let pin = fetch.find("if (st.extPinned) {").expect("no pin arm");
         assert!(bg_arm < pin && bg_arm < reset, "the bg arm must come first");
         assert!(
             fetch[bg_arm..pin].contains("return;"),
@@ -716,15 +802,31 @@ mod tests {
             !sort.contains("map(r=>r.idx)"),
             "the stale-index sort is back"
         );
-        for (f, onclick) in [
-            ("runLadder", "applyConns(${jsArg(bkey)},"),
-            ("runLadderAll", "applyConns(${jsArg(keys[i])},"),
+        for (f, args) in [
+            (
+                "runLadder",
+                "data-args=\"${actArgs(bkey,j.recommended,+idx)}\"",
+            ),
+            (
+                "runLadderAll",
+                "data-args=\"${actArgs(keys[i],j.recommended,i)}\"",
+            ),
         ] {
             assert!(
-                fn_body(f).contains(onclick),
-                "{f} must hand applyConns the server's key"
+                fn_body(f).contains(args),
+                "{f} must hand applyConns the server's key, not its index"
             );
         }
+        // The one dispatcher turns those args back into the call.
+        assert!(
+            dashboard_js()
+                .contains("DYN_ACTIONS[\"apply-conns\"] = function(event, a){ applyConns(a[0],a[1],this,a[2]) };"),
+            "the dispatcher must pass the server key through untouched"
+        );
+        assert!(
+            fn_body("actArgs").contains("JSON.stringify(args)"),
+            "actArgs is the one argument encoder"
+        );
         // B182: the ladder's <select> follows every server-list read.
         let note = fn_body("noteServerConfig");
         assert!(
@@ -759,7 +861,7 @@ mod tests {
             assert!(resolve < act, "{f}: resolve before acting");
         }
         assert!(
-            fn_body("renderServers").contains("srvDrawn=srvList.slice();"),
+            fn_body("renderServers").contains("_set_srvDrawn(srvList.slice());"),
             "renderServers must record the list it drew"
         );
     }
@@ -909,11 +1011,14 @@ mod tests {
     #[cfg(feature = "indexer")]
     #[test]
     fn wall_stub_cards_stay_out_of_the_paging_array() {
-        let wall = super::WALL_HTML;
+        let wall = wall_js();
         let open = fn_body_in(wall, "openCard");
-        assert!(open.contains("stubs.set(k,c);"), "the stub goes in the map");
         assert!(
-            !open.contains("cards.push(c)"),
+            open.contains("st.stubs.set(k, c);"),
+            "the stub goes in the map"
+        );
+        assert!(
+            !open.contains("st.cards.push(c)"),
             "a stub pushed into cards is back"
         );
         assert_eq!(
@@ -922,7 +1027,8 @@ mod tests {
             "every key lookup must go through cardByKey (its own body is the one cards.find)"
         );
         assert!(
-            fn_body_in(wall, "cardByKey").contains("stubs.get(k) || cards.find(x=>x.key===k)"),
+            fn_body_in(wall, "cardByKey")
+                .contains("st.stubs.get(k) || st.cards.find(x => x.key === k)"),
             "cardByKey"
         );
     }
@@ -933,11 +1039,13 @@ mod tests {
     #[cfg(feature = "indexer")]
     #[test]
     fn wall_arrivals_never_page_a_reader_back_to_page_one() {
-        let body = fn_body_in(super::WALL_HTML, "showArrivals");
+        let body = fn_body_in(wall_js(), "showArrivals");
         let hold = body
-            .find("if(!explicit && view==='releases' && lpage>0){ renderPill(); return; }")
+            .find(
+                "if (!explicit && st.view === 'releases' && st.lpage > 0) { renderPill(); return; }",
+            )
             .expect("no hold-back past page 1");
-        let consume = body.find("pendNew=0;").expect("no consume");
+        let consume = body.find("st.pendNew = 0;").expect("no consume");
         assert!(hold < consume, "the hold-back must precede the consume");
     }
 
@@ -947,13 +1055,13 @@ mod tests {
     #[cfg(feature = "indexer")]
     #[test]
     fn wall_filmography_answer_is_dropped_after_the_sheet_changes() {
-        let body = fn_body_in(super::WALL_HTML, "loadFilmography");
+        let body = fn_body_in(wall_js(), "loadFilmography");
         let seq = body
-            .find("const seq=openSeq;")
+            .find("const seq = st.openSeq;")
             .expect("no captured sequence");
         let req = body.find("await api('person_more'").expect("no request");
         let check = body
-            .find("if(seq!==openSeq || !btn.isConnected) return;")
+            .find("if (seq !== st.openSeq || !btn.isConnected) return;")
             .expect("no stale-answer check");
         let paint = body.find("getElementById('filmo')").expect("no box lookup");
         assert!(
@@ -1006,8 +1114,8 @@ mod tests {
         // with the compact setting; `uiCompact` stays in LOOK_FLAGS so a
         // reset or import still clears a value an older page stored.
         let body = fn_body("setDense");
-        let list = DASHBOARD_HTML
-            .split("const LOOK_FLAGS = ")
+        let list = dashboard_js()
+            .split("export const LOOK_FLAGS = ")
             .nth(1)
             .and_then(|s| s.split(';').next())
             .expect("the appearance flag list");
@@ -1061,7 +1169,7 @@ mod tests {
         );
         // One loop over the same map is what makes a third card safe.
         assert!(
-            DASHBOARD_HTML.contains("for(const [card,hint] of Object.entries(helpHints()))"),
+            dashboard_js().contains("for(const [card,hint] of Object.entries(helpHints()))"),
             "the post-catalogue restamp must walk every compound hint, not name one"
         );
     }
@@ -1114,15 +1222,31 @@ mod tests {
 
         // Nothing in the binary carries the user's rules.
         assert!(!DASHBOARD_HTML.contains("body{background:#456}"));
-        // ...and both pages ask for it, last, so it wins on ties.
-        const WALL: &str =
-            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/wall.html"));
-        for (page, name) in [(DASHBOARD_HTML, "dashboard"), (WALL, "wall")] {
+        // ...and both shells ask for it AFTER their own external sheet,
+        // so it still wins on ties under the modularized head.
+        let wall = web_file("wall.html");
+        for (page, name, own) in [
+            (
+                DASHBOARD_HTML,
+                "dashboard",
+                r#"<link rel="stylesheet" href="/assets/dashboard/css/phone.css">"#,
+            ),
+            (
+                wall.as_str(),
+                "wall",
+                r#"<link rel="stylesheet" href="/assets/wall/wall.css">"#,
+            ),
+        ] {
+            let own_link = page
+                .find(own)
+                .unwrap_or_else(|| panic!("{name} does not link its own stylesheet"));
             let link = page
                 .find(r#"<link rel="stylesheet" href="/custom.css">"#)
                 .unwrap_or_else(|| panic!("{name} does not link the user stylesheet"));
-            let style = page.rfind("</style>").expect("no style block");
-            assert!(link > style, "{name} links custom.css before its own CSS");
+            assert!(
+                link > own_link,
+                "{name} links custom.css before its own CSS"
+            );
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1130,18 +1254,44 @@ mod tests {
     /// Every API sender the dashboard knows how to NAME also has a glyph,
     /// and every glyph id resolves in the shared sprite. A typo here
     /// renders an empty box that looks like a missing origin (§140).
+    /// Icon ids declared by the shipped sprite (`<g id>` today; a
+    /// `<symbol id>` spelling is accepted too).
+    fn sprite_ids(svg: &str) -> std::collections::BTreeSet<String> {
+        let mut out = std::collections::BTreeSet::new();
+        for mark in ["<g id=\"", "<symbol id=\""] {
+            for (at, _) in svg.match_indices(mark) {
+                let rest = &svg[at + mark.len()..];
+                if let Some(end) = rest.find('"') {
+                    out.insert(rest[..end].to_string());
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_sprite_and_the_tokens_file_carry_the_same_icon_ids() {
+        let sprite = sprite_ids(&web_file("assets/shared/icons.svg"));
+        let tokens = sprite_ids(&web_file("ui-tokens.html"));
+        assert!(sprite.len() >= 40, "the sprite looks unparsed");
+        assert_eq!(
+            sprite, tokens,
+            "icons.svg and ui-tokens.html must carry the same icon ids: a glyph \
+             added to one is a box that resolves in the shell and not in the manual"
+        );
+    }
+
     #[test]
     fn origin_glyph_ids_resolve_in_the_sprite() {
-        const TOKENS: &str = include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../web/ui-tokens.html"
-        ));
+        let sprite = sprite_ids(&web_file("assets/shared/icons.svg"));
+        assert!(sprite.len() >= 40, "the sprite looks unparsed");
+        let js = dashboard_js();
         // `key:'value'` pairs out of a one-line JS object literal.
         let table = |name: &str| -> Vec<(String, String)> {
-            let at = DASHBOARD_HTML
+            let at = js
                 .find(&format!("const {name}="))
                 .unwrap_or_else(|| panic!("no {name} table in the dashboard"));
-            let body = &DASHBOARD_HTML[at..];
+            let body = &js[at..];
             let body = &body[body.find('{').expect("no table brace") + 1
                 ..body.find("};").expect("unterminated table")];
             body.split(',')
@@ -1158,28 +1308,28 @@ mod tests {
         assert!(arr.len() >= 10, "ARR_ICON looks unparsed: {arr:?}");
         for (client, icon) in arr.iter().chain(table("ORIGIN_ICON").iter()) {
             assert!(
-                TOKENS.contains(&format!("<g id=\"{icon}\">")),
+                sprite.contains(icon),
                 "{client} points at {icon}, which is not in the icon sprite"
             );
         }
-        // ...and the glyphs written straight into the markup, which the
-        // two tables above cannot see. §202 put an `i-help` on the queue
-        // row's whyslow verdict; a typo there is the same empty box, and
-        // nothing would have caught it.
-        // The wall belongs to the indexer stack, so `WALL_HTML` is gated
-        // with it and has to be PUSHED rather than listed: as a plain
-        // array this did not compile at all under
-        // `--no-default-features`, and nothing noticed because
-        // `slim-check` has no `--all-targets` and so has never built the
-        // slim test targets. Same shape as
-        // `every_shell_substitution_is_a_key_field` in webasset.rs.
+        // ...and the glyphs written straight into the markup and JS, which
+        // the two tables above cannot see. §202 put an `i-help` on the
+        // queue row's whyslow verdict; a typo there is the same empty box,
+        // and nothing would have caught it.
         #[cfg_attr(not(feature = "indexer"), expect(unused_mut))]
-        let mut pages: Vec<(&str, &str)> = vec![("dashboard", DASHBOARD_HTML)];
+        let mut sources: Vec<(&str, &str)> = vec![
+            ("dashboard.html", DASHBOARD_HTML),
+            ("dashboard js", js),
+            ("shared js", shared_js()),
+        ];
         #[cfg(feature = "indexer")]
-        pages.push(("wall", super::WALL_HTML));
-        for (name, page) in pages {
-            for at in page.match_indices("<use href=\"#") {
-                let rest = &page[at.0 + "<use href=\"#".len()..];
+        {
+            sources.push(("wall.html", super::WALL_HTML));
+            sources.push(("wall js", wall_js()));
+        }
+        for (name, source) in sources {
+            for (at, _) in source.match_indices("<use href=\"#") {
+                let rest = &source[at + "<use href=\"#".len()..];
                 let icon = &rest[..rest.find('"').expect("unterminated use href")];
                 // `href="#${ic}"` is a template hole filled from one of
                 // the tables above, which this same test already checks.
@@ -1187,7 +1337,7 @@ mod tests {
                     continue;
                 }
                 assert!(
-                    TOKENS.contains(&format!("<g id=\"{icon}\">")),
+                    sprite.contains(icon),
                     "{name} references {icon}, which is not in the icon sprite"
                 );
             }
@@ -1220,37 +1370,15 @@ mod tests {
     /// page is only ever a string.
     #[test]
     fn byte_formatters_label_the_base_they_divide_by() {
-        // Body of `function NAME(` up to its balanced closing brace.
-        let body = |name: &str| {
-            let at = DASHBOARD_HTML
-                .find(&format!("function {name}("))
-                .unwrap_or_else(|| panic!("no function {name} in the dashboard"));
-            let mut depth = 0usize;
-            let bytes = DASHBOARD_HTML.as_bytes();
-            let start = at + DASHBOARD_HTML[at..].find('{').expect("no body brace");
-            for (i, b) in bytes[start..].iter().enumerate() {
-                match b {
-                    b'{' => depth += 1,
-                    b'}' => {
-                        depth -= 1;
-                        if depth == 0 {
-                            return &DASHBOARD_HTML[start..start + i + 1];
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            panic!("unbalanced body for {name}");
-        };
         for name in ["fmtMB", "fmtSize"] {
-            let b = body(name);
+            let b = fn_body(name);
             assert!(
                 !b.contains("unit('MB')") && !b.contains("unit('GB')") && !b.contains("unit('TB')"),
                 "{name} is 1024-based and must say MiB/GiB/TiB, not MB/GB/TB"
             );
         }
         for name in ["fmtBytes", "fmtGB"] {
-            let b = body(name);
+            let b = fn_body(name);
             assert!(
                 !b.contains("unit('MiB')")
                     && !b.contains("unit('GiB')")
@@ -1261,7 +1389,7 @@ mod tests {
         // Every symbol those formatters ask for has to be in the English
         // table, or unit()'s fallback renders "undefined" in every locale
         // that has no override of its own.
-        let en = DASHBOARD_HTML
+        let en = dashboard_js()
             .split("const UNIT_EN=")
             .nth(1)
             .and_then(|s| s.split('\n').next())
@@ -1282,17 +1410,17 @@ mod tests {
     /// same way `histAppliedWin` guards history.
     #[test]
     fn the_queue_poll_sends_rev_zero_when_its_window_moved() {
+        let js = dashboard_js();
         assert!(
-            DASHBOARD_HTML.contains("const qrevSent=(qwin===qAppliedWin)?dashQRev:0;"),
+            js.contains("const qrevSent=(qwin===qAppliedWin)?dashQRev:0;"),
             "the queue revision must be gated on the window it was adopted for"
         );
         assert!(
-            DASHBOARD_HTML.contains("queue_rev=${qrevSent}")
-                && !DASHBOARD_HTML.contains("queue_rev=${dashQRev}"),
+            js.contains("queue_rev=${qrevSent}") && !js.contains("queue_rev=${dashQRev}"),
             "the poll must send the gated revision, not the raw one"
         );
         assert!(
-            DASHBOARD_HTML.contains("if(r.queue){ lastQFull=r.queue; qAppliedWin=qwin; }"),
+            js.contains("if(r.queue){ lastQFull=r.queue; qAppliedWin=qwin; }"),
             "adopting a queue payload must record the window it answered"
         );
     }
@@ -1665,58 +1793,86 @@ mod tests {
             "updToldFor",
         ] {
             assert!(
-                !DASHBOARD_HTML.contains(gone),
+                !dashboard_js().contains(gone),
                 "`{gone}` is retired - the lifecycle event ring replaced it, and a \
                  snapshot diff beside those arms would overwrite their sentences"
             );
         }
     }
 
-    /// No inline handler carries a value through HTML escaping inside a
-    /// JS string.
+    /// Strict CSP hygiene, enforced on the shipped sources.
     ///
-    /// `onclick="pvOpen('${escA(id)}','${escA(name)}',...)"` looked
-    /// escaped and was not: the HTML parser decodes `&#39;` back to `'`
-    /// before the handler is compiled, so a `'` in a poster-controlled
-    /// file name closed the JS string and ran whatever followed it on one
-    /// click of the preview button (bug sweep 9 Nov 2026, A10). The page
-    /// had the same shape at ~90 sites, nzo ids and server hosts among
-    /// them. A JS argument goes through `jsArg` (JSON.stringify, then
-    /// attribute-escaped), the rule wall.html already followed, and
-    /// `esc` escapes quotes so its attribute uses cannot close a `"`.
+    /// The old failure this test was born from - `onclick="pvOpen(
+    /// '${escA(id)}',...)"`, where the HTML parser decoded the quote back
+    /// into the handler and a poster-controlled name escaped its own
+    /// string (bug sweep 9 Nov 2026, A10) - is gone at the root now: the
+    /// pages carry ZERO inline handlers, zero `style=` attributes, zero
+    /// `<style>` blocks and zero inline scripts, and the ES modules never
+    /// build markup through the `innerHTML` family. That is what lets the
+    /// served pages run under `default-src 'self'; script-src 'self';
+    /// style-src 'self'`, with nothing to whitelist.
     #[test]
     fn no_handler_interpolates_inside_a_js_string() {
         #[cfg_attr(not(feature = "indexer"), expect(unused_mut))]
-        let mut pages: Vec<(&str, &str)> = vec![("dashboard", DASHBOARD_HTML)];
+        let mut pages: Vec<(&str, &str)> =
+            vec![("dashboard", DASHBOARD_HTML), ("login", LOGIN_HTML)];
         #[cfg(feature = "indexer")]
         pages.push(("wall", super::WALL_HTML));
         for (name, page) in pages {
-            // A template hole quoted as a call argument, array element or
-            // index: the shape every one of those sites had, whether the
-            // string sat in the attribute or was built for one first.
-            for (i, _) in page.match_indices("'${") {
-                let before = page[..i].chars().next_back().unwrap_or(' ');
+            let code = strip_html_comments(page);
+            assert!(
+                !code.contains("<style"),
+                "{name}: an inline <style> block cannot run under style-src 'self'"
+            );
+            assert!(
+                !code.contains("style=\"") && !code.contains("style='"),
+                "{name}: an inline style= attribute cannot run under style-src 'self'"
+            );
+            let mut at = 0;
+            while let Some(found) = code[at..].find(" on") {
+                let start = at + found;
+                let attr = &code[start + 1..];
+                let end = attr.find('=').unwrap_or(attr.len());
+                let word = &attr[..end];
                 assert!(
-                    !matches!(before, '(' | ',' | '['),
-                    "{name}: a value interpolated inside a JS string literal - use \
-                     ${{jsArg(x)}}: {}",
-                    &page[i.saturating_sub(60)..(i + 40).min(page.len())]
+                    !(word.bytes().all(|b| b.is_ascii_lowercase()) && end < attr.len()),
+                    "{name}: inline handler {word}= cannot run under script-src 'self'"
                 );
+                at = start + 1;
             }
-            // A bare JSON.stringify in a handler leaves its own quotes to
-            // close the attribute; jsArg is the one spelling.
-            for (i, _) in page.match_indices("JSON.stringify(") {
-                let line_start = page[..i].rfind('\n').map_or(0, |n| n + 1);
-                let line = &page[line_start..i];
-                let in_handler = line.rfind(" on").is_some_and(|o| {
-                    line[o + 3..].split('=').next().is_some_and(|ev| {
-                        !ev.is_empty() && ev.bytes().all(|b| b.is_ascii_lowercase())
-                    }) && line[o..].contains("=\"")
-                });
+            let mut at = 0;
+            while let Some(found) = code[at..].find("<script") {
+                let start = at + found;
+                let tag = &code[start..];
+                let end = tag.find('>').expect("unterminated <script>");
                 assert!(
-                    !in_handler,
-                    "{name}: JSON.stringify inside an on*= handler - use jsArg: {}",
-                    &page[line_start..(i + 40).min(page.len())]
+                    tag[..end].contains("src="),
+                    "{name}: inline <script> cannot run under script-src 'self'"
+                );
+                at = start + 1;
+            }
+        }
+        // The ES modules must build nodes rather than HTML strings. The
+        // scan reads the shipped files - including comments removed - so
+        // it covers shared helpers and both entry graphs.
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/assets");
+        let mut files = Vec::new();
+        asset_js_files(&assets, &mut files);
+        assert!(files.len() >= 20, "only found {} modules", files.len());
+        for path in files {
+            let src = std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let code = strip_js_comments(&src);
+            for banned in [
+                ".innerHTML",
+                ".outerHTML",
+                ".insertAdjacentHTML",
+                ".cssText",
+            ] {
+                assert!(
+                    !code.contains(banned),
+                    "{}: {banned} is forbidden under strict CSP - build DOM nodes instead",
+                    path.display()
                 );
             }
         }
@@ -1741,9 +1897,10 @@ mod tests {
     /// here, where load speed does not matter.
     #[test]
     fn the_drag_ghost_click_guard_cannot_fire_before_any_drag() {
-        let decls: Vec<&str> = DASHBOARD_HTML
+        let js = dashboard_js();
+        let decls: Vec<&str> = js
             .lines()
-            .filter(|l| l.trim_start().starts_with("let ") && l.contains("dragEndAt="))
+            .filter(|l| l.contains("let ") && l.contains("dragEndAt="))
             .collect();
         assert_eq!(
             decls.len(),
@@ -1757,7 +1914,7 @@ mod tests {
             decls[0]
         );
         assert!(
-            DASHBOARD_HTML.contains("if(performance.now()-dragEndAt<350) return;"),
+            js.contains("if(performance.now()-dragEndAt<350) return;"),
             "the ghost-click guard moved; repoint this test at it"
         );
     }

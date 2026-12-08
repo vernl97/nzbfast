@@ -1,9 +1,9 @@
 // Unit tests for the server row's cap chip (`node web/capchip_test.js`).
 //
-// Same approach as web/fmt_test.js and web/densepack_test.js: the
-// dashboard is one hand-rolled file with no build step and no test
-// runner, so this lifts `capChip` straight out of web/dashboard.html
-// rather than keeping a copy that could drift from the one that ships.
+// Same approach as web/fmt_test.js and web/densepack_test.js: no build
+// step and no test runner, so this lifts `capChip` straight out of
+// web/assets/dashboard/servers.js rather than keeping a copy that
+// could drift from the one that ships.
 //
 // What it pins: this chip is the evidence a user sends their provider,
 // so every number in it has to have been observed, and - the plainer
@@ -16,11 +16,11 @@
 // where node is not assumed.
 const fs = require('fs');
 
-const page = fs.readFileSync(__dirname + '/dashboard.html', 'utf8');
+const page = fs.readFileSync(__dirname + '/assets/dashboard/servers.js', 'utf8');
 
 function lift(name) {
   const at = page.indexOf('function ' + name + '(');
-  if (at < 0) throw new Error('no function ' + name + ' in dashboard.html');
+  if (at < 0) throw new Error('no function ' + name + ' in servers.js');
   let i = page.indexOf('{', at), depth = 0, end = -1;
   for (let j = i; j < page.length; j++) {
     if (page[j] === '{') depth++;

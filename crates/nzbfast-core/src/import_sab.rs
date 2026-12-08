@@ -930,14 +930,15 @@ enable = 1
 
     /// The CLI preset and the dashboard card are two copies of one list
     /// (the card is JavaScript, this is Rust), so this reads the card's
-    /// `arr` rows out of the shipped page and requires the same keys and
-    /// values. A row added to the card fails here until ARR_PRESET has it.
-    /// The card holds FORM values - the threshold is `'3'`, which its
-    /// setter parses and stores as a number - so a number is compared by
-    /// value, quoted or not; the stored type is ARR_PRESET's to state.
+    /// `arr` rows out of the shipped `roleDefs()` module and requires the
+    /// same keys and values. A row added to the card fails here until
+    /// ARR_PRESET has it. The card holds FORM values - the threshold is
+    /// `'3'`, which its setter parses and stores as a number - so a number
+    /// is compared by value, quoted or not; the stored type is
+    /// ARR_PRESET's to state.
     #[test]
     fn the_arr_preset_matches_the_dashboard_card() {
-        let page = include_str!("../../../web/dashboard.html");
+        let page = include_str!("../../../web/assets/dashboard/setup.js");
         let start = page
             .find("{id:'arr',")
             .expect("the dashboard lost its arr role - this test reads it");

@@ -3,8 +3,13 @@
 //
 // Same approach as web/fmt_test.js and web/capchip_test.js: the dashboard
 // has no build step and no test runner, so this lifts the shipped
-// functions out of web/dashboard.html and runs them against stubbed page
-// globals, rather than keeping a copy that could drift.
+// functions out of the dashboard modules and runs them against stubbed
+// page globals, rather than keeping a copy that could drift.
+//
+// By default it reads and concatenates every web/assets/dashboard/*.js
+// (sorted), since the page is now split across modules. Pass a single file
+// as argv[2] to test just that file, or an old dashboard.html for the
+// negative control below.
 //
 // Every case here is one shape: the page acts on a list it read some time
 // ago, and something else has changed that list since.
@@ -28,14 +33,25 @@
 // Companion Rust reflection tests (assets.rs) hold the same lines in CI,
 // where node is not assumed.
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 
-const page = fs.readFileSync(process.argv[2] || (__dirname + '/dashboard.html'), 'utf8');
+function sourceText() {
+  if (process.argv[2]) return fs.readFileSync(process.argv[2], 'utf8');
+  const dir = path.join(__dirname, 'assets', 'dashboard');
+  return fs.readdirSync(dir)
+    .filter(f => f.endsWith('.js'))
+    .sort()
+    .map(f => fs.readFileSync(path.join(dir, f), 'utf8'))
+    .join('\n');
+}
+const page = sourceText();
 
 function lift(name) {
   const at = page.indexOf('function ' + name + '(');
   if (at < 0) throw new Error('no function ' + name + ' in the page');
-  // `async function` keeps its keyword.
+  // `async function` keeps its keyword; `export ` is stripped so the
+  // result is a clean declaration for vm.runInContext.
   const from = page.slice(Math.max(0, at - 6), at) === 'async ' ? at - 6 : at;
   let i = page.indexOf('{', at), depth = 0, end = -1;
   for (let j = i; j < page.length; j++) {
@@ -43,7 +59,7 @@ function lift(name) {
     else if (page[j] === '}' && --depth === 0) { end = j + 1; break; }
   }
   if (end < 0) throw new Error('unbalanced body for ' + name);
-  return page.slice(from, end);
+  return page.slice(from, end).replace(/^export\s+/, '');
 }
 
 let failed = 0, ran = 0;
@@ -89,6 +105,11 @@ function load(names, prelude) {
   };
   ctx.apiPost = async (mode, body) => { ctx.calls.push([mode, body]); return { status: true }; };
   ctx.setCfg = async (name, value) => { ctx.calls.push(['config', { name, value }]); return true; };
+  // Modular globals the lifted functions reach for. The fake element just
+  // records markup; the ladder setter is a no-op in these cases.
+  ctx.mountMarkup = (el, html) => { if (el) el.innerHTML = String(html); };
+  ctx._set_ladderState = () => {};
+  ctx.actArgs = (...a) => JSON.stringify(a);
   ctx.confirm = () => true;
   ctx.renderWatchlist = () => {};
   ctx.refreshWatchStatus = () => {};

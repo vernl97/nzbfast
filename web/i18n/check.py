@@ -379,7 +379,10 @@ fail = 0
 # lands; if a page is missing the arms stand down loudly rather than
 # passing silently.
 PAGES = []
-for page in ('web/dashboard.html', 'web/wall.html', 'web/login.html'):
+page_paths = ['web/dashboard.html', 'web/wall.html', 'web/login.html'] + sorted(
+    glob.glob('web/assets/**/*.js', recursive=True)
+)
+for page in page_paths:
     try:
         PAGES.append(open(page, encoding='utf-8').read())
     except OSError as e:

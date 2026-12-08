@@ -13,11 +13,11 @@
 // estimated from the line.
 const fs = require('fs');
 
-const page = fs.readFileSync(__dirname + '/dashboard.html', 'utf8');
+const page = fs.readFileSync(__dirname + '/assets/dashboard/charts.js', 'utf8');
 
 function lift(name) {
   const at = page.indexOf('function ' + name + '(');
-  if (at < 0) throw new Error('no function ' + name + ' in dashboard.html');
+  if (at < 0) throw new Error('no function ' + name + ' in charts.js');
   let i = page.indexOf('{', at), depth = 0, end = -1;
   for (let j = i; j < page.length; j++) {
     if (page[j] === '{') depth++;

@@ -1,0 +1,812 @@
+*{box-sizing:border-box}
+html{scrollbar-color:color-mix(in srgb,var(--fg) 26%,transparent) var(--bg)}
+/* Native feel, the wall's share of it - the same reasoning written out at
+   length in dashboard.html. The wall is mostly artwork and titles, so the
+   two that earn their place here are the ground not rubber-banding under
+   a poster grid, and a poster not lifting off the page as a draggable
+   file when someone meant to flick the grid sideways. Card titles, the
+   detail sheet's text and every figure in it stay selectable. */
+html{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+.bar,.bar .nav{user-select:none;-webkit-user-select:none}
+img{-webkit-user-drag:none}
+a.pill:focus:not(:focus-visible),button:focus:not(:focus-visible){outline:none}
+/* Belt to the braces above: `user-select:none` on an ancestor reaches
+   INTO a form field on some engines, and an input you cannot select
+   inside is worse than any of this is worth. */
+input,textarea{user-select:text;-webkit-user-select:text}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:var(--fs-md)/1.5 -apple-system,BlinkMacSystemFont,system-ui,Segoe UI,sans-serif;
+  -webkit-font-smoothing:antialiased}
+/* §5 2c CJK: <html lang> is stamped by the i18n loader - CJK-only rules,
+   Latin locales untouched. Same stacks as the dashboard. */
+:root[lang=ja] body{font-family:-apple-system,BlinkMacSystemFont,system-ui,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI",YuGothic,Meiryo,"Noto Sans CJK JP","Noto Sans JP","Segoe UI",sans-serif}
+:root[lang=zh] body{font-family:-apple-system,BlinkMacSystemFont,system-ui,"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC","Segoe UI",sans-serif}
+:root[lang=ko] body{font-family:-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR","Noto Sans KR","Segoe UI",sans-serif}
+/* Full kinsoku (no break before small kana / 々 / closing brackets).
+   Deliberately NOT word-break:break-all - that would chop embedded Latin
+   release stems mid-token. See dashboard.html for the long note. */
+:root[lang=ja],:root[lang=zh],:root[lang=ko]{line-break:strict}
+/* §5 2b RTL: dir="rtl" is stamped by the i18n loader (he/ar/fa); layout
+   mirrors via flex/grid + the logical properties below (byte-identical
+   under ltr). Kept physical on purpose: the centered #toast, and the
+   phone @media layer (untouched, v1 scope). The ‹/› pager chevrons are
+   bidi-mirrored glyphs, so they flip by themselves. See dashboard.html
+   for the full RTL notes (charts, overlays). */
+/* <code> always holds CLI/LTR tokens - isolate so leading "--" flags
+   don't wander in RTL prose. */
+[dir=rtl] code{direction:ltr;unicode-bidi:isolate}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---- top bar ---- */
+/* --tbh is the top of the viewport that belongs to the WINDOW rather than
+   to us. The mac wrapper (macapp/Sources/NzbFast/DashboardWindow.swift)
+   runs its web view under a transparent, full-size-content title bar and
+   sets this on <html> from the measured title-bar height; it does that for
+   EVERY document it loads, and the wall is one of them, because the nav
+   pill that reaches it is an ordinary same-origin link. Without an inset
+   the traffic lights land on this bar's own logo, which is also the link
+   home. Unset in a browser tab, where the fallback is 0px and the layout
+   is exactly what it was.
+
+   Taken as PADDING on the bar rather than as a strip drawn over it: this
+   bar is already sticky, translucent and blurred, which is what a mac
+   title bar is, so the lights end up floating on its own material with
+   the logo below them, and it keeps working when the page is scrolled and
+   the bar is stuck. */
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;
+  flex-wrap:wrap;row-gap:8px;
+  /* The bar's own padding, held in variables so the phone arm below and
+     the window-controls-overlay arm at the foot of this sheet can each
+     restate one term without repeating the other two. --tbh is the mac
+     wrapper's title-bar inset (above); it is unset everywhere else. */
+  --barpx:22px;--barpy:12px;
+  padding:calc(var(--barpy) + var(--tbh,0px)) var(--barpx) var(--barpy);
+  background:color-mix(in srgb,var(--bg) 82%,transparent);
+  backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+/* The nav travels as ONE BLOCK, and that is the half of this rule that
+   has always mattered: the four pills wrap together rather than the last
+   one (manual) being cut off, which is what happened the moment the wall
+   gained the dashboard's full nav.
+   What changed is WHERE the block sits. It used to be pushed to the end
+   with margin-inline-start:auto, so the same four buttons - same icons,
+   same labels, same order - were hard LEFT on the dashboard and hard
+   RIGHT here, and appeared to jump across the screen as you navigated.
+   They now sit second, directly after the logo, on both surfaces.
+   `flex:none` is what replaces the auto margin and is load-bearing:
+   `.bar` is a nowrap flex row, so without it the nav SHRINKS and its
+   pills wrap to a second row, making the bar taller at middling widths.
+   The squeeze belongs to the search box, which is the one item built to
+   take it (`#q{flex:1;min-width:120px;max-width:420px}`).
+   Safe under Window Controls Overlay in either position: the WCO arm at
+   the foot of this sheet pads the bar by env(titlebar-area-x) on one
+   side and the computed remainder on the other, so the drag strip is
+   correct whichever edge the platform draws its buttons on, and
+   `.bar a` opts every pill back out of the drag region wherever it
+   sits. */
+.bar .nav{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
+/* 19px to MATCH `header h1` on the dashboard, and that is the whole
+   reason for the number: the nav sits directly after this block on both
+   surfaces, so any difference in the logo's width moves the four
+   destinations sideways when you navigate between them. At 16px here
+   against 19px there the pills landed 16px apart; identical type puts
+   them at the same x. The bar has the room (59px tall at rest). */
+.bar h1{font-size:18px;margin:0;font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+.bar h1 .logo{color:var(--fg);display:inline-flex;align-items:center;gap:5px}
+.bar h1 .ic{color:var(--acc);fill:currentColor;stroke-width:1.4}
+@media(min-width:641px){.bar h1{padding-inline-end:18px;margin-inline-end:6px;border-inline-end:1px solid var(--line)}}
+.tabs{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius-sm);padding:3px}
+.tabs button{background:transparent;border:none;color:var(--dim);font-size:var(--fs-sm);
+  padding:5px 12px;border-radius:var(--radius-sm);cursor:pointer;font-weight:550}
+.tabs button.on{background:var(--surface-2);color:var(--fg)}
+#q{flex:1;min-width:120px;max-width:420px;padding:8px 13px;border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:var(--fs-md);outline:none}
+#q:focus{border-color:var(--acc)}
+select{background:var(--surface);color:var(--fg);border:1px solid var(--line);
+  border-radius:var(--radius-sm);padding:7px 9px;font-size:var(--fs-sm);cursor:pointer}
+.count{color:var(--dim);font-size:var(--fs-sm);white-space:nowrap}
+.chip{background:var(--surface);border:1px solid var(--line);color:var(--dim);
+  font-size:var(--fs-sm);padding:4px 10px;border-radius:var(--radius-pill);cursor:pointer;white-space:nowrap}
+.chip:hover{color:var(--fg);border-color:var(--acc)}
+.bar .dash{color:var(--dim);font-size:var(--fs-sm);text-decoration:none;white-space:nowrap}
+.bar .dash:hover{color:var(--fg)}
+/* Navigation pills, identical to the dashboard's: same four destinations
+   in the same order on both pages, with the current one marked. Before
+   this, getting back to the dashboard was a differently-worded link in a
+   different place depending on which screen you were on. */
+.bar .pill{font-size:var(--fs-sm);border-radius:var(--radius-pill);
+  padding:4px 11px;text-decoration:none;white-space:nowrap;
+  transition:color .12s,border-color .12s,background .12s}
+.bar .pill:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
+/* The bar takes the accent, exactly as the dashboard's header does - the
+   two rows are meant to be the same component, and half of one going
+   coloured would have been the worse answer to "the main buttons on top
+   lack personality ... colorize them like the cards, background and
+   text" (r/usenet 31 Aug 2026). Before this the bar was outlines: --dim
+   text on --line borders over nothing, so a chosen accent reached
+   nothing but the focus ring and the marked pill's hairline.
+   Tokens composed in web/ui-tokens.html from --acc, --surface, --fg and
+   --line, so this holds in all five theme states and under a user's own
+   Cards/Text colours; the fill is anchored to --surface and the text to
+   --fg, so the accent tints and can never invert a pair.
+   The search field and the View popover's own controls stay out: a text
+   field wants a neutral ground to type on, and #viewMenu is moved onto
+   <body> at load (see the backdrop-filter note below), so it is not in
+   this bar at run time and has a ground of its own.
+   The selected tab moves from --surface-2 to the same 28% fill the
+   marked nav pill uses: it was the weakest "you are here" mark on the
+   page and is now the same one, said the same way. */
+.bar .pill,.bar .chip,.bar select,.bar .tabs{
+  background:var(--ctl-bg);border:1px solid var(--ctl-line);color:var(--ctl-fg)}
+.bar .tabs button{color:var(--ctl-fg)}
+.bar .pill:hover,.bar .chip:hover,.bar select:hover,.bar .tabs button:hover{
+  background:var(--ctl-bg-hi);border-color:var(--ctl-line-hi);color:var(--fg)}
+.bar .pill.on,.bar .chip.vpbtn.on,.bar .tabs button.on{
+  background:var(--ctl-bg-on);border-color:var(--acc);color:var(--fg)}
+
+/* §Stage4 View popover. The bar held 29 controls across three visual
+   idioms (segmented tabs, chips, pills) and, being sticky, took 40% of an
+   812px phone viewport for good. Search, categories, Wall/Releases and
+   sort stay out here; layout and filters moved in here. */
+.viewpop{position:relative;display:flex;align-items:center}
+.vpbtn{display:inline-flex;align-items:center;gap:5px}
+/* Its on-state is the bar's own `.on` ramp above (`.bar .chip.vpbtn.on`)
+   rather than a rule here: #viewPop never leaves the bar - only the
+   MENU is moved onto <body> - so one place decides what "switched on"
+   looks like across the pills, the tabs and this button. */
+/* A count of what is switched on in there. Without it, "Matched only"
+   (on by default) silently hides cards from behind a closed panel. */
+.vpbtn .vpn{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;
+  border-radius:var(--radius-pill);background:var(--acc);color:#fff;font-size:var(--fs-xs);font-weight:700}
+.vpmenu{position:fixed;z-index:30;
+  width:min(330px,92vw);background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:0 18px 50px rgba(0,0,0,.45);padding:12px 14px 14px}
+.vpmenu[hidden]{display:none}
+.vphead{display:flex;align-items:center;gap:8px;margin-bottom:11px;font-size:var(--fs-md)}
+.vphead .grow{flex:1}
+.vpbody{display:flex;flex-direction:column;gap:11px;align-items:stretch}
+.vpbody .tabs{width:100%}
+.vpbody .tabs button{flex:1}
+.vpbody .zoom{width:100%}
+.vpbody .zoom input{flex:1;width:auto}
+.vpbody .mtog{justify-content:flex-start}
+.vpbody .chip{align-self:flex-start}
+.vpback{position:fixed;inset:0;z-index:29;display:none}
+.vpback.on{display:block}
+.sortwrap{display:flex;align-items:center;gap:8px}
+/* A toggle whose mode cannot apply under the current search scope. Grey
+   it, but keep pointer events - the tooltip is where the reason lives. */
+.mtog.off{opacity:.45}
+#dir .ic{transition:transform .15s}
+#dir.up .ic{transform:rotate(180deg)}
+.vpbody .sortwrap{width:100%}
+.vpbody .sortwrap select{flex:1;min-width:0}
+.vpbody .count{align-self:flex-start}
+.vpbody .nav{flex-wrap:wrap;gap:8px;margin:2px 0 0}
+@media(max-width:640px){
+  /* A bottom sheet, so the panel is reachable one-handed and the bar
+     stays short. */
+  .vpmenu{inset:auto 0 0 0!important;width:auto;max-height:78vh;overflow-y:auto;
+    border-radius:var(--radius) var(--radius) 0 0;
+    padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));
+    box-shadow:0 -14px 44px rgba(0,0,0,.5)}
+  .vpback.on{background:rgba(0,0,0,.4)}
+}
+
+/* ---- grid ----
+   Poster size is one inherited variable so the density presets and the
+   zoom slider can drive the whole grid (columns, and the placeholder
+   size content-visibility needs) from a single property. 24C: the old
+   grid/dense pair was this same grid at two --tile values; .small is now
+   stamped by JS whenever the EFFECTIVE tile drops under 120px, however
+   it got there (preset or slider), and drops the caption's second line. */
+.wall.small{gap:14px 10px}
+.wall.small .cap .sub{display:none}
+.wall{--tile:152px;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(var(--tile),1fr));
+  gap:18px 14px;padding:20px 22px 60px;max-width:1660px;margin:0 auto}
+.card{cursor:pointer;border-radius:var(--radius);outline:none;content-visibility:auto;
+  contain-intrinsic-size:var(--tile) calc(var(--tile) * 1.78)}
+/* First-paint skeleton tiles: poster-shaped, quietly pulsing. */
+.skel{aspect-ratio:2/3;border-radius:var(--radius-sm);background:var(--surface-2);
+  animation:skelpulse 1.4s ease-in-out infinite}
+@keyframes skelpulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none;opacity:.7}}
+/* Zoom slider, next to the view buttons it fine-tunes. */
+.zoom{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:var(--fs-sm)}
+.zoom input{width:88px;accent-color:var(--acc);cursor:pointer;margin:0}
+.zoom input:focus-visible{outline:1px solid var(--acc);outline-offset:3px}
+.poster{position:relative;aspect-ratio:2/3;border-radius:var(--radius-sm);overflow:hidden;
+  background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.5);
+  transition:transform .16s ease,box-shadow .16s ease}
+.card:hover .poster,.card:focus-visible .poster{transform:scale(1.045);
+  box-shadow:0 8px 26px rgba(0,0,0,.65),0 0 0 2px var(--acc)}
+.poster img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center;padding:12px;gap:6px}
+.ph .t{font-weight:650;font-size:var(--fs-lg);line-height:1.25;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+.ph .y{font-size:var(--fs-sm);opacity:.75}
+.badge{position:absolute;top:7px;inset-inline-start:7px;background:rgba(0,0,0,.62);color:#fff;
+  font-size:var(--fs-xs);font-weight:650;letter-spacing:.03em;padding:2.5px 7px;border-radius:var(--radius-sm);
+  backdrop-filter:blur(4px)}
+.badge.tv{inset-inline-start:auto;inset-inline-end:7px;background:rgba(77,163,255,.85)}
+.dotrow{position:absolute;bottom:7px;inset-inline-start:7px;display:flex;gap:4px}
+/* M30: hover-reveal "Not interested" on each card. Bottom corner so it
+   never collides with the quality/TV badges up top. */
+.hidebtn{position:absolute;bottom:7px;inset-inline-end:7px;display:none;
+  align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;
+  background:rgba(0,0,0,.62);border:none;color:#fff;font-size:var(--fs-sm);cursor:pointer;
+  backdrop-filter:blur(4px)}
+.card:hover .hidebtn,.card:focus-visible .hidebtn{display:flex}
+.hidebtn:hover{background:rgba(236,90,90,.9)}
+@media(pointer:coarse){.hidebtn{display:flex;opacity:.75}}
+/* M30: filter chips row + category section headers. */
+/* §Stage4: the row scrolls with the scrollbar hidden, so at any width
+   where it overflowed it was simply cut off mid-glyph with nothing to say
+   more existed. Fade whichever end still has chips behind it. */
+#chips{max-width:1660px;margin:0 auto;padding:10px 22px 0;display:flex;gap:7px;
+  overflow-x:auto;scrollbar-width:none;white-space:nowrap;
+  --fadeL:transparent 0,#000 0;--fadeR:#000 calc(100% - 0px),transparent 100%;
+  -webkit-mask-image:linear-gradient(to right,var(--fadeL)),linear-gradient(to right,var(--fadeR));
+  -webkit-mask-composite:source-in;mask-image:linear-gradient(to right,var(--fadeL)),linear-gradient(to right,var(--fadeR));
+  mask-composite:intersect}
+#chips::-webkit-scrollbar{display:none}
+#chips.fadeL{--fadeL:transparent 0,#000 46px}
+#chips.fadeR{--fadeR:#000 calc(100% - 46px),transparent 100%}
+#chips .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#chips .gsep{flex:none;width:1px;background:var(--line);margin:2px 4px}
+/* GH #76: the newsgroup menu and, when one is picked, its clear button.
+   Its own row rather than a chip in #chips, because #chips is hidden on
+   the Releases table and this filter applies to BOTH surfaces - parked
+   in there it would be an active filter with nothing on screen saying
+   so, on exactly the surface the group browser hands off into. */
+#grpbar{max-width:1660px;margin:0 auto;padding:10px 22px 0;display:none;
+  gap:7px;align-items:center;flex-wrap:wrap}
+#grpbar.on{display:flex}
+#grpbar label{font-size:var(--fs-sm);color:var(--dim);font-weight:600;
+  text-transform:uppercase;letter-spacing:.06em}
+/* The menu itself. `dir=ltr` on the options rather than the select, so an
+   RTL locale keeps the label on the right and still renders every group
+   name left-to-right - a newsgroup name is an ASCII path and reversing
+   its dot-separated parts makes it unreadable. */
+#grpbar select{max-width:min(60vw,420px)}
+#grpbar select.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+#grpbar .chip{background:var(--acc);border-color:var(--acc);color:#fff;
+  display:inline-flex;align-items:center;gap:7px}
+.wallhead{grid-column:1/-1;font-size:var(--fs-sm);text-transform:uppercase;
+  letter-spacing:.08em;color:var(--dim);font-weight:650;padding:10px 2px 0;
+  border-bottom:1px solid var(--line);margin-bottom:2px}
+.wallhead:first-child{padding-top:0}
+/* M30: suggest-confirm banner ("hide all German releases?"). */
+#suggest{max-width:1660px;margin:0 auto;padding:10px 22px 0;display:none}
+#suggest .sgin{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 16px}
+#suggest .sgtxt{flex:1;min-width:200px;font-size:var(--fs-md)}
+#suggest .sgtxt b{color:var(--acc)}
+#suggest .sgtxt .dim{font-size:var(--fs-sm)}
+/* M31b: "Because you watch …" affinity caption. */
+#affnote{max-width:1660px;margin:0 auto;padding:10px 22px 0;display:none;
+  font-size:var(--fs-sm);color:var(--dim)}
+#affnote b{color:var(--acc);font-weight:600}
+/* M30: rows in the Hidden & filters panel. */
+.hidrow{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.hidrow img,.hidrow .hph{width:34px;height:50px;object-fit:cover;border-radius:var(--radius-sm);flex:none;background:var(--surface-2)}
+.hidrow .ht{flex:1;min-width:0;font-size:var(--fs-md);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hidrow .dim{font-size:var(--fs-sm)}
+.rulechip{display:inline-flex;align-items:center;gap:7px;background:var(--surface-2);
+  border:1px solid var(--line);border-radius:var(--radius-pill);padding:5px 7px 5px 12px;font-size:var(--fs-sm);
+  margin:0 8px 8px 0}
+.rulechip button{background:transparent;border:none;color:var(--dim);cursor:pointer;
+  font-size:var(--fs-md);padding:2px 5px}
+.rulechip button:hover{color:var(--bad)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 5px rgba(0,0,0,.6)}
+.dot.part{background:var(--warn)}
+/* M30: "you have this" badge (library dupe-key match). */
+.havechip{width:16px;height:16px;border-radius:50%;background:var(--ok);color:#06120b;
+  font-size:var(--fs-xs);font-weight:800;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 5px rgba(0,0,0,.6)}
+.epchip.own{border-color:var(--ok);color:var(--ok)}
+.hv{color:var(--ok);font-weight:700}
+.cap{margin:8px 2px 0;font-size:var(--fs-sm);line-height:1.3}
+.cap .ttl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:560}
+.cap .sub{color:var(--dim);font-size:var(--fs-sm)}
+.empty{grid-column:1/-1;color:var(--dim);text-align:center;padding:80px 0;font-size:var(--fs-md)}
+.empty code{background:var(--surface);padding:2px 7px;border-radius:var(--radius-sm)}
+
+/* ---- Releases surface (24C; grew out of the M25 browse view) ---- */
+#list{max-width:1660px;margin:0 auto;padding:10px 22px 60px}
+.ltools{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:0 2px 8px;min-height:30px}
+.ltools .lspring{flex:1}
+#selbar{display:flex;align-items:center;gap:8px}
+.lwrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+#ltable td.name{max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Poster thumbnail on a release/title row (Reddit, u/Zimmster2020: the
+   grid had posters and the table did not). It rides INSIDE the name
+   cell rather than in a ninth column, and that is deliberate: external
+   indexer rows, spot rows and the colspan notes all share this table
+   and none of them has art, so a real column would be an empty gutter
+   on most of the page and a colspan edit in six renderers. The name
+   cell is `white-space:nowrap` with an ellipsis, so the image is
+   floated out of the text flow - inline-block would be measured as
+   part of the line and push the ellipsis in by its own width.
+   Sized in `em` so it tracks the density presets instead of fighting
+   them, and the row grows only when art is actually shown. */
+#ltable .rowart{float:inline-start;width:2.05em;height:3.075em;margin-inline-end:8px;
+  border-radius:var(--radius-sm);object-fit:cover;background:var(--surface-2);
+  box-shadow:0 1px 4px rgba(0,0,0,.45)}
+#ltable tr.grp .rowart{width:2.7em;height:4.05em}
+/* A broken or evicted image must not leave a grey block sitting where
+   the poster was - `alt=""` on a failed <img> still occupies its box. */
+#ltable .rowart.gone{display:none}
+#ltable .stem{color:var(--fg);font-weight:550}
+#ltable tr:hover td{background:var(--surface-2)}
+#ltable th.sortable{cursor:pointer;user-select:none;white-space:nowrap}
+#ltable th.sortable:hover{color:var(--fg)}
+#ltable th.sortable.on{color:var(--acc)}
+#ltable th.sortable.on::after{content:' ↓'}
+#ltable th.sortable.on.asc::after{content:' ↑'}
+#ltable .selcol{width:26px;padding-inline-end:0}
+/* G2: the title row's own checkbox. It sits at the head of the NAME
+   cell rather than in .selcol, which is 26px and already holds the
+   expander. Aligned to the text it selects, not to the row. */
+#ltable tr.grp .gsel{margin-inline-end:8px;vertical-align:middle}
+#ltable input[type=checkbox]{accent-color:var(--acc);margin:0;vertical-align:middle;cursor:pointer}
+/* Under-name badge row: only facts the index holds (par2, source group,
+   decoded). DrunkenSlug's pattern - extras ride as badges, not columns. */
+#ltable .brow{display:flex;gap:5px;margin-top:2px;overflow:hidden}
+.nbadge{background:var(--surface-2);border:1px solid var(--line);color:var(--dim);
+  font-size:var(--fs-xs);font-weight:600;letter-spacing:.02em;padding:1px 6px;border-radius:var(--radius-sm);
+  white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+/* A correlated-name suggestion: clickable, visibly tentative. */
+.nbadge.sugg{cursor:pointer;border-style:dashed;color:var(--fg);max-width:340px}
+.nbadge.sugg:hover{border-color:var(--acc)}
+/* The on-demand namer's affordance is a real button - it does work, and
+   a click-only <span> is unreachable from the keyboard - wearing the
+   badge's clothes. */
+button.nbadge{font:inherit;font-size:var(--fs-xs);font-weight:600;line-height:1.6}
+button.nbadge[disabled]{opacity:.55;cursor:default}
+/* Group-by-title: one row per title, releases nested under the expander. */
+#ltable .exp{background:transparent;border:none;color:var(--dim);cursor:pointer;
+  font-size:var(--fs-sm);padding:2px 6px;border-radius:var(--radius-sm)}
+#ltable .exp:hover{color:var(--fg)}
+#ltable tr.sub td{background:color-mix(in srgb,var(--surface-2) 55%,var(--surface))}
+#ltable tr.sub td.name{padding-inline-start:30px}
+.catchip{background:var(--surface-2);border:1px solid var(--line);color:var(--dim);
+  font-size:var(--fs-xs);font-weight:600;padding:2px 8px;border-radius:var(--radius-pill);white-space:nowrap}
+.catchip.movie{color:var(--acc);border-color:rgba(77,163,255,.4)}
+/* Not --ok: green means "complete/success" one column to the right of
+   this chip, and a category is not a status. */
+.catchip.tv{color:var(--acc2);border-color:rgba(141,113,255,.4)}
+.catchip .qsep{opacity:.55;font-weight:400}
+.hlth{font-variant-numeric:tabular-nums;white-space:nowrap}
+.lpage{display:flex;align-items:center;justify-content:center;gap:14px;padding:16px 0 0}
+.lpage .chip:disabled{opacity:.35;cursor:default;pointer-events:none}
+/* Hover preview popup (NZBFinder pattern): follows the pointer, never
+   catches it, flips at screen edges. Poster + title + overview, all
+   served from our own index. */
+#hovpop{position:fixed;z-index:25;display:none;width:290px;pointer-events:none;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:10px;box-shadow:0 14px 44px rgba(0,0,0,.55)}
+#hovpop img{width:100%;max-height:200px;object-fit:cover;border-radius:var(--radius-sm);
+  display:block;margin-bottom:8px;background:var(--surface-2)}
+#hovpop .ht{font-size:var(--fs-md);line-height:1.35}
+#hovpop .ho{font-size:var(--fs-sm);color:var(--dim);line-height:1.45;margin-top:4px;
+  display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ---- detail overlay ---- */
+#ovl{position:fixed;inset:0;z-index:20;display:none;background:rgba(5,6,10,.72);
+  backdrop-filter:blur(10px);overflow-y:auto}
+#ovl.open{display:block}
+/* Duplicate-grab dialog: over the card sheet, so its own z-index. */
+#dupeovl{position:fixed;inset:0;z-index:30;display:none;background:rgba(5,6,10,.66);
+  backdrop-filter:blur(6px);place-items:center;padding:20px}
+#dupeovl.open{display:grid}
+#dupeovl .dlg{max-width:460px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:20px 22px;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+#dupeovl h3{margin:0 0 8px;font-size:var(--fs-lg)}
+#dupeovl p{margin:0 0 16px;color:var(--dim);font-size:var(--fs-md);line-height:1.5;overflow-wrap:anywhere}
+#dupeovl .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+/* ---- API-key strip + modal (ported from the dashboard - see the markup
+   note there). Above everything else: nothing on a locked wall outranks
+   the way in. */
+#keynotice{display:none;padding:8px 16px;border-bottom:1px solid var(--line);
+  font-size:var(--fs-sm);color:var(--dim)}
+#keynotice.on{display:block}
+#keynotice button{margin-inline-start:6px}
+#keyov{position:fixed;inset:0;z-index:75;display:none;place-items:center;
+  background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
+#keyov.on{display:grid}
+#keymodal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(460px,96vw);box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+.khead{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.khead b{font-size:var(--fs-lg)}
+.keybody{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.keybody p{margin:0;color:var(--dim);font-size:var(--fs-md);line-height:1.5}
+.keyrow{display:flex;gap:6px}
+/* The key is an LTR token even in an RTL UI, like a filesystem path. */
+.keyrow>input{flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-sm);
+  direction:ltr;padding:7px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);
+  background:var(--surface-2);color:var(--fg);outline:none}
+.keyrow>input:focus{border-color:var(--acc)}
+.keyerr{color:var(--bad);font-size:var(--fs-sm);min-height:1.2em}
+.kfoot{display:flex;align-items:center;gap:10px;justify-content:flex-end;
+  padding:12px 16px;border-top:1px solid var(--line)}
+.sheet{max-width:880px;margin:5vh auto 6vh;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.hero{position:relative;min-height:160px;background:var(--surface-2)}
+/* No backdrop: don't reserve a full hero band of empty surface - just
+   enough for the close button and the poster overlap. */
+.hero.nobd{min-height:84px}
+.hero img{width:100%;height:240px;object-fit:cover;display:block;
+  -webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+.hero .x{position:absolute;top:12px;inset-inline-end:14px;background:rgba(0,0,0,.55);border:none;color:#fff;
+  width:32px;height:32px;border-radius:50%;font-size:var(--fs-lg);cursor:pointer}
+.body{display:flex;gap:22px;padding:0 24px 24px;margin-top:-64px;position:relative}
+.body .pst{flex:none;width:150px;aspect-ratio:2/3;border-radius:var(--radius);overflow:hidden;
+  position:relative; /* anchors the absolute .ph placeholder art */
+  background:var(--surface-2);box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.body .pst img{width:100%;height:100%;object-fit:cover}
+.info{flex:1;min-width:0;padding-top:70px}
+.info h2{margin:0 0 4px;font-size:var(--fs-xl);letter-spacing:-.01em}
+.info h2 small{color:var(--dim);font-weight:400;font-size:var(--fs-lg)}
+.meta{color:var(--dim);font-size:var(--fs-sm);margin-bottom:10px}
+.meta .star{color:var(--gold)}
+/* Synopsis: a token, not a fixed light grey. The hardcoded #c6cbd8 was
+   readable only because the wall was always dark - on the light theme it
+   fell to about 1.6:1. */
+.plot{font-size:var(--fs-md);line-height:1.55;color:var(--fg);opacity:.82;max-height:7.8em;overflow:auto}
+.rels{padding:6px 24px 26px}
+.rels h3{font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:12px 0 6px}
+/* ---- cast and crew, and the person page ---- */
+.castwrap{padding:2px 24px 0}
+.castwrap h3{font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:12px 0 8px}
+.castrow{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.person{flex:none;width:92px;background:none;border:none;padding:0;cursor:pointer;text-align:center;color:inherit}
+.person .face{width:72px;height:72px;margin:0 auto 6px;border-radius:50%;overflow:hidden;
+  background:var(--surface-2);border:1px solid var(--line);display:flex;align-items:center;
+  justify-content:center;font-weight:700;font-size:var(--fs-xl);color:var(--dim)}
+.person .face img{width:100%;height:100%;object-fit:cover}
+.person b{display:block;font-size:var(--fs-sm);font-weight:600;line-height:1.25;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.person span{display:block;font-size:var(--fs-xs);color:var(--dim);line-height:1.25;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person:hover .face{border-color:var(--acc)}
+/* The person page reuses the detail sheet, so it inherits its width,
+   scroll and close behaviour rather than being a second overlay. */
+/* No backdrop to show, so the hero is just the strip the close button
+   sits in - .hero's 160px minimum would leave a grey slab. */
+.phero{min-height:0;height:56px}
+.pbody{display:flex;gap:22px;padding:14px 24px 8px;align-items:flex-start}
+.pbody .face{flex:none;width:120px;height:120px;border-radius:50%;overflow:hidden;
+  background:var(--surface-2);border:1px solid var(--line);display:flex;align-items:center;
+  justify-content:center;font-weight:700;font-size:var(--fs-xxl);color:var(--dim)}
+.pbody .face img{width:100%;height:100%;object-fit:cover}
+.prow{display:flex;flex-wrap:wrap;gap:10px;padding:0 24px 4px}
+.ptile{display:flex;gap:9px;align-items:center;width:250px;padding:7px;border-radius:var(--radius);
+  border:1px solid var(--line);background:var(--surface-2);cursor:pointer;text-align:start;color:inherit}
+.ptile:hover{border-color:var(--acc)}
+.ptile img,.ptile .noimg{flex:none;width:36px;height:54px;border-radius:var(--radius-sm);object-fit:cover;background:var(--surface)}
+.ptile b{display:block;font-size:var(--fs-sm);font-weight:600;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.ptile span{display:block;font-size:var(--fs-xs);color:var(--dim);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.ptile.off{cursor:default;opacity:.85}
+.ptile.off:hover{border-color:var(--line)}
+/* The people strip above search results. */
+#peoplebar{display:none;gap:10px;overflow-x:auto;padding:2px 0 10px}
+#peoplebar.show{display:flex}
+@media (max-width:640px){
+  .pbody{padding:16px 14px 6px;gap:14px}
+  .pbody .face{width:84px;height:84px;font-size:var(--fs-xxl)}
+  .castwrap,.prow{padding-inline:14px}
+  .ptile{width:100%}
+}
+/* M23c: per-season episode grid on show pages */
+.epwrap h3{font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:14px 0 4px}
+.season{margin:8px 0 12px}
+.shead{font-size:var(--fs-md);font-weight:600;margin-bottom:7px;display:flex;gap:10px;align-items:center}
+.shead .mini{font-size:var(--fs-xs);padding:3px 9px}
+.epchips{display:flex;flex-wrap:wrap;gap:6px}
+.epchip{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 10px;border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--surface-2);color:var(--fg);cursor:pointer;font-size:var(--fs-sm);font-weight:600}
+.epchip span{font-size:var(--fs-xs);font-weight:400;color:var(--dim)}
+.epchip:hover:not(:disabled){border-color:var(--acc)}
+.epchip:disabled{opacity:.4;cursor:default}
+.epchip.pack{border-style:dashed}
+/* M23d discovery strips */
+#strips{max-width:1660px;margin:0 auto;padding:14px 22px 0}
+.strip h2{font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:6px 0 10px;font-weight:650}
+.striprow{display:flex;gap:13px;overflow-x:auto;padding:2px 2px 14px;scrollbar-width:thin}
+.striprow .card{flex:0 0 118px;width:118px;contain-intrinsic-size:118px 220px}
+.striprow .cap .sub{display:none}
+table{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+td,th{padding:7px 8px;text-align:start;border-top:1px solid var(--line);vertical-align:middle}
+th{color:var(--dim);border-top:none;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.05em}
+td.mono{font-variant-numeric:tabular-nums}
+.q{background:var(--surface-2);padding:2px 7px;border-radius:var(--radius-sm);font-size:var(--fs-xs);font-weight:600;white-space:nowrap}
+/* Codec / audio / dynamic-range tags on a release row. Quieter than the
+   resolution badge next to them: they qualify it, they don't replace it.
+   `.on` marks a tag the user asked for in their quality preference. */
+.tag{display:inline-block;background:var(--surface-2);border:1px solid var(--line);
+  color:var(--dim);font-size:var(--fs-xs);font-weight:600;padding:1px 6px;border-radius:var(--radius-pill);
+  white-space:nowrap;margin-inline-start:4px;vertical-align:1px}
+.tag.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,transparent);
+  background:color-mix(in srgb,var(--acc) 12%,transparent)}
+/* The release best matching the preference, at the top of the list. */
+.pick{color:var(--ok);font-size:var(--fs-xs);font-weight:700;letter-spacing:.03em;
+  white-space:nowrap;margin-inline-start:6px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.dim{color:var(--dim)}
+button.act{background:var(--acc);color:#fff;border:none;border-radius:var(--radius-sm);padding:6px 12px;
+  cursor:pointer;font-size:var(--fs-sm);font-weight:600;margin-inline-start:6px}
+button.act.ghost{background:transparent;border:1px solid var(--line);color:var(--fg)}
+/* Table rows: an accent OUTLINE that fills on hover. Twenty-five filled
+   primaries per page made every row shout; one visual weight per view. */
+button.act.quiet{background:transparent;border:1px solid var(--acc);color:var(--acc)}
+button.act.quiet:hover{background:var(--acc);color:#fff}
+button.act:hover{filter:brightness(1.1)}
+button.act:disabled{opacity:.35;cursor:default;pointer-events:none}
+/* Press acknowledgment (matches the dashboard). */
+button{transition:transform .06s,filter .1s}
+button:active:not(:disabled){transform:scale(.985);filter:brightness(1.05)}
+.clickflash{animation:clickflash .18s ease-out}
+@keyframes clickflash{0%{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent);filter:brightness(1.05)}100%{box-shadow:0 0 0 3px transparent}}
+/* ---- fix-match panel (M16) ---- */
+#fixpanel{border-top:1px solid var(--line);margin:14px 24px 0;padding:14px 0 4px}
+#fixpanel h4{margin:0 0 8px;font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+#fixpanel .frow{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center}
+#fixpanel input,#fixpanel textarea{background:var(--surface-2);border:1px solid var(--line);
+  color:var(--fg);border-radius:var(--radius-sm);padding:7px 10px;font-size:var(--fs-sm);outline:none}
+#fixpanel input:focus,#fixpanel textarea:focus{border-color:var(--acc)}
+#fixpanel textarea{width:100%;min-height:52px;resize:vertical;font-family:inherit}
+#fixres{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;margin:8px 0}
+.cand{display:flex;gap:10px;align-items:center;padding:6px 8px;border:1px solid var(--line);
+  border-radius:var(--radius-sm);cursor:pointer;background:var(--surface-2)}
+.cand:hover{border-color:var(--acc)}
+.cand img,.cand .cph{width:38px;height:56px;object-fit:cover;border-radius:var(--radius-sm);flex:none;background:var(--surface)}
+.cand .ct{font-size:var(--fs-sm);line-height:1.35;min-width:0}
+/* ---- arrivals (the tip watcher's user-visible half) ----
+   The wall must never reflow under the cursor uninvited, so a card that
+   lands while you are reading waits behind this pill instead. */
+#newpill{position:fixed;left:50%;top:64px;transform:translateX(-50%) translateY(-70px);
+  background:var(--acc);color:#0d1220;border:none;padding:8px 16px;border-radius:var(--radius-pill);
+  font-size:var(--fs-md);font-weight:650;cursor:pointer;z-index:25;opacity:0;
+  transition:transform .28s cubic-bezier(.2,.9,.3,1.2),opacity .28s;
+  box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#newpill.show{transform:translateX(-50%) translateY(0);opacity:1}
+/* Arrived-since-you-last-looked. The ring decays on its own so the wall
+   settles back to normal without a timer per card. */
+.card.fresh{animation:arrive .45s cubic-bezier(.2,.9,.3,1.2)}
+.card.fresh .poster{animation:freshring 60s ease-out forwards}
+@keyframes arrive{from{opacity:0;transform:translateY(-10px) scale(.97)}to{opacity:1}}
+@keyframes freshring{0%,55%{box-shadow:0 0 0 2px var(--acc)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}
+.badge.new{background:var(--acc);color:#0d1220;font-weight:700;letter-spacing:.04em}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);
+  background:var(--surface-2);border:1px solid var(--line);color:var(--fg);padding:10px 18px;
+  border-radius:var(--radius);font-size:var(--fs-md);transition:transform .25s ease;z-index:30;
+  box-shadow:0 8px 30px rgba(0,0,0,.55)}
+#toast.show{transform:translateX(-50%) translateY(0)}
+/* A failure looks like one, the same way it does on the dashboard - by
+   CLASS and never an inline style, so nothing outranks the rules
+   around it. Read the note at the dashboard's own #toast.toastbad. */
+#toast.toastbad{border-color:var(--bad)}
+/* Off-screen but still in the accessibility tree: the live region and
+   any text that exists only to be spoken. Same rule as the dashboard. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* ================= phone + touch layer - purely additive ================= */
+/* Tap targets ≥44px on touch screens (and in any phone-width window). */
+@media(pointer:coarse),(max-width:640px){
+  .tabs button{min-height:40px;padding:8px 13px}
+  #q,select{min-height:44px}
+  button.act{min-height:44px;padding:8px 15px}
+  .hero .x{width:44px;height:44px;font-size:var(--fs-xl)}
+  .bar .dash{padding:10px 4px}
+  .cand{min-height:56px}
+  #fixpanel input{min-height:44px}
+}
+/* Phone layout (≤640px). */
+@media(max-width:640px){
+  /* §Stage4: the phone bar keeps the logo, the search box and the View
+     button. Everything else is in the sheet - including the category tabs
+     and the nav, which JS moves in at this width. Measured before: 291px
+     of bar + 34px of chips on an 812px screen, sticky, i.e. 40% gone
+     before a single poster. */
+  /* One row: the mark, the search box, and the way into everything else. */
+  .bar{flex-wrap:nowrap;gap:9px;--barpx:12px;--barpy:9px}
+  #densctl{display:none}
+  .bar h1{font-size:var(--fs-lg)}
+  .bar h1 a span,.bar h1 a::after{display:none}
+  #q{flex:1 1 auto;min-width:0;max-width:none}
+  .viewpop{flex:none}
+  /* The sheet's own controls stack full-width and stay tappable. */
+  .vpbody .tabs button{padding:9px 10px}
+  /* Navigation stays visible: it is not a view option, and nobody looks
+     for "settings" inside a menu called View. Icon-only at this width so
+     four destinations cost one short row. */
+  .bar{flex-wrap:wrap;row-gap:9px}
+  .bar .nav{order:3;flex:1 1 100%;justify-content:space-between}
+  .bar .nav .pill{flex:1;justify-content:center;display:inline-flex;align-items:center;
+    min-height:40px;padding:4px 6px}
+  .bar .nav .pill span{display:none}
+  /* 3 posters across a phone, 2 on the narrowest - until the slider
+     says otherwise (an explicit zoom sets --tile inline). */
+  .wall{--tile:102px;gap:12px 9px;padding:12px 12px 48px}
+  /* Narrow posters: smaller badges; TV moves to the bottom corner so it
+     never collides with the quality badge. */
+  .badge{font-size:var(--fs-xs);padding:2px 5px;max-width:calc(100% - 14px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .badge.tv{top:auto;bottom:7px;max-width:none}
+  .ph .t{font-size:var(--fs-sm)}
+  .cap{font-size:var(--fs-sm)}
+  /* Detail overlay becomes a full-width bottom sheet. */
+  .sheet{margin:16px 0 0;max-width:none;border-radius:var(--radius) var(--radius) 0 0;min-height:calc(100vh - 16px)}
+  .hero img{height:190px}
+  .body{flex-direction:column;gap:12px;padding:0 14px 16px;margin-top:-70px}
+  .body .pst{width:104px}
+  .info{padding-top:6px}
+  .info h2{font-size:var(--fs-xl)}
+  #fixpanel{margin:14px 14px 0}
+  .rels{padding:6px 14px 26px}
+  /* Releases table → stacked rows (block table so nowrap stems clip
+     instead of widening the sheet). */
+  .rels table,.rels tbody{display:block}
+  .rels thead{display:none}
+  .rels tr{display:block;padding:10px 0;border-top:1px solid var(--line)}
+  .rels td{display:inline-block;border:none;padding:2px 10px 2px 0;vertical-align:middle}
+  .rels td:nth-child(2){display:block;max-width:100%!important;padding:2px 0}
+  .rels td:last-child{display:block;text-align:right;padding:8px 0 0}
+  .rels td:last-child .act{margin-left:8px}
+  #toast{max-width:calc(100vw - 28px);bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+}
+/* Built-in indexer switched off. This page stops being a wall and
+   becomes the search over your indexer accounts, so everything that
+   reads the LOCAL index goes: the poster grid and its strips, the
+   layout/density/zoom controls that only shape a grid, the local-only
+   filters, and the surface switcher itself (there is one surface now).
+   The search box, the category tabs and the results table stay - they
+   are what pull search uses. The setter of this class is the boot block
+   in the script; it runs before first paint, so nothing flashes. */
+body.noidx #views,body.noidx #strips,body.noidx #wall,
+body.noidx #suggest,body.noidx #chips,body.noidx #affnote,
+body.noidx #scope,body.noidx #sort,body.noidx #lsort,
+body.noidx #densctl,body.noidx #zoomwrap,body.noidx #unmChip,body.noidx #hidChip,
+/* No local index means nothing to group: wall2 groups this machine's
+   titles, and in this mode there are none. */
+body.noidx #grptog,
+body.noidx #viewPop{display:none!important}
+/* Nothing to search at all: built-in indexer off AND no indexer account.
+   A class rather than inline styles because setView() runs after the
+   boot block and sets #list's display itself - this has to outrank it,
+   and only !important does. */
+body.nosearch #list,body.nosearch #q,body.nosearch #tabs,
+body.nosearch #sortwrap,body.nosearch #more{display:none!important}
+/* Sits where the results table would be, when there is no indexer
+   account to search either - a blank page with a search box that can
+   never answer is worse than saying so. */
+#noidxnote{max-width:640px;margin:34px auto;padding:0 18px;line-height:1.65;
+  font-size:var(--fs-md);color:var(--dim);text-align:center}
+#noidxnote b{color:var(--fg)}
+#noidxnote a{color:var(--acc)}
+/* Window Controls Overlay, the wall's half of what the dashboard got in
+   72031b498. An installed Chromium PWA whose manifest asks for it draws
+   the page all the way UP INTO the title bar and hands back the strip
+   the window buttons do NOT occupy as env(titlebar-area-x/y/width/
+   height). This page is reached from the dashboard by an ordinary
+   same-origin link, so the installed window navigates here in place and
+   inherits the display mode - without the rules below the bar's contents
+   sit under whichever row of buttons the platform draws, and the window
+   has no drag handle at all. This used to name the nav as the thing at
+   risk, because it was margin-inline-start:auto - hard against the right
+   edge, exactly where Windows and Linux put their buttons. The nav now
+   sits at the START of the bar instead, beside the logo, which is where
+   macOS puts ITS buttons, so the hazard did not go away, it swapped
+   platforms. Nothing here needed changing for that and nothing should:
+   the two padding terms below are computed from env(titlebar-area-x) and
+   the remainder, so they inset the bar by whatever the platform occupies
+   on EITHER side. The rule was never about which end the nav was at.
+
+   Everything is inside the query, which matches nowhere else: a plain
+   tab, a standalone-mode install, the mac wrapper and every non-Chromium
+   browser keep exactly the layout they had, with no class to set and no
+   script to run. --tbh is untouched and stays in the padding-top term -
+   it is the mac wrapper's inset (WebKit has neither this display mode
+   nor these env() variables), so the two mechanisms never both apply,
+   but nothing here depends on that.
+
+   NO SCRIPT, and that is the one place this deliberately differs from
+   the dashboard. There, --wcoL/--wcoR are MEASURED by wcoSync() because
+   its header sits inside a centred, padded .wrap: env(titlebar-area-x)
+   is measured from the VIEWPORT's left edge, so the raw value
+   over-indents that header by the .wrap's own inset. This bar is a
+   full-bleed child of a margin-0 body, so its own left edge IS the
+   viewport's and the raw env is exact. The right inset is the room the
+   strip leaves at its far end, which is the bar's width minus the
+   strip's right edge - and 100% is exactly the bar's width here, since a
+   percentage padding resolves against the containing block (body, i.e.
+   the layout viewport MINUS any classic scrollbar). 100vw would be the
+   window width instead and would over-inset by the scrollbar. */
+@media (display-mode: window-controls-overlay){
+  .bar{padding-top:calc(var(--barpy) + var(--tbh,0px) + env(titlebar-area-y,0px));
+    padding-left:calc(var(--barpx) + env(titlebar-area-x,0px));
+    padding-right:calc(var(--barpx) + 100% - env(titlebar-area-x,0px)
+      - env(titlebar-area-width,100%));
+    /* So the drag handle covers the whole strip even before the bar's own
+       content has made it that tall. */
+    min-height:env(titlebar-area-height,33px);
+    /* The empty room in the bar IS the title bar's drag handle. There is
+       no other one: a WCO window that marks nothing draggable can be
+       moved only by its edges. */
+    -webkit-app-region:drag;app-region:drag}
+  /* ...and every control inside it has to opt back out, or it cannot be
+     clicked at all - a drag region swallows the press. Anything
+     interactive that joins the bar belongs on this list. The View
+     popover's own menu is not here because script moves #viewMenu onto
+     <body> at load (see the backdrop-filter trap in the script below), so
+     it never sits inside the drag region. */
+  .bar a,.bar button,.bar input,.bar select,.bar label{
+    -webkit-app-region:no-drag;app-region:no-drag}
+}
+/* Title Case nav, same as the dashboard header (labels are lowercase in i18n). */
+.nav .pill{text-transform:capitalize}
+/* Destinations are tabs, not pills - same rule as the dashboard header. */
+.bar .nav{gap:4px 20px}
+.bar .nav a.pill{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;
+  padding:5px 4px 4px;color:var(--dim);font-size:var(--fs-md);font-weight:550}
+.bar .nav a.pill:hover{background:none;color:var(--fg);border-bottom-color:var(--line)}
+.bar .nav a.pill.on{background:none;color:var(--fg);border-bottom-color:var(--acc)}
+
+/* CSP-safe helper classes replacing inline style= attributes in wall markup & renderers */
+[data-hide]{display:none}
+.w-sentinel{height:1px}
+.w-credit{text-align:center;color:var(--dim);font-size:var(--fs-xs);padding:0 0 28px;line-height:1.7}
+.w-credit a{color:var(--dim)}
+.w-empty-cta{margin-top:14px}
+.w-empty-btn{padding:7px 14px;font-size:var(--fs-md)}
+.w-slow-note{grid-column:1/-1;font-size:var(--fs-sm);padding:2px 2px 6px}
+.w-strip-busy{padding:2px 0 6px}
+.w-badge-app{background:rgba(245,180,69,.85);color:#1a1207}
+.w-badge-music{background:rgba(158,206,106,.85);color:#0d1608}
+.w-badge-book{background:rgba(224,175,104,.85);color:#1a1207}
+.w-badge-custom{background:rgba(122,162,247,.85);color:#0d1220}
+.w-badge-reaped{background:rgba(214,69,69,.9);color:#fff}
+.w-dot-gone{background:var(--bad)}
+.w-reaped-tag{color:var(--bad);font-size:var(--fs-xs);font-weight:700}
+.w-act-cell{text-align:end;white-space:nowrap}
+.w-ph-full{height:100%}
+.w-sheet-watch{margin-inline-start:8px;vertical-align:3px}
+.w-sheet-meta-tight{margin-top:-4px}
+.w-sheet-btns{margin-top:10px}
+.w-fix-h4{margin-top:14px}
+.w-fix-q{flex:1;min-width:160px}
+.w-fix-title{flex:2;min-width:160px}
+.w-fix-year{width:80px}
+.w-fix-genres{flex:1;min-width:120px}
+.w-fix-art{flex:1;min-width:180px}
+.w-fix-pad{padding:6px 2px}
+.w-mergeres{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;margin:8px 0}
+.w-rel-stem{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w-rel-empty{padding:6px 2px 2px;font-size:var(--fs-sm)}
+.w-sess-hint{font-size:var(--fs-sm);margin:2px 0 8px}
+.w-sess-stem{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w-sess-foot{margin-top:8px;text-align:end}
+.w-cand-title{margin:0 0 4px}
+.w-cand-sub{font-size:var(--fs-sm);margin-bottom:10px}
+.w-cand-pad{padding:8px 0}
+.w-cand-row{display:flex;align-items:center;gap:10px;padding:7px 2px;border-top:1px solid var(--line)}
+.w-cand-main{flex:1;min-width:0}
+.w-cand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w-cand-nuked{color:var(--warn,#e0af68)}
+.w-cand-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.w-person-h2{margin:0 0 4px;font-size:var(--fs-xl)}
+.w-person-h3{font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:14px 24px 8px}
+.w-person-main{min-width:0;flex:1}
+.w-person-btns{margin-top:8px}
+.w-filmo-h3{width:100%;font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:14px 0 8px}
+.w-filmo-note{text-transform:none;letter-spacing:0}
+.w-hero-sp{height:64px}
+.w-hid-body{padding:0 24px 26px}
+.w-hid-h2{margin:0 0 6px}
+.w-hid-sub{font-size:var(--fs-sm);margin-bottom:8px}
+.w-hid-h4{margin:18px 0 8px;font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.w-hid-row{display:flex;gap:8px;margin:12px 0 4px;flex-wrap:wrap;align-items:center}
+.w-hid-input{flex:1;min-width:160px;background:var(--surface-2);border:1px solid var(--line);color:var(--fg);border-radius:var(--radius-sm);padding:7px 10px;outline:none}
+.w-gold{color:var(--gold)}

@@ -1,0 +1,250 @@
+below has been parsed, so there is no computed --bg
+// to read yet. They ARE the palette's --bg - move them when it moves.
+window.nzbfastSyncThemeColor = function(){
+  var THEME_BG = {light:'#eef0f5', dark:'#0e1014', contrast:'#000000'};
+  var tags = document.querySelectorAll('meta[name="theme-color"]');
+  if(!tags.length) return;
+  var c = null;
+  try{
+    // A user's own background outranks the theme's, exactly as the
+    // [data-userbg] rule below outranks the theme's --bg. Same literal
+    // #rrggbb test as everywhere else: this value reaches a colour.
+    var ub = localStorage.getItem('nzbfastuserbg');
+    if(ub && /^#[0-9a-f]{6}$/i.test(ub)) c = ub;
+  }catch(e){/* private mode: fall through to the theme */}
+  if(!c) c = THEME_BG[document.documentElement.getAttribute('data-theme')] || null;
+  for(var i=0;i<tags.length;i++){
+    var t = tags[i];
+    if(c){ if(t.dataset.auto===undefined) t.dataset.auto = t.content; t.content = c; }
+    else if(t.dataset.auto!==undefined){ t.content = t.dataset.auto; delete t.dataset.auto; }
+  }
+};
+window.nzbfastSyncThemeColor();
+</script>
+<style>
+:root{
+  /* Tell the browser this is a dark UI. Without it, every control the OS
+     draws itself - <select> popups, scrollbars, number spinners, date
+     pickers - is painted LIGHT while inheriting our near-white --fg, so
+     the dropdown list came out white-on-white (measured 1.20:1, i.e.
+     invisible). Reported from a Windows machine; macOS happened to hide
+     it because its popups carry their own colours. */
+  color-scheme:dark;
+  --bg:#0e1014;--surface:#171a21;--surface-2:#1e222b;--fg:#e8eaf0;--dim:#8991a5;
+  --line:rgba(140,150,175,.14);--acc:#4da3ff;--acc2:#8d71ff;
+  --ok:#35c88a;--warn:#f5b445;--bad:#ec5a5a;
+  --p0:#4da3ff;--p1:#35c88a;--p2:#f5b445;--p3:#ec5a5a;--p4:#7c5cff;--p5:#22c3d6;
+  /* Identity colours: things that ARE something (a provider, a server),
+     not things that MEAN something. Deliberately avoids the exact
+     ok/warn/bad hues so a healthy provider is never painted error-red
+     just because it is fourth in the list. */
+  --id0:#4da3ff;--id1:#22c3d6;--id2:#8d71ff;--id3:#e07ab8;--id4:#7cb87c;--id5:#c9a15a;
+  --gold:#f0c33c;--code:#1d222d;--mark:#4a3f14;
+}
+/* The light theme used to override only the neutrals and accents, so it
+   inherited the DARK palette's status colours and rendered them on white:
+   ok 2.15:1, warn 1.83:1, bad 2.98:1 - all below the 4.5:1 floor, which
+   is why "Completed" looked washed out in light mode. These are the same
+   hues walked down in lightness until they clear 4.5:1 on white, --bg and
+   --surface-2 alike. The chart series (--p0..--p5) stay bright: they are
+   fills read against their own legend, not body text. */
+@media (prefers-color-scheme:light){:root{
+  color-scheme:light;
+  --bg:#eef0f5;--page:#fff;--surface:#fff;--surface-2:#f6f7fb;--fg:#171b26;--dim:#5c6577;
+  --line:rgba(30,40,70,.10);--acc:#1e6bcf;--acc2:#6d47e6;
+  --ok:#217c56;--warn:#976208;--bad:#d81919;
+  --code:#f0f2f7;--mark:#fff3c9;
+}}
+/* Explicit theme choice. These are attribute selectors, so they outrank
+   the media query above whichever way the OS is set - "Auto" simply means
+   no data-theme attribute at all, which leaves the media query in charge.
+   Applied before first paint by the script above, so a light-theme user
+   never sees a dark flash. */
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#eef0f5;--page:#fff;--surface:#fff;--surface-2:#f6f7fb;--fg:#171b26;--dim:#5c6577;
+  --line:rgba(30,40,70,.10);--acc:#1e6bcf;--acc2:#6d47e6;
+  --ok:#217c56;--warn:#976208;--bad:#d81919;
+  --code:#f0f2f7;--mark:#fff3c9;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0e1014;--surface:#171a21;--surface-2:#1e222b;--fg:#e8eaf0;--dim:#8991a5;
+  --line:rgba(140,150,175,.14);--acc:#4da3ff;--acc2:#8d71ff;
+  --ok:#35c88a;--warn:#f5b445;--bad:#ec5a5a;
+  --code:#1d222d;--mark:#4a3f14;
+}
+/* High contrast: pure black ground, white text, and a --dim that is a
+   real reading colour rather than a muted one. Every pair here clears
+   WCAG AAA (7:1) against --bg, and the borders stop being hairlines. */
+:root[data-theme="contrast"]{
+  color-scheme:dark;
+  --bg:#000;--surface:#0b0b0d;--surface-2:#16161a;--fg:#fff;--dim:#d2d6e0;
+  --line:rgba(255,255,255,.34);--acc:#7ac2ff;--acc2:#c0a8ff;
+  --ok:#5ce0a4;--warn:#ffd166;--bad:#ff8b8b;
+  --p0:#7ac2ff;--p1:#5ce0a4;--p2:#ffd166;--p3:#ff8b8b;--p4:#c0a8ff;--p5:#63dcec;
+  --id0:#7ac2ff;--id1:#63dcec;--id2:#c0a8ff;--id3:#f2a5d2;--id4:#a4d6a4;--id5:#e0c08a;
+  --gold:#ffd166;--code:#16161a;--mark:#5a4a12;
+}
+/* A user-set accent overrides whatever the theme chose. Kept as its own
+   layer so switching theme does not silently discard the accent. */
+:root[data-accent]{--acc:var(--user-acc)}
+/* §Stage6 appearance studio. Everything below is a LAYER over the chosen
+   theme rather than a replacement for it, so switching theme keeps your
+   shape, density and palette, and a custom colour keeps overriding until
+   you clear it. All applied before first paint by the script above. */
+:root{--radius:13px;--radius-sm:7px;--radius-pill:99px}
+/* Type scale: six steps, nothing between them. 11 labels and badges,
+   12 secondary text, 14 body, 16 section headings, 20 titles, 28
+   display. A page that wants another size is asking for a seventh step,
+   not a literal.
+   Body was 13 and headings sat on it too, so 11/12/13 - three steps a
+   pixel apart - carried almost every line on the page and a heading was
+   told from its content by weight alone. 14/16 opens a real gap between
+   reading text and the structure above it; Appearance > Interface scale
+   still zooms the whole page for anyone who wants it denser. */
+:root{--fs-xs:12px;--fs-sm:13px;--fs-md:15px;--fs-lg:17px;--fs-xl:20px;--fs-xxl:28px;--tap:40px}
+:root[data-corners="square"]{--radius:3px;--radius-sm:3px}
+:root[data-corners="round"]{--radius:20px;--radius-sm:12px}
+/* Border strength. Composed from --fg so one rule covers light and dark:
+   the theme flips --fg, and the border follows it. */
+:root[data-border="faint"]{--line:color-mix(in srgb,var(--fg) 6%,transparent)}
+:root[data-border="strong"]{--line:color-mix(in srgb,var(--fg) 30%,transparent)}
+/* Chart series. The default set is chosen for separation on a dark
+   ground; the colour-blind-safe set is Okabe-Ito, which stays
+   distinguishable under deuteranopia and protanopia - the common cases,
+   and the ones a red/green pair fails. */
+:root[data-palette="cb"]{--p0:#56b4e9;--p1:#009e73;--p2:#e69f00;--p3:#d55e00;
+  --p4:#cc79a7;--p5:#0072b2;
+  --id0:#56b4e9;--id1:#0072b2;--id2:#cc79a7;--id3:#e69f00;--id4:#009e73;--id5:#d55e00}
+:root[data-palette="warm"]{--p0:#f0894a;--p1:#e5c04a;--p2:#d9605e;--p3:#b07cc6;
+  --p4:#5ea9c9;--p5:#7cb87c;
+  --id0:#f0894a;--id1:#e5c04a;--id2:#b07cc6;--id3:#5ea9c9;--id4:#7cb87c;--id5:#d9605e}
+/* Motion. The OS setting is honoured by default (the media query above);
+   these let someone override it per browser in either direction. */
+:root[data-motion="none"] *{animation:none!important;transition:none!important;
+  scroll-behavior:auto!important}
+@media (prefers-reduced-motion:reduce){
+  :root[data-motion="full"] *{animation-duration:revert!important;transition-duration:revert!important}
+}
+/* A user's own colours, applied over whichever theme is selected. */
+:root[data-userbg]{--bg:var(--user-bg);--page:var(--user-bg)}
+/* --page is the ground a page with NO boxes sits on (the dashboard, since
+   its cards became sections). Light themes make it white: the grey --bg
+   was there to lift white cards off it, and with the cards gone it only
+   greyed the text. Dark themes leave it unset, so it falls back to --bg.
+   The wall and the manual still draw panels on --bg and do not use it. */
+:root[data-usersurface]{--surface:var(--user-surface);--card:var(--user-surface);--panel:var(--user-surface)}
+:root[data-userfg]{--fg:var(--user-fg)}
+/* Header controls. The dashboard's header row and the wall's bar are
+   pills, chips and ghost buttons: transparent, --dim text, --line
+   border - so a chosen accent reached nothing but their focus ring and
+   the top of every page stayed grey whatever palette was picked ("the
+   main buttons on top lack personality ... colorize them like the
+   cards, background and text", r/usenet 31 Aug 2026).
+   Composed, not copied: one definition here covers all five theme
+   states AND a user's own Cards/Text colours, because --acc, --surface,
+   --fg and --line are already whatever the theme (or that user) says.
+   The accent is mixed IN rather than laid over, so it can never invert
+   a pair - the fills stay anchored to --surface and the text to --fg,
+   and the worst a wild accent can do is tint them. The three fills are
+   a deliberate ramp (rest, hover, current) and the two borders follow
+   it, so the marked destination is still the loudest control in the row
+   without needing a second colour to say so. */
+:root{
+  --ctl-bg:color-mix(in srgb,var(--acc) 8%,var(--surface));
+  --ctl-bg-hi:color-mix(in srgb,var(--acc) 16%,var(--surface));
+  --ctl-bg-on:color-mix(in srgb,var(--acc) 28%,var(--surface));
+  --ctl-line:color-mix(in srgb,var(--acc) 34%,var(--line));
+  --ctl-line-hi:color-mix(in srgb,var(--acc) 60%,var(--line));
+  --ctl-fg:color-mix(in srgb,var(--acc) 25%,var(--fg));
+}
+/* Font. OpenDyslexic is not shipped (it is a licensed download), so this
+   picks the most legible stacks already on the machine rather than
+   pretending to install one. */
+:root[data-font="readable"] body{font-family:"Atkinson Hyperlegible","Lexend",Verdana,Tahoma,
+  -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:.01em}
+:root[data-font="mono"] body{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* Native popup lists take neither our page background nor, on some
+   engines, the color-scheme hint - so state them outright. Belt and
+   braces with color-scheme above: whichever the engine honours, the list
+   is legible. */
+option,optgroup{background:var(--surface);color:var(--fg)}
+/* Shape reaches the surfaces through these, so a page rule that names a
+   literal radius simply keeps its own. */
+.card,.tile,.sheet,#fsmodal,#gbmodal,.vpmenu,.setrail{border-radius:var(--radius)}
+button,input.txt,select.sel,input.search,.chip{border-radius:var(--radius-sm)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* The interface-scale control, for every page that inlines these tokens.
+   `zoom` rather than a root font-size: these pages size everything in px,
+   so the old root-font-size approach moved nothing (see the loader
+   above). Zoom takes the whole layout with it - type, spacing, controls
+   and chart furniture together - which is also what a size control is
+   normally expected to do, and it cannot leave text overflowing padding
+   that stayed behind.
+
+   On the BODY, not :root: zooming the root element re-scales the
+   viewport that position:fixed and 100vh resolve against, so the header
+   and any fixed overlay drift. Default 1 means a page with no setting is
+   byte-identical to before. */
+body{zoom:var(--ui-zoom,1)}
+
+/* One icon class. 1em so an icon scales with the text it sits beside,
+   including the user's text-size setting. */
+.ic{width:1.05em;height:1.05em;flex:none;vertical-align:-.16em;
+  fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+.ic.solid{fill:currentColor;stroke:none}
+
+/* A checkbox and its label as ONE row: the secondary toggles under a
+   card's main controls. Lives here rather than in a page because it was
+   defined in wall.html alone while dashboard.html used it three times -
+   so on the dashboard it styled nothing, and the watchlist's three
+   toggles rendered as one run-on inline sentence
+   ("...wanted items [] Grab as soon as a match is posted At most [ ] of
+   those checks an hour"), with the number input marooned mid-sentence.
+   Reported by a tester on 1.1.5; measured in the page, all three labels
+   sat at the same `top`. */
+.mtog{display:flex;align-items:center;gap:5px;color:var(--dim);font-size:var(--fs-sm);
+  white-space:nowrap;cursor:pointer;user-select:none}
+.mtog input{accent-color:var(--acc);margin:0}
+
+/* Shared sprite & CSP-safe layout/visibility utility classes (no inline style= attrs). */
+.icon-sprite{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.u-hide{display:none!important}
+.u-vis-hide{visibility:hidden}
+.u-end{text-align:end}
+.u-center{text-align:center}
+.u-nowrap{white-space:nowrap}
+.u-min0{min-width:0}
+.u-bold{font-weight:600}
+.u-b700{font-weight:700}
+.u-op7{opacity:.7}
+.u-dim{color:var(--dim)}
+.u-bad{color:var(--bad)}
+.u-warn{color:var(--warn)}
+.u-ok{color:var(--ok)}
+.u-acc{color:var(--acc)}
+.u-xs{font-size:var(--fs-xs)}
+.u-sm{font-size:var(--fs-sm)}
+.u-md{font-size:var(--fs-md)}
+.u-grid1{grid-template-columns:1fr}
+.u-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.u-row-sm{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.u-row-md{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.u-row-lg{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.u-between{display:flex;justify-content:space-between;align-items:center}
+.u-inline-row{display:inline-flex;align-items:center;gap:6px}
+.u-inline-tight{margin:0;display:inline-flex;align-items:center;gap:4px}
+.u-mt2{margin-top:2px}
+.u-mt4{margin-top:4px}
+.u-mt5{margin-top:5px}
+.u-mt8{margin-top:8px}
+.u-mt14{margin-top:14px}
+.u-mb8{margin-bottom:8px}
+.u-mb12{margin-bottom:12px}
+.u-w100{width:100px}
+.u-w8ch{width:8ch}
+.u-ptr{cursor:pointer}
+.u-flex1{flex:1;min-width:160px}
