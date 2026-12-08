@@ -604,10 +604,12 @@ fn the_helper_argv_puts_the_program_last_so_the_callers_arguments_follow() {
 /// and both call sites read those numbers.
 #[test]
 fn the_helpers_own_exit_codes_are_outside_every_tools_range() {
-    assert!(
-        windows::EXIT_NOT_CONFINED > 128,
-        "must not look like a tool"
-    );
+    const {
+        assert!(
+            windows::EXIT_NOT_CONFINED > 128,
+            "must not look like a tool"
+        );
+    }
     assert_ne!(windows::EXIT_NOT_CONFINED, windows::EXIT_NO_CHILD);
     for tool_code in 0..=11 {
         assert_ne!(windows::EXIT_NOT_CONFINED, tool_code);

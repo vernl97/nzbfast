@@ -2635,7 +2635,7 @@ impl Extractor {
                 if let Some(hook) = ctl.pre_wait.lock_ok().as_ref() {
                     hook();
                 }
-                st = ctl.cv.wait(st).unwrap();
+                st = ctl.cv.wait(st).unwrap_or_else(|e| e.into_inner());
                 super::chasestat::vol_park(t);
             }
         };

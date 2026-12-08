@@ -134,8 +134,6 @@ too_many_arguments = "allow"
 type_complexity = "allow"
 large_enum_variant = "allow"
 ptr_arg = "allow"
-assertions_on_constants = "allow"
-unnecessary_unwrap = "allow"
 
 # --- below this line: kept on purpose, not debt ---
 # The two doc lints below are a house-style clash, not debt. Copy rules ban

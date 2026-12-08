@@ -513,7 +513,7 @@ mod tests {
             }
         }
         assert_eq!(worst, SIZELESS_MAX, "the ceiling moved - re-derive it");
-        assert!(SIZELESS_MAX < STRONG);
+        const { assert!(SIZELESS_MAX < STRONG) };
     }
 
     #[test]

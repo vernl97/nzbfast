@@ -4164,6 +4164,7 @@ fn a_mapped_packet_file_parses_identically_to_a_read_one() {
 /// A ceiling that a 2.5 GB payload at 110% redundancy can reach is not a
 /// sanity bound.
 #[test]
+#[expect(clippy::assertions_on_constants)]
 fn the_packet_file_ceiling_clears_a_real_recovery_volume() {
     const ONE_GIB: u64 = 1 << 30;
     assert!(

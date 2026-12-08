@@ -396,7 +396,28 @@ export function helpEsc(e){ if(e.key==='Escape') closeHelp(); }
 // Identity palette (providers, servers): --id*, not --p*. The chart set
 // doubles as ok/warn/bad, and PC used to hand the error red to whichever
 // provider happened to be fourth in the list.
-export const PC = ['--id0','--id1','--id2','--id3','--id4','--id5'].map(v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+//
+// Read once here and never rebound: charts.js, queue.js and modals.js
+// imported THIS array and index it, so a theme, accent or palette change
+// has to move the colours inside it (refreshPalette), not replace it.
+function paletteNow(){
+  const vars=['--id0','--id1','--id2','--id3','--id4','--id5'];
+  // The Node unit tests lift these functions into a sandbox with no DOM.
+  if(typeof document==='undefined'||!document||typeof getComputedStyle!=='function')
+    return vars.map(()=> '');
+  const root=document.documentElement;
+  if(!root) return vars.map(()=> '');
+  const cs=getComputedStyle(root);
+  return vars.map(v=>cs.getPropertyValue(v).trim());
+}
+
+export const PC = paletteNow();
+
+// Re-read the identity tokens after a theme, accent or palette change, so
+// an idle dashboard's charts do not keep the previous colours (the rAF
+// loop only covers them while a download is running). In place on
+// purpose - see PC above.
+export function refreshPalette(){ PC.splice(0, PC.length, ...paletteNow()); }
 
 // TODO 19 (public request #4): the dashboard session's CSRF token, read
 // from the readable companion cookie the daemon sets beside the HttpOnly

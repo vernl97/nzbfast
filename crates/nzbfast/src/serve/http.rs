@@ -1907,458 +1907,492 @@ pub(super) fn spawn_http_workers(
                 let Some(req) = refuse_if_stopping(req, stop_baseline) else {
                     break;
                 };
-                let url = req.url().to_string();
-                let (path, query) = url.split_once('?').unwrap_or((url.as_str(), ""));
-                // SABnzbd answers `/api/` exactly as it answers `/api`, and
-                // clients written against "the SABnzbd API" lean on that:
-                // Homepage's sabnzbd widget builds its URL with the slash and
-                // got a flat 404 from us (issue #22), which reads as "this
-                // API is broken" rather than "this API is picky". The same
-                // miss hit /newznab/api/, i.e. an *arr pointing an indexer
-                // here. Normalize ONE trailing slash for route matching.
-                // "/" must survive the trim - trimmed to "" it would
-                // match no arm at all. It is the dashboard shell only
-                // when `dashboard` is on (TODO 281 IO3b made that a
-                // droppable feature); in the slim build it falls through
-                // to the 404 at the foot of this loop, which is still an
-                // answer and not a panic. Every sub-path arm below
-                // already trims its own remainder, so this only ever
-                // reaches the exact-match arms.
-                let path = match path.strip_suffix('/') {
-                    Some("") | None => path,
-                    Some(trimmed) => trimmed,
-                };
-                // TODO 281 IO3b: the whole browser-facing surface -
-                // this shell, the stylesheet, the catalogues, the manuals
-                // and the favicons - is `dashboard`-gated. Without it an
-                // unknown path falls through to the 404 at the foot of
-                // this loop, which is the honest answer for a build that
-                // carries no page: there is no hidden door to find.
-                // TODO 19 (public request #4): the login form, ahead of
-                // the shell so a sign-in page is reachable without one.
-                #[cfg(feature = "dashboard")]
-                if path == "/login" {
-                    route_login(req, &d);
-                    continue;
-                }
-                #[cfg(feature = "dashboard")]
-                if path == "/logout" {
-                    route_logout(req, &d);
-                    continue;
-                }
-                #[cfg(feature = "dashboard")]
-                if path == "/" || path == "/index.html" {
-                    // TODO 19: with a login form configured and no live
-                    // session, the shell is not served at all. Sending
-                    // 1.2 MB of page that will then have every one of
-                    // its calls refused is worse than a redirect in
-                    // every way - it is slower, it shows the reader a
-                    // broken dashboard, and it hands an unauthenticated
-                    // visitor the whole UI to read. The WALL takes the
-                    // same treatment below.
-                    if nzbfast_daemon::websession::login_on(&d)
-                        && !d.auth.sessions.is_live(session_id(&req, &d).as_deref())
-                    {
-                        redirect_to(req, "/login");
-                        continue;
-                    }
-                    // The daemon state the page needs BEFORE its first
-                    // paint - locale, indexer switches - is stamped in by
-                    // `ShellKey`, which owns every such input and is the
-                    // key the built page is cached under, so a
-                    // revalidation answers 304 without rebuilding 1.2 MB.
-                    // Cache-Control stays no-cache (a stale cached page
-                    // keeps polling with old JS).
-                    respond_shell(req, &d, Shell::Dashboard);
-                    continue;
-                }
-                // The user's own stylesheet (TODO §140 / issue #31), read
-                // from the config folder per request - see `user_css` for
-                // why this one asset is not embedded. Unauthenticated like
-                // the icons and the page that links it: same origin, same
-                // reachability, and the content is the user's own CSS.
-                // Missing file = an empty 200, so a browser console stays
-                // clean for the 99% who never wrote one.
-                #[cfg(feature = "dashboard")]
-                if path == "/custom.css" {
-                    respond_page(req, user_css(&d.cfg_path), "text/css; charset=utf-8");
-                    continue;
-                }
-                // The SABnzbd settings page an *arr sends the user to
-                // when its download-client Test refuses a category.
-                //
-                // That refusal is entirely the CLIENT's: its message, its
-                // error code, and an `infoLink` it builds from OUR host
-                // and port - `http://<host>:<port>/config/categories/`,
-                // because it believes it is talking to SABnzbd, which
-                // really does serve that path. Measured 31 Aug 2026
-                // during the *arr certification round: we answered 404,
-                // so the one user who is already stuck, on the first
-                // button they ever press, was handed a link that goes
-                // nowhere. Two clients hit it out of the box - Whisparr
-                // v3 ships category `whisparr` and Readarr ships
-                // `Readarr`, neither in DEFAULT_CATS.
-                //
-                // Deliberately ONE route and not a `/config/*` tree: the
-                // rest of that surface is a SABnzbd page layout we do not
-                // emulate, and a redirect for a path no client ever sends
-                // is a door with nothing behind it. The trailing slash
-                // the client actually sends is handled by the normalizer
-                // above, so both spellings arrive here as
-                // `/config/categories`.
-                //
-                // Unauthenticated, like the shell it points at: nothing
-                // follows this link but a human in a browser, it carries
-                // no content of its own, and a 403 here would put a
-                // refusal in front of somebody whose whole problem is
-                // that they cannot find the settings page. 302 rather
-                // than 301 - a permanent redirect is cached by the
-                // browser forever, and where this lands is a property of
-                // the dashboard, not of the protocol.
-                //
-                // `dashboard`-gated with the rest of the browser-facing
-                // surface (TODO 281 IO3b): with no page embedded there is
-                // nowhere to send anyone, and the 404 at the foot of this
-                // loop is the honest answer for that build.
-                #[cfg(feature = "dashboard")]
-                if path == "/config/categories" {
-                    let _ = req.respond(
-                        nzbfast_http::Response::from_string("")
-                            .with_status_code(302)
-                            .with_header(
-                                nzbfast_http::Header::from_bytes(
-                                    &b"Location"[..],
-                                    // The Categories card's own deep link
-                                    // (`data-sk="categories"` in
-                                    // web/dashboard.html): #settings/<key>
-                                    // selects the group, scrolls the card
-                                    // into view and flashes it, which is
-                                    // the row the client's message is
-                                    // talking about.
-                                    &b"/#settings/categories"[..],
-                                )
-                                .unwrap(),
-                            ),
-                    );
-                    continue;
-                }
-                // The one-time credential handoff for the browser this
-                // daemon opened for itself: the launch URL carries a
-                // token, not the API key, so the key never lands in a
-                // child process's argv where a local neighbour can read
-                // it. See `route_handoff` for why an unauthenticated
-                // route is the right shape here, and why every run that
-                // armed no handoff simply refuses.
-                if path == "/handoff" {
-                    route_handoff_bounded(req, &d);
-                    continue;
-                }
-                // §5 i18n catalogues (key→string JSON, embedded like the HTML).
-                #[cfg(feature = "dashboard")]
-                if let Some(lang) = path
-                    .strip_prefix("/i18n/")
-                    .and_then(|f| f.strip_suffix(".json"))
+                // A panic in ONE handler must cost that request, not the
+                // worker. Without this, an unwind in any handler below rides
+                // up through `spawn_blocking`, permanently shrinking the
+                // pool - a few poisoned NZBs would leave the pool wedged
+                // with no way to notice. The request is logged and dropped;
+                // the loop serves the next one.
+                if let Some(panic) =
+                    catch_handler_panic(|| dispatch_http_request(req, &d, &cfg_path))
                 {
-                    match i18n_catalog(lang) {
-                        // DEV-ONLY: a catalogue read from disk cannot go
-                        // through `respond_static`, whose ETag was
-                        // computed by build.rs over the EMBEDDED bytes -
-                        // it would pin the old strings behind a stale
-                        // validator, which is the one failure this
-                        // override must not have. `respond_page` hashes
-                        // what it is about to send. Reached only for a
-                        // tag this match has already recognised.
-                        Some(cat) => match devweb::i18n_json(lang) {
-                            Some(disk) => respond_page(req, disk, "application/json"),
-                            None => respond_static(req, cat, "application/json"),
-                        },
-                        // English is the source language: it lives inline
-                        // in the pages, so its catalogue is the empty
-                        // object and is not worth a gzip member.
-                        None if lang == "en" => {
-                            respond_page(req, "{}".to_string(), "application/json");
-                        }
-                        None => {
-                            let _ = req.respond(
-                                nzbfast_http::Response::from_string("{}").with_status_code(404),
-                            );
-                        }
-                    }
-                    continue;
+                    tracing::error!("http worker: request handler panicked: {panic}");
                 }
-                // Browser icons and the web manifest, embedded like the pages.
-                // Unauthenticated on purpose: a browser fetches a favicon and a
-                // manifest without our session, and they carry nothing private.
-                #[cfg(feature = "dashboard")]
-                if let Some((body, mime)) = web_icon(path) {
-                    respond_icon(req, body.into_owned(), mime);
-                    continue;
-                }
-                // Static modular CSS / ES module assets under `/assets/*`.
-                // Shared and login assets are served unauthenticated so `/login`
-                // renders; dashboard and wall assets sit behind the same login
-                // gate as their HTML shells.
-                #[cfg(feature = "dashboard")]
-                if path.starts_with("/assets/") {
-                    if asset_needs_auth(path, &d, &req) {
-                        let _ = req.respond(
-                            nzbfast_http::Response::from_string("unauthorized")
-                                .with_status_code(401),
-                        );
-                        continue;
-                    }
-                    if let Some((rel, asset, ctype)) = web_asset(path) {
-                        match devweb::asset_text(rel) {
-                            Some(disk) => respond_page(req, disk, ctype),
-                            None => respond_static(req, asset, ctype),
-                        }
-                        continue;
-                    }
-                }
-                if path == "/stream" || path.starts_with("/stream/") {
-                    route_stream(req, &d, path, query);
-                    continue;
-                }
-                // The Prometheus scrape. Ahead of the API dispatcher and
-                // not an arm of it: it answers text, takes no `mode=`,
-                // and is a GET or nothing.
-                if path == "/metrics" {
-                    route_metrics(req, &d, query);
-                    continue;
-                }
-                if let Some(id) = path.strip_prefix("/preview/probe/") {
-                    route_preview_probe(req, &d, id, query);
-                    continue;
-                }
-                if let Some(id) = path.strip_prefix("/preview/media/") {
-                    route_preview_media(req, &d, id, query);
-                    continue;
-                }
-                #[cfg(feature = "dashboard")]
-                if path == "/manual" || path == "/manual/" || path.starts_with("/manual/") {
-                    // The full user manual, embedded like the dashboard so
-                    // every install carries its own docs. §5 i18n: /manual/<lang>
-                    // serves the translated manual; /manual stays English (each
-                    // page carries the EN·FR·DE·IT·ES·NL switcher). A UI locale
-                    // without a translated manual yet (Tier 1b: pt/sv/da/nb/…)
-                    // falls back to English so the dashboard's 📖 pill - which
-                    // links /manual/<active locale> - never 404s.
-                    let page = match path.trim_start_matches("/manual").trim_matches('/') {
-                        "" => Some(MANUAL_EN),
-                        lang => manual_i18n(lang)
-                            .or_else(|| UI_LOCALES.contains(&lang).then_some(MANUAL_EN)),
-                    };
-                    let Some(page) = page else {
-                        let _ = req.respond(
-                            nzbfast_http::Response::from_string("not found").with_status_code(404),
-                        );
-                        continue;
-                    };
-                    // Compressed and hashed at build time (the design
-                    // tokens are folded in there too), so this is a
-                    // header read and a write.
-                    respond_manual(req, page, "text/html");
-                    continue;
-                }
-                #[cfg(feature = "indexer")]
-                if path == "/wall" || path == "/wall/" {
-                    // M13: the poster wall, stamped and cached exactly as
-                    // the dashboard above - login gate included (TODO 19).
-                    if nzbfast_daemon::websession::login_on(&d)
-                        && !d.auth.sessions.is_live(session_id(&req, &d).as_deref())
-                    {
-                        redirect_to(req, "/login");
-                        continue;
-                    }
-                    respond_shell(req, &d, Shell::Wall);
-                    continue;
-                }
-                #[cfg(feature = "indexer")]
-                if let Some(f) = path.strip_prefix("/art/") {
-                    // THE SAME LOGIN GATE /wall IS BEHIND, since
-                    // read-only sweep finding 11 (21 Sep 2026). This
-                    // route matches ABOVE the API-key parse and checked
-                    // nothing, so with a key configured and login on,
-                    // `GET /art/m_the_matrix_1999.jpg` still answered
-                    // the JPEG or a 404 - a title oracle over a private
-                    // wall, from an unauthenticated client. The session
-                    // cookie is the right door rather than the key: an
-                    // `<img>` cannot send `X-Api-Key`, and the wall's
-                    // own grid is same-origin so it sends the cookie
-                    // already. 404 and not a redirect - an image request
-                    // has nowhere to follow one to, and a 404 leaks
-                    // less than a 403.
-                    if nzbfast_daemon::websession::login_on(&d)
-                        && !d.auth.sessions.is_live(session_id(&req, &d).as_deref())
-                    {
-                        let _ = req.respond(
-                            nzbfast_http::Response::from_string("not found").with_status_code(404),
-                        );
-                        continue;
-                    }
-                    route_art(req, &d, f);
-                    continue;
-                }
-                // `/m3u` (and `/m3u/`): the empty id, "REACHED AS" in `route_m3u`.
-                let m3u_id = path
-                    .strip_prefix("/m3u/")
-                    .or((path == "/m3u").then_some(""));
-                if let Some(id) = m3u_id {
-                    route_m3u(req, &d, id, query);
-                    continue;
-                }
-                if path == "/watch" {
-                    route_watch(req, &d, query);
-                    continue;
-                }
-                // §141 (issue #33): the CORS preflight for the
-                // SAB-compatible API, answered ABOVE the key check on
-                // purpose. A browser sends OPTIONS before the
-                // extension's real request whenever it carries an
-                // X-Api-Key or a JSON body, and it sends it WITHOUT
-                // credentials - so a 403 here means Firefox never sends
-                // the real request at all and the header on the real
-                // response is never reached. 204 with no body: a
-                // preflight answer carries permissions, not content.
-                if path == "/api" && req.method() == &nzbfast_http::Method::Options {
-                    // Through `api_cors`, so a keyless-open install
-                    // grants no wildcard preflight either (api-http-2).
-                    let hdrs = api_cors(&d, &req, true);
-                    let _ = req.respond(with_cors(nzbfast_http::Response::empty(204), hdrs));
-                    continue;
-                }
-                let mut params = parse_query(query);
-                // Header key fills a MISSING apikey only, so the precedence
-                // is query > header > POST body (the body merge below also
-                // never overwrites) - an explicit URL key always wins.
-                if let Some(k) = header_apikey(&req) {
-                    params.entry("apikey".to_string()).or_insert(k);
-                }
-                // M12 newznab facade: Sonarr/Radarr point an indexer at us.
-                // `/api?t=...` (their convention) or the explicit /newznab/api;
-                // the `t` param disambiguates from the SABnzbd facade's `mode`.
-                #[cfg(feature = "indexer")]
-                let is_newznab =
-                    path == "/newznab/api" || (path == "/api" && params.contains_key("t"));
-                // Keys are live settings (rotatable from the dashboard) -
-                // read the current pair once per request.
-                let cur_apikey = d.auth.apikey.lock_ok().clone();
-                let cur_nzbkey = d.auth.nzbkey.lock_ok().clone();
-                #[cfg(feature = "indexer")]
-                let nz_authed = || {
-                    let given = params.get("apikey").map(String::as_str);
-                    match (&cur_apikey, &cur_nzbkey) {
-                        // AIU-01: not open once a login is configured.
-                        (None, None) => !nzbfast_daemon::websession::login_on(&d),
-                        (a, n) => {
-                            a.as_deref()
-                                .is_some_and(|k| given.is_some_and(|g| ct_eq(g, k)))
-                                || n.as_deref()
-                                    .is_some_and(|k| given.is_some_and(|g| ct_eq(g, k)))
-                        }
-                    }
-                };
-                #[cfg(feature = "indexer")]
-                if is_newznab {
-                    if !nz_authed() {
-                        let blocked = d.note_auth_failure(peer_ip(&req), "newznab");
-                        let _ = req.respond(if blocked {
-                        nzbfast_http::Response::from_string("too many bad keys")
-                            .with_status_code(429)
-                    } else {
-                        nzbfast_http::Response::from_string(
-                            r#"<?xml version="1.0"?><error code="100" description="Incorrect user credentials"/>"#,
-                        )
-                        .with_status_code(401)
-                    });
-                        continue;
-                    }
-                    let base = public_base(&req, &d);
-                    let key = params.get("apikey").cloned().unwrap_or_default();
-                    let xml = newznab_xml(&d, &params, &base, &key);
-                    let _ = req.respond(
-                        nzbfast_http::Response::from_string(xml).with_header(
-                            nzbfast_http::Header::from_bytes(
-                                &b"Content-Type"[..],
-                                &b"application/rss+xml; charset=utf-8"[..],
-                            )
-                            .unwrap(),
-                        ),
-                    );
-                    continue;
-                }
-                #[cfg(feature = "indexer")]
-                if let Some(rest) = path.strip_prefix("/getnzb/") {
-                    route_getnzb(req, &d, rest, &nz_authed);
-                    continue;
-                }
-                // A job's own spooled .nzb back out - the queue/history
-                // drawer's "Download .nzb". Works for EVERY origin,
-                // including jobs whose watch-folder original is long
-                // gone; nzbfast keeps a spool copy for the job's whole
-                // life (a cleared/deleted record removes it, hence the
-                // 404 arm). FULL key only, unlike /getnzb above: the
-                // add-only nzbkey may pull index-built NZBs, but a
-                // job's spool says what this user downloads, which is
-                // exactly what an add-only credential must not read.
-                if let Some(rest) = path.strip_prefix("/jobnzb/") {
-                    route_jobnzb(req, &d, rest, &params, &cur_apikey, &cur_nzbkey);
-                    continue;
-                }
-                // M21: NZBGet JSON-RPC facade - remote-control apps built for
-                // NZBGet (LunaSea, NZBDonkey, …) work unmodified. Auth is
-                // HTTP Basic (any username, password = an API key) OR
-                // NZBGet's own URL form `/<user>:<pass>/jsonrpc`, which is
-                // the only shape LunaSea ever sends (§18): it builds the
-                // credentials into the path and sets no Authorization
-                // header, so a daemon without this route answers 404 and
-                // the app reports the server as unreachable.
-                let jr_path_pw = jsonrpc_path_password(path);
-                if path == "/jsonrpc" || path.starts_with("/jsonrpc/") || jr_path_pw.is_some() {
-                    handle_jsonrpc(
-                        &d,
-                        req,
-                        cur_apikey.as_deref(),
-                        cur_nzbkey.as_deref(),
-                        jr_path_pw.as_deref(),
-                    );
-                    continue;
-                }
-                if path != "/api" {
-                    let _ = req.respond(
-                        nzbfast_http::Response::from_string("nzbfast").with_status_code(404),
-                    );
-                    continue;
-                }
-                // SABnzbd merges GET and POST parameters; the browser addons
-                // (NZBDonkey, NZB Unity) rely on that and send mode/apikey/cat
-                // as POST form fields with nothing in the query string - so a
-                // key that authenticates against SAB never reached our
-                // query-only parse and was rejected ("[auth] rejected key for
-                // api"). Read the body ONCE here and merge any form fields in
-                // (query wins); the addfile/wall_art arms consume the file
-                // part from this same buffer. This does buffer a capped body
-                // before auth - SAB parity, loopback-bound by default, and the
-                // auth-fail limiter still counts the failure afterwards.
-                //
-                // EVERY post, whatever it calls itself (review sweep 2, 3 Aug
-                // H1). The read used to happen only for three recognized
-                // content types, and a handler whose body was not pre-read
-                // fell back to reading the socket itself - AFTER dispatch,
-                // which is after the authorization decision. So a caller
-                // holding key A could send `?mode=server_save&apikey=A` with
-                // NO Content-Type at all, stall the body, wait for the owner
-                // to rotate A to B, and then complete the destructive write
-                // under the revoked key. `Application/JSON` was a second way
-                // in: media types are case-insensitive and the classifier
-                // was not. Making the read unconditional retires the
-                // fallback entirely, so no handler can reach the socket
-                // after auth - see the `unwrap_or_default()` in each of
-                // them.
-                handle_api(req, &d, &cfg_path, params);
             }
         });
     }
+}
+
+/// Run one request handler under `catch_unwind`, returning the panic
+/// message when it panicked and `None` when it finished.
+///
+/// `AssertUnwindSafe` is deliberate: the handler owns its `Request` and
+/// holds only read-only daemon handles, so the only state an unwind can
+/// leave half-touched is the request being abandoned anyway. The
+/// alternative was a worker that died with it.
+fn catch_handler_panic<F: FnOnce()>(handler: F) -> Option<String> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(handler)) {
+        Ok(()) => None,
+        Err(payload) => Some(panic_message(payload.as_ref())),
+    }
+}
+
+/// The text of a panic payload, whichever of the two strings `panic!`
+/// boxes.
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    if let Some(s) = payload.downcast_ref::<&str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "panic payload was not a string".to_string()
+    }
+}
+
+/// One request, routed and answered - the whole body of the worker loop,
+/// split out so `catch_handler_panic` can confine an unwind to a single
+/// request (see `spawn_http_workers`).
+fn dispatch_http_request(req: nzbfast_http::Request, d: &Arc<Daemon>, cfg_path: &std::path::Path) {
+    let url = req.url().to_string();
+    let (path, query) = url.split_once('?').unwrap_or((url.as_str(), ""));
+    // SABnzbd answers `/api/` exactly as it answers `/api`, and
+    // clients written against "the SABnzbd API" lean on that:
+    // Homepage's sabnzbd widget builds its URL with the slash and
+    // got a flat 404 from us (issue #22), which reads as "this
+    // API is broken" rather than "this API is picky". The same
+    // miss hit /newznab/api/, i.e. an *arr pointing an indexer
+    // here. Normalize ONE trailing slash for route matching.
+    // "/" must survive the trim - trimmed to "" it would
+    // match no arm at all. It is the dashboard shell only
+    // when `dashboard` is on (TODO 281 IO3b made that a
+    // droppable feature); in the slim build it falls through
+    // to the 404 at the foot of this loop, which is still an
+    // answer and not a panic. Every sub-path arm below
+    // already trims its own remainder, so this only ever
+    // reaches the exact-match arms.
+    let path = match path.strip_suffix('/') {
+        Some("") | None => path,
+        Some(trimmed) => trimmed,
+    };
+    // TODO 281 IO3b: the whole browser-facing surface -
+    // this shell, the stylesheet, the catalogues, the manuals
+    // and the favicons - is `dashboard`-gated. Without it an
+    // unknown path falls through to the 404 at the foot of
+    // this loop, which is the honest answer for a build that
+    // carries no page: there is no hidden door to find.
+    // TODO 19 (public request #4): the login form, ahead of
+    // the shell so a sign-in page is reachable without one.
+    #[cfg(feature = "dashboard")]
+    if path == "/login" {
+        route_login(req, d);
+        return;
+    }
+    #[cfg(feature = "dashboard")]
+    if path == "/logout" {
+        route_logout(req, d);
+        return;
+    }
+    #[cfg(feature = "dashboard")]
+    if path == "/" || path == "/index.html" {
+        // TODO 19: with a login form configured and no live
+        // session, the shell is not served at all. Sending
+        // 1.2 MB of page that will then have every one of
+        // its calls refused is worse than a redirect in
+        // every way - it is slower, it shows the reader a
+        // broken dashboard, and it hands an unauthenticated
+        // visitor the whole UI to read. The WALL takes the
+        // same treatment below.
+        if nzbfast_daemon::websession::login_on(d)
+            && !d.auth.sessions.is_live(session_id(&req, d).as_deref())
+        {
+            redirect_to(req, "/login");
+            return;
+        }
+        // The daemon state the page needs BEFORE its first
+        // paint - locale, indexer switches - is stamped in by
+        // `ShellKey`, which owns every such input and is the
+        // key the built page is cached under, so a
+        // revalidation answers 304 without rebuilding 1.2 MB.
+        // Cache-Control stays no-cache (a stale cached page
+        // keeps polling with old JS).
+        respond_shell(req, d, Shell::Dashboard);
+        return;
+    }
+    // The user's own stylesheet (TODO §140 / issue #31), read
+    // from the config folder per request - see `user_css` for
+    // why this one asset is not embedded. Unauthenticated like
+    // the icons and the page that links it: same origin, same
+    // reachability, and the content is the user's own CSS.
+    // Missing file = an empty 200, so a browser console stays
+    // clean for the 99% who never wrote one.
+    #[cfg(feature = "dashboard")]
+    if path == "/custom.css" {
+        respond_page(req, user_css(&d.cfg_path), "text/css; charset=utf-8");
+        return;
+    }
+    // The SABnzbd settings page an *arr sends the user to
+    // when its download-client Test refuses a category.
+    //
+    // That refusal is entirely the CLIENT's: its message, its
+    // error code, and an `infoLink` it builds from OUR host
+    // and port - `http://<host>:<port>/config/categories/`,
+    // because it believes it is talking to SABnzbd, which
+    // really does serve that path. Measured 31 Aug 2026
+    // during the *arr certification round: we answered 404,
+    // so the one user who is already stuck, on the first
+    // button they ever press, was handed a link that goes
+    // nowhere. Two clients hit it out of the box - Whisparr
+    // v3 ships category `whisparr` and Readarr ships
+    // `Readarr`, neither in DEFAULT_CATS.
+    //
+    // Deliberately ONE route and not a `/config/*` tree: the
+    // rest of that surface is a SABnzbd page layout we do not
+    // emulate, and a redirect for a path no client ever sends
+    // is a door with nothing behind it. The trailing slash
+    // the client actually sends is handled by the normalizer
+    // above, so both spellings arrive here as
+    // `/config/categories`.
+    //
+    // Unauthenticated, like the shell it points at: nothing
+    // follows this link but a human in a browser, it carries
+    // no content of its own, and a 403 here would put a
+    // refusal in front of somebody whose whole problem is
+    // that they cannot find the settings page. 302 rather
+    // than 301 - a permanent redirect is cached by the
+    // browser forever, and where this lands is a property of
+    // the dashboard, not of the protocol.
+    //
+    // `dashboard`-gated with the rest of the browser-facing
+    // surface (TODO 281 IO3b): with no page embedded there is
+    // nowhere to send anyone, and the 404 at the foot of this
+    // loop is the honest answer for that build.
+    #[cfg(feature = "dashboard")]
+    if path == "/config/categories" {
+        let _ = req.respond(
+            nzbfast_http::Response::from_string("")
+                .with_status_code(302)
+                .with_header(
+                    nzbfast_http::Header::from_bytes(
+                        &b"Location"[..],
+                        // The Categories card's own deep link
+                        // (`data-sk="categories"` in
+                        // web/dashboard.html): #settings/<key>
+                        // selects the group, scrolls the card
+                        // into view and flashes it, which is
+                        // the row the client's message is
+                        // talking about.
+                        &b"/#settings/categories"[..],
+                    )
+                    .unwrap(),
+                ),
+        );
+        return;
+    }
+    // The one-time credential handoff for the browser this
+    // daemon opened for itself: the launch URL carries a
+    // token, not the API key, so the key never lands in a
+    // child process's argv where a local neighbour can read
+    // it. See `route_handoff` for why an unauthenticated
+    // route is the right shape here, and why every run that
+    // armed no handoff simply refuses.
+    if path == "/handoff" {
+        route_handoff_bounded(req, d);
+        return;
+    }
+    // §5 i18n catalogues (key→string JSON, embedded like the HTML).
+    #[cfg(feature = "dashboard")]
+    if let Some(lang) = path
+        .strip_prefix("/i18n/")
+        .and_then(|f| f.strip_suffix(".json"))
+    {
+        match i18n_catalog(lang) {
+            // DEV-ONLY: a catalogue read from disk cannot go
+            // through `respond_static`, whose ETag was
+            // computed by build.rs over the EMBEDDED bytes -
+            // it would pin the old strings behind a stale
+            // validator, which is the one failure this
+            // override must not have. `respond_page` hashes
+            // what it is about to send. Reached only for a
+            // tag this match has already recognised.
+            Some(cat) => match devweb::i18n_json(lang) {
+                Some(disk) => respond_page(req, disk, "application/json"),
+                None => respond_static(req, cat, "application/json"),
+            },
+            // English is the source language: it lives inline
+            // in the pages, so its catalogue is the empty
+            // object and is not worth a gzip member.
+            None if lang == "en" => {
+                respond_page(req, "{}".to_string(), "application/json");
+            }
+            None => {
+                let _ =
+                    req.respond(nzbfast_http::Response::from_string("{}").with_status_code(404));
+            }
+        }
+        return;
+    }
+    // Browser icons and the web manifest, embedded like the pages.
+    // Unauthenticated on purpose: a browser fetches a favicon and a
+    // manifest without our session, and they carry nothing private.
+    #[cfg(feature = "dashboard")]
+    if let Some((body, mime)) = web_icon(path) {
+        respond_icon(req, body.into_owned(), mime);
+        return;
+    }
+    // Static modular CSS / ES module assets under `/assets/*`.
+    // Shared and login assets are served unauthenticated so `/login`
+    // renders; dashboard and wall assets sit behind the same login
+    // gate as their HTML shells.
+    #[cfg(feature = "dashboard")]
+    if path.starts_with("/assets/") {
+        if asset_needs_auth(path, d, &req) {
+            let _ = req
+                .respond(nzbfast_http::Response::from_string("unauthorized").with_status_code(401));
+            return;
+        }
+        if let Some((rel, asset, ctype)) = web_asset(path) {
+            match devweb::asset_text(rel) {
+                Some(disk) => respond_page(req, disk, ctype),
+                None => respond_static(req, asset, ctype),
+            }
+            return;
+        }
+    }
+    if path == "/stream" || path.starts_with("/stream/") {
+        route_stream(req, d, path, query);
+        return;
+    }
+    // The Prometheus scrape. Ahead of the API dispatcher and
+    // not an arm of it: it answers text, takes no `mode=`,
+    // and is a GET or nothing.
+    if path == "/metrics" {
+        route_metrics(req, d, query);
+        return;
+    }
+    if let Some(id) = path.strip_prefix("/preview/probe/") {
+        route_preview_probe(req, d, id, query);
+        return;
+    }
+    if let Some(id) = path.strip_prefix("/preview/media/") {
+        route_preview_media(req, d, id, query);
+        return;
+    }
+    #[cfg(feature = "dashboard")]
+    if path == "/manual" || path == "/manual/" || path.starts_with("/manual/") {
+        // The full user manual, embedded like the dashboard so
+        // every install carries its own docs. §5 i18n: /manual/<lang>
+        // serves the translated manual; /manual stays English (each
+        // page carries the EN·FR·DE·IT·ES·NL switcher). A UI locale
+        // without a translated manual yet (Tier 1b: pt/sv/da/nb/…)
+        // falls back to English so the dashboard's 📖 pill - which
+        // links /manual/<active locale> - never 404s.
+        let page = match path.trim_start_matches("/manual").trim_matches('/') {
+            "" => Some(MANUAL_EN),
+            lang => manual_i18n(lang).or_else(|| UI_LOCALES.contains(&lang).then_some(MANUAL_EN)),
+        };
+        let Some(page) = page else {
+            let _ =
+                req.respond(nzbfast_http::Response::from_string("not found").with_status_code(404));
+            return;
+        };
+        // Compressed and hashed at build time (the design
+        // tokens are folded in there too), so this is a
+        // header read and a write.
+        respond_manual(req, page, "text/html");
+        return;
+    }
+    #[cfg(feature = "indexer")]
+    if path == "/wall" || path == "/wall/" {
+        // M13: the poster wall, stamped and cached exactly as
+        // the dashboard above - login gate included (TODO 19).
+        if nzbfast_daemon::websession::login_on(d)
+            && !d.auth.sessions.is_live(session_id(&req, d).as_deref())
+        {
+            redirect_to(req, "/login");
+            return;
+        }
+        respond_shell(req, d, Shell::Wall);
+        return;
+    }
+    #[cfg(feature = "indexer")]
+    if let Some(f) = path.strip_prefix("/art/") {
+        // THE SAME LOGIN GATE /wall IS BEHIND, since
+        // read-only sweep finding 11 (21 Sep 2026). This
+        // route matches ABOVE the API-key parse and checked
+        // nothing, so with a key configured and login on,
+        // `GET /art/m_the_matrix_1999.jpg` still answered
+        // the JPEG or a 404 - a title oracle over a private
+        // wall, from an unauthenticated client. The session
+        // cookie is the right door rather than the key: an
+        // `<img>` cannot send `X-Api-Key`, and the wall's
+        // own grid is same-origin so it sends the cookie
+        // already. 404 and not a redirect - an image request
+        // has nowhere to follow one to, and a 404 leaks
+        // less than a 403.
+        if nzbfast_daemon::websession::login_on(d)
+            && !d.auth.sessions.is_live(session_id(&req, d).as_deref())
+        {
+            let _ =
+                req.respond(nzbfast_http::Response::from_string("not found").with_status_code(404));
+            return;
+        }
+        route_art(req, d, f);
+        return;
+    }
+    // `/m3u` (and `/m3u/`): the empty id, "REACHED AS" in `route_m3u`.
+    let m3u_id = path
+        .strip_prefix("/m3u/")
+        .or((path == "/m3u").then_some(""));
+    if let Some(id) = m3u_id {
+        route_m3u(req, d, id, query);
+        return;
+    }
+    if path == "/watch" {
+        route_watch(req, d, query);
+        return;
+    }
+    // §141 (issue #33): the CORS preflight for the
+    // SAB-compatible API, answered ABOVE the key check on
+    // purpose. A browser sends OPTIONS before the
+    // extension's real request whenever it carries an
+    // X-Api-Key or a JSON body, and it sends it WITHOUT
+    // credentials - so a 403 here means Firefox never sends
+    // the real request at all and the header on the real
+    // response is never reached. 204 with no body: a
+    // preflight answer carries permissions, not content.
+    if path == "/api" && req.method() == &nzbfast_http::Method::Options {
+        // Through `api_cors`, so a keyless-open install
+        // grants no wildcard preflight either (api-http-2).
+        let hdrs = api_cors(d, &req, true);
+        let _ = req.respond(with_cors(nzbfast_http::Response::empty(204), hdrs));
+        return;
+    }
+    let mut params = parse_query(query);
+    // Header key fills a MISSING apikey only, so the precedence
+    // is query > header > POST body (the body merge below also
+    // never overwrites) - an explicit URL key always wins.
+    if let Some(k) = header_apikey(&req) {
+        params.entry("apikey".to_string()).or_insert(k);
+    }
+    // M12 newznab facade: Sonarr/Radarr point an indexer at us.
+    // `/api?t=...` (their convention) or the explicit /newznab/api;
+    // the `t` param disambiguates from the SABnzbd facade's `mode`.
+    #[cfg(feature = "indexer")]
+    let is_newznab = path == "/newznab/api" || (path == "/api" && params.contains_key("t"));
+    // Keys are live settings (rotatable from the dashboard) -
+    // read the current pair once per request.
+    let cur_apikey = d.auth.apikey.lock_ok().clone();
+    let cur_nzbkey = d.auth.nzbkey.lock_ok().clone();
+    #[cfg(feature = "indexer")]
+    let nz_authed = || {
+        let given = params.get("apikey").map(String::as_str);
+        match (&cur_apikey, &cur_nzbkey) {
+            // AIU-01: not open once a login is configured.
+            (None, None) => !nzbfast_daemon::websession::login_on(d),
+            (a, n) => {
+                a.as_deref()
+                    .is_some_and(|k| given.is_some_and(|g| ct_eq(g, k)))
+                    || n.as_deref()
+                        .is_some_and(|k| given.is_some_and(|g| ct_eq(g, k)))
+            }
+        }
+    };
+    #[cfg(feature = "indexer")]
+    if is_newznab {
+        if !nz_authed() {
+            let blocked = d.note_auth_failure(peer_ip(&req), "newznab");
+            let _ = req.respond(if blocked {
+            nzbfast_http::Response::from_string("too many bad keys")
+                .with_status_code(429)
+        } else {
+            nzbfast_http::Response::from_string(
+                r#"<?xml version="1.0"?><error code="100" description="Incorrect user credentials"/>"#,
+            )
+            .with_status_code(401)
+        });
+            return;
+        }
+        let base = public_base(&req, d);
+        let key = params.get("apikey").cloned().unwrap_or_default();
+        let xml = newznab_xml(d, &params, &base, &key);
+        let _ = req.respond(
+            nzbfast_http::Response::from_string(xml).with_header(
+                nzbfast_http::Header::from_bytes(
+                    &b"Content-Type"[..],
+                    &b"application/rss+xml; charset=utf-8"[..],
+                )
+                .unwrap(),
+            ),
+        );
+        return;
+    }
+    #[cfg(feature = "indexer")]
+    if let Some(rest) = path.strip_prefix("/getnzb/") {
+        route_getnzb(req, d, rest, &nz_authed);
+        return;
+    }
+    // A job's own spooled .nzb back out - the queue/history
+    // drawer's "Download .nzb". Works for EVERY origin,
+    // including jobs whose watch-folder original is long
+    // gone; nzbfast keeps a spool copy for the job's whole
+    // life (a cleared/deleted record removes it, hence the
+    // 404 arm). FULL key only, unlike /getnzb above: the
+    // add-only nzbkey may pull index-built NZBs, but a
+    // job's spool says what this user downloads, which is
+    // exactly what an add-only credential must not read.
+    if let Some(rest) = path.strip_prefix("/jobnzb/") {
+        route_jobnzb(req, d, rest, &params, &cur_apikey, &cur_nzbkey);
+        return;
+    }
+    // M21: NZBGet JSON-RPC facade - remote-control apps built for
+    // NZBGet (LunaSea, NZBDonkey, …) work unmodified. Auth is
+    // HTTP Basic (any username, password = an API key) OR
+    // NZBGet's own URL form `/<user>:<pass>/jsonrpc`, which is
+    // the only shape LunaSea ever sends (§18): it builds the
+    // credentials into the path and sets no Authorization
+    // header, so a daemon without this route answers 404 and
+    // the app reports the server as unreachable.
+    let jr_path_pw = jsonrpc_path_password(path);
+    if path == "/jsonrpc" || path.starts_with("/jsonrpc/") || jr_path_pw.is_some() {
+        handle_jsonrpc(
+            d,
+            req,
+            cur_apikey.as_deref(),
+            cur_nzbkey.as_deref(),
+            jr_path_pw.as_deref(),
+        );
+        return;
+    }
+    if path != "/api" {
+        let _ = req.respond(nzbfast_http::Response::from_string("nzbfast").with_status_code(404));
+        return;
+    }
+    // SABnzbd merges GET and POST parameters; the browser addons
+    // (NZBDonkey, NZB Unity) rely on that and send mode/apikey/cat
+    // as POST form fields with nothing in the query string - so a
+    // key that authenticates against SAB never reached our
+    // query-only parse and was rejected ("[auth] rejected key for
+    // api"). Read the body ONCE here and merge any form fields in
+    // (query wins); the addfile/wall_art arms consume the file
+    // part from this same buffer. This does buffer a capped body
+    // before auth - SAB parity, loopback-bound by default, and the
+    // auth-fail limiter still counts the failure afterwards.
+    //
+    // EVERY post, whatever it calls itself (review sweep 2, 3 Aug
+    // H1). The read used to happen only for three recognized
+    // content types, and a handler whose body was not pre-read
+    // fell back to reading the socket itself - AFTER dispatch,
+    // which is after the authorization decision. So a caller
+    // holding key A could send `?mode=server_save&apikey=A` with
+    // NO Content-Type at all, stall the body, wait for the owner
+    // to rotate A to B, and then complete the destructive write
+    // under the revoked key. `Application/JSON` was a second way
+    // in: media types are case-insensitive and the classifier
+    // was not. Making the read unconditional retires the
+    // fallback entirely, so no handler can reach the socket
+    // after auth - see the `unwrap_or_default()` in each of
+    // them.
+    handle_api(req, d, cfg_path, params);
 }
 
 /// Tests for the pure request-parsing helpers this router leans on.
@@ -2367,6 +2401,32 @@ pub(super) fn spawn_http_workers(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A handler that panics costs its own request and nothing else: the
+    /// panic text comes back to be logged, and the very next request on the
+    /// same worker thread still runs. Before `catch_handler_panic`, the
+    /// unwind rode out through `spawn_blocking` and killed the worker.
+    #[test]
+    fn a_panicking_handler_is_confined_to_its_own_request() {
+        let first = catch_handler_panic(|| panic!("boom from a handler"));
+        assert_eq!(first.as_deref(), Some("boom from a handler"));
+
+        let served = std::cell::Cell::new(false);
+        let second = catch_handler_panic(|| served.set(true));
+        assert!(second.is_none(), "a clean handler must not report a panic");
+        assert!(served.get(), "the worker must keep serving after the panic");
+    }
+
+    /// Both payload shapes `panic!` produces are readable: a literal, and a
+    /// formatted `String` from a runtime message.
+    #[test]
+    fn both_panic_payload_shapes_are_logged() {
+        let literal = catch_handler_panic(|| panic!("static literal"));
+        assert_eq!(literal.as_deref(), Some("static literal"));
+        let formatted = format!("dynamic {}", 7);
+        let dynamic = catch_handler_panic(|| panic!("{formatted}"));
+        assert_eq!(dynamic.as_deref(), Some("dynamic 7"));
+    }
 
     /// B147 (18 Nov 2026 sweep): a thread the OS refuses must give its
     /// cap slot back and hand the request back to be answered - it used to

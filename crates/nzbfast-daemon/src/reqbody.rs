@@ -228,7 +228,11 @@ impl BodyBudget {
             if cur.live.first() == Some(&ticket) {
                 break;
             }
-            cur = self.cv.wait_timeout(cur, self.wait).unwrap().0;
+            cur = self
+                .cv
+                .wait_timeout(cur, self.wait)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
         }
         cur.bytes += more;
         if h.preauth {

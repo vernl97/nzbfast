@@ -151,10 +151,12 @@ fn a_short_file_and_a_non_par2_file_need_no_second_read() {
 /// which is the slurp this change exists to remove, restored in silence.
 #[test]
 fn the_id_head_clears_the_block_sizes_it_was_measured_against() {
-    assert!(
-        SET_ID_HEAD >= (8 << 20) + 68,
-        "SET_ID_HEAD must clear one 8 MiB recovery slice packet"
-    );
+    const {
+        assert!(
+            SET_ID_HEAD >= (8 << 20) + 68,
+            "SET_ID_HEAD must clear one 8 MiB recovery slice packet"
+        );
+    }
 }
 
 /// The CALL SITES, which nothing above reaches. The four tests before

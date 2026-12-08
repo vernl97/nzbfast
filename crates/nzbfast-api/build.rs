@@ -153,6 +153,11 @@ fn precompress_web_assets(root: &std::path::Path, out: &std::path::Path) {
     let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
     collect_web_assets(&assets_root, &assets_root, &mut files);
     files.sort_by(|a, b| a.0.cmp(&b.0));
+    assert!(
+        !files.is_empty(),
+        "{} yielded no assets - the embedded /assets/* table would be empty",
+        assets_root.display()
+    );
 
     let mut arms = String::new();
     let mut list = String::new();
@@ -199,9 +204,9 @@ fn collect_web_assets(
     out: &mut Vec<(String, std::path::PathBuf)>,
 ) {
     println!("cargo:rerun-if-changed={}", dir.display());
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
+    // Fail CLOSED: an unreadable `web/assets` used to return early, which
+    // shipped a binary whose `/assets/*` table was silently empty.
+    let entries = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
     let mut paths: Vec<std::path::PathBuf> = entries.flatten().map(|e| e.path()).collect();
     paths.sort();
     for path in paths {
@@ -307,7 +312,9 @@ fn manual_nav(tpl: &str, root: &std::path::Path, lang: &str) -> String {
         out = out.replace(slot, &v);
     }
     assert!(
-        !out.contains('@') || !out.contains("@DASH@"),
+        ["@DASH@", "@USAGE@", "@WALL@", "@SETTINGS@", "@MANUAL@"]
+            .iter()
+            .all(|slot| !out.contains(slot)),
         "manual nav template still has an unfilled slot for {lang}"
     );
     out
