@@ -1,13 +1,14 @@
 // Dashboard module: boot (auto-modularized from web/dashboard.html)
-import { loadWatchlist, refreshWatchStatus } from './actions.js';
+import { loadWatchlist, refreshWatchStatus } from './watchlist.js';
 import { applyUnitMode, pollIdxStats, relabelLimitOptions, tick } from './charts.js';
 import { IS_RTL, UNIT_BITS, _set_I18N, api, applyI18n, helpHints, injectHelp, t } from './core.js';
 import { IDX_COUNT, IDX_ON, LOCALE, SPOT_ON } from './env.js';
-import { fillVoices, inSettings, loadBenchHist, renderSndEvents } from './ladder-sounds.js';
+import { inSettings, loadBenchHist } from './ladder.js';
+import { fillVoices, renderSndEvents } from './upload.js';
 import { HIST_ROWS, _set_HIST_ROWS, applyChipColor, applyHistColor, colRelabel, installSync, layoutModeSync, renderCardMgr, renderHiddenBar } from './layout.js';
 import { refreshUsage } from './modals.js';
-import { renderHistory } from './queue-history.js';
-import { checkWelcome, loadSetup } from './servers-diag.js';
+import { renderHistory } from './history.js';
+import { checkWelcome, loadSetup } from './setup.js';
 import { loadSettings, restoreAfterLangChange } from './settings.js';
 
 // (The layout coach is not rendered here: it must not fight the first-run

@@ -1467,9 +1467,9 @@ fn a_history_sweep_deletes_only_what_search_names() {
 fn the_dashboards_header_sweeps_carry_the_history_search() {
     let dash = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../web/assets/dashboard/actions.js"),
+            .join("../../web/assets/dashboard/queue-actions.js"),
     )
-    .expect("web/assets/dashboard/actions.js");
+    .expect("web/assets/dashboard/queue-actions.js");
     assert!(
         dash.contains("function histClearSearch()"),
         "histClearSearch moved or was renamed - the two sweeps below build their \

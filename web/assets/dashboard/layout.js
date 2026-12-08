@@ -3,10 +3,12 @@ import { mountMarkup, setChildren, svgIcon } from '../shared/dom.js';
 import { _set_dashHRev, _set_histLimitOverride, activePollAbort, activePollAt, drawHistogram, drawRes, drawSpeed, drawStacked, drawVerifyHealth, fit, fmtBytes, liveFresh, liveStop, openPillMenu, tick, ticking } from './charts.js';
 import { IN_APP_WRAPPER, MOTION_OFF, N, PERIOD, esc, fmtRate, key, keyPrompt, num, rowOrder, setHtml, speedHist, t, tn } from './core.js';
 import { grab, renderQueue } from './indexer-logs.js';
-import { announce, inSettings, loadBenchHist, toast } from './ladder-sounds.js';
+import { inSettings, loadBenchHist } from './ladder.js';
+import { announce, toast } from './upload.js';
 import { cardMenu, drawLadderChart, ladderChartHover, ladderState, redrawUsage, refreshUsage } from './modals.js';
-import { renderHistory } from './queue-history.js';
-import { _set_chartFrac, _set_lastSysArgs, _set_redrawQ, _set_shownSpeed, chartFrac, checkWelcome, drawAllCharts, lastFreeHtml, lastSample, lastSysArgs, redrawQ, renderPresetState, renderSpeedNumber, showAllCards, shownSpeed, targetSpeed } from './servers-diag.js';
+import { renderHistory } from './history.js';
+import { _set_chartFrac, _set_lastSysArgs, _set_redrawQ, _set_shownSpeed, chartFrac, drawAllCharts, lastFreeHtml, lastSample, lastSysArgs, redrawQ, renderSpeedNumber, shownSpeed, targetSpeed } from './servers.js';
+import { checkWelcome, renderPresetState, showAllCards } from './setup.js';
 import { goDash, navWrite, setCards, setGoGroup, setView, showSettings, srvMax, syncNavPills } from './settings.js';
 
 // A REPAINT, not a re-evaluation. The draw functions each decide whether

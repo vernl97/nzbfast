@@ -938,7 +938,7 @@ enable = 1
     /// ARR_PRESET's to state.
     #[test]
     fn the_arr_preset_matches_the_dashboard_card() {
-        let page = include_str!("../../../web/assets/dashboard/servers-diag.js");
+        let page = include_str!("../../../web/assets/dashboard/setup.js");
         let start = page
             .find("{id:'arr',")
             .expect("the dashboard lost its arr role - this test reads it");

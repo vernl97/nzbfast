@@ -1,0 +1,498 @@
+/* Chip C: in-page manual drawer (slides from the right). */
+.helpdrawer{position:fixed;inset:0;z-index:80;display:none}
+.helpdrawer.open{display:block}
+.helpdrawer .hd-back{position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;transition:opacity .2s}
+.helpdrawer.open .hd-back{opacity:1}
+.hd-panel{position:absolute;top:0;inset-inline-end:0;height:100%;width:min(600px,94vw);
+  background:var(--bg);border-inline-start:1px solid var(--line);box-shadow:-8px 0 30px rgba(0,0,0,.35);
+  display:flex;flex-direction:column;transform:translateX(100%);transition:transform .24s ease}
+/* Under RTL the drawer sits at the LEFT edge, so it enters from off-screen
+   left and its shadow falls toward the content (rightward). The .open rule
+   below out-specifies this, so the open state stays transform:none. */
+[dir=rtl] .hd-panel{box-shadow:8px 0 30px rgba(0,0,0,.35);transform:translateX(-100%)}
+.helpdrawer.open .hd-panel{transform:none}
+.hd-bar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);flex:none}
+.hd-bar .hd-title{font-weight:650;font-size:var(--fs-md)}
+.hd-bar .grow{flex:1}
+.hd-bar .hd-x{cursor:pointer;font-size:var(--fs-lg);line-height:1;padding:5px 9px}
+#hdFrame{flex:1;width:100%;border:0;background:var(--bg)}
+/* Directory browser modal */
+#fsov{position:fixed;inset:0;z-index:70;display:none;place-items:center;
+  background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
+#fsov.on{display:grid}
+/* API-key entry modal - the same shell as the directory browser. Above
+   everything else (z-index): nothing on a locked dashboard outranks the
+   way in. */
+#keyov{position:fixed;inset:0;z-index:75;display:none;place-items:center;
+  background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
+#keyov.on{display:grid}
+#keymodal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(460px,96vw);box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+/* GH #86: the in-page ask - the ONE replacement for `window.prompt()`,
+   which embedded webviews and kiosk browsers refuse outright. Same shell
+   as the key modal above, which exists for exactly that reason.
+   z-index 73 is deliberate and sits between two neighbours: ABOVE #fsov
+   (70), because `fsNewFolder` asks its question ON TOP of the directory
+   browser, and BELOW #keyov (75), because nothing outranks the way back
+   into a locked dashboard. */
+#askov{position:fixed;inset:0;z-index:73;display:none;place-items:center;
+  background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
+#askov.on{display:grid}
+#askmodal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(460px,96vw);box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+.askbody{padding:16px;display:flex;flex-direction:column;gap:10px}
+/* One node per line of the question, because these strings were written
+   for a dialog that honoured "\n" and several still carry one. An empty
+   line is a paragraph break and has to keep its height. */
+.askline{font-size:var(--fs-md);line-height:1.45}
+.askline:empty{height:.5em}
+/* GH #86 row 19: the import PREVIEW panel. `confirm.import` was never a
+   confirm - it is "found this file, it holds these servers and these
+   categories, shall I" - and it was shaped as one `\n`-formatted native
+   dialog, which an embedded webview or a kiosk browser REFUSES outright:
+   confirm() then returns false with nothing drawn, so on those clients
+   the import silently never happened and nothing said so. That is the
+   same failure #keymodal and #askov above exist for.
+   The `\n` half had already stopped working everywhere else too.
+   Measured 17 Sep 2026 across the catalogues: TWENTY-ONE of the 27 carry
+   no newline at all in their translation of that string (six keep all
+   five), so for most of the world the dialog was one run-on paragraph.
+   Real elements cannot lose their structure to a translator, which is
+   why the string was split into keys rather than reused whole.
+   z-index 72, between #fsov (70) and #askov (73): nothing stacks on this
+   panel today, and if anything ever does it is an ask. */
+#impov{position:fixed;inset:0;z-index:72;display:none;place-items:center;
+  background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
+#impov.on{display:grid}
+#impmodal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(460px,96vw);max-height:88vh;display:flex;flex-direction:column;
+  box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+.impbody{padding:14px 16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+/* The other program's config file, by its own path. A filesystem path is
+   an LTR token even in an RTL UI - the rule .fsbar and .keyrow already
+   carry - and it wraps rather than being cut, because which file this is
+   is half of what the panel is for. */
+.imppath{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-sm);
+  color:var(--dim);direction:ltr;text-align:start;word-break:break-all}
+.impsec{display:flex;flex-direction:column;gap:5px}
+.impsec b{font-size:var(--fs-sm)}
+/* One row per server, because a hostname is long and there can be five
+   of them. The categories stay on one line in their own shipped string,
+   because a category name is a short word where a hostname is not. */
+.implist{background:var(--surface-2);border-radius:var(--radius-sm);padding:8px 10px;font-size:var(--fs-sm);
+  color:var(--dim);display:flex;flex-direction:column;gap:3px;max-height:150px;overflow-y:auto}
+.implist div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
+.impnote{margin:0;font-size:var(--fs-sm);color:var(--dim)}
+.keybody{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.keybody p{margin:0}
+.keyrow{display:flex;gap:6px}
+/* The key is an LTR token even in an RTL UI, like a filesystem path. */
+.keyrow>input.txt{flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:var(--fs-sm);direction:ltr}
+.keyerr{color:var(--bad);font-size:var(--fs-sm);min-height:1.2em}
+#fsmodal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(760px,96vw);max-height:88vh;display:flex;flex-direction:column;
+  box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+.fshead{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.fshead b{font-size:var(--fs-lg)}
+.fsbar{display:flex;gap:6px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.fsbar>input.txt{flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-sm)}
+/* Filesystem paths are LTR tokens even in an RTL UI. */
+[dir=rtl] .fsbar>input.txt{direction:ltr}
+.fsbody{display:grid;grid-template-columns:200px 1fr;gap:0;flex:1;min-height:0}
+.fsroots{border-inline-end:1px solid var(--line);padding:8px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.fsroot{display:block;width:100%;text-align:start;background:none;color:var(--fg);border:none;
+  border-radius:var(--radius-sm);padding:7px 9px;font-size:var(--fs-sm);cursor:pointer;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.fsroot:hover{background:var(--surface-2)}
+.fsroot.drive{color:var(--acc)}
+.fslist{overflow-y:auto;padding:8px}
+.fsentry{display:flex;align-items:center;gap:9px;width:100%;text-align:start;background:none;
+  color:var(--fg);border:none;border-radius:var(--radius-sm);padding:8px 10px;font-size:var(--fs-md);cursor:pointer}
+.fsentry:hover{background:var(--surface-2)}
+.fsentry.file{color:var(--dim)}
+.fsfoot{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
+/* This footer carries two guide pills, and locales with long words for
+   "guide" (bg/ru/cs) overflow a phone-width modal, which pushed Close off
+   the screen entirely. Only this footer wraps; the other modals keep the
+   single-row layout. */
+#cumodal .fsfoot{flex-wrap:wrap}
+#fswrite.ok{color:var(--ok)}#fswrite.warn{color:var(--warn)}
+@media(max-width:560px){.fsbody{grid-template-columns:1fr}.fsroots{display:none}}
+/* Add-NZB options (TODO §181). The same modal shell as the directory
+   browser; the body is a plain stacked form, so it carries its own few
+   rules rather than bending .fsbody's two-pane grid. Deliberately BELOW
+   #fsov and #keyov: an expired key mid-add puts the key modal on top of
+   this one, and answering it is the way out. */
+#adov,#nzbov{position:fixed;inset:0;z-index:68;display:none;place-items:center;
+  background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
+#adov.on,#nzbov.on{display:grid}
+#admodal,#nzbmodal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(520px,96vw);max-height:88vh;display:flex;flex-direction:column;
+  box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+#nzbmodal{width:min(460px,96vw)}
+.nzbpickbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  padding:12px 14px;border:1px dashed var(--ctl-line);border-radius:var(--radius);
+  background:var(--surface-2);color:var(--fg);font-size:var(--fs-md);font-weight:550;cursor:pointer}
+.nzbpickbtn:hover{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--surface-2))}
+.nzbsep{display:flex;align-items:center;gap:10px;font-size:var(--fs-sm);color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.nzbsep::before,.nzbsep::after{content:"";flex:1;height:1px;background:var(--line)}
+.adbody{padding:14px 16px;display:flex;flex-direction:column;gap:13px;overflow-y:auto}
+/* The names being added. Capped rather than unbounded: a folder drop can
+   be forty files, and the controls must stay on screen. */
+.adfiles{max-height:124px;overflow-y:auto;background:var(--surface-2);border-radius:var(--radius-sm);
+  padding:8px 10px;font-size:var(--fs-sm);color:var(--dim);display:flex;flex-direction:column;gap:3px}
+.adfiles div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adfield{display:flex;flex-direction:column;gap:5px}
+.adfield>label{font-size:var(--fs-sm);color:var(--dim)}
+.adfield>select,.adfield>input{width:100%}
+/* Where the pick actually lands. The request behind this dialog was
+   about the FOLDER, and a category name alone does not answer it - so
+   the resolved destination is spelled out and updates with the select. */
+.addest{font-size:var(--fs-sm);color:var(--dim);min-height:1.35em;line-height:1.35}
+.addest b{color:var(--fg);font-weight:600;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}
+/* A path is an LTR token even in an RTL UI, like the fs bar's. */
+[dir=rtl] .addest b{direction:ltr;display:inline-block}
+.adfoot{display:flex;align-items:center;gap:10px;padding:12px 16px;
+  border-top:1px solid var(--line);flex-wrap:wrap}
+.adskip{display:flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--dim);cursor:pointer}
+/* Container update recipe (fs modal skeleton, scrolling prose body).
+   The Flatpak recipe (#fuov/#fumodal) is a second, much shorter panel of
+   the same shape, so it rides these rules rather than copying them. */
+#cuov,#fuov{position:fixed;inset:0;z-index:70;display:none;place-items:center;
+  background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
+#cuov.on,#fuov.on{display:grid}
+#cumodal,#fumodal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(680px,96vw);max-height:88vh;display:flex;flex-direction:column;
+  box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+.cubody{overflow-y:auto;padding:4px 18px 16px;font-size:var(--fs-md);line-height:1.55}
+.cubody h4{margin:18px 0 6px;font-size:var(--fs-md)}
+.cubody p,.cubody .cup{margin:8px 0;color:var(--dim)}
+.cubody ol{margin:8px 0;padding-inline-start:20px;color:var(--dim)}
+.cubody li{margin:4px 0}
+.cubody .cunote{border-inline-start:2px solid var(--warn);padding-inline-start:11px}
+/* A compose file is an LTR block even in an RTL UI, and its indentation
+   is load-bearing, so it scrolls rather than wraps. */
+.cuyaml{direction:ltr;text-align:start;white-space:pre;overflow-x:auto;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);
+  padding:11px 13px;margin:8px 0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:var(--fs-sm);line-height:1.5}
+/* Newsgroup browser modal (fs modal skeleton, list instead of tree) */
+#gbov{position:fixed;inset:0;z-index:70;display:none;place-items:center;
+  background:color-mix(in srgb,#000 55%,transparent);backdrop-filter:blur(2px);padding:16px}
+#gbov.on{display:grid}
+#gbmodal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(1080px,96vw);height:min(760px,92vh);display:flex;flex-direction:column;
+  box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+.gbcats{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.gbcat{font-size:var(--fs-sm);border:1px solid var(--line);border-radius:var(--radius-pill);padding:4px 11px;
+  background:none;color:var(--dim);cursor:pointer}
+.gbcat:hover{color:var(--fg)}
+.gbcat.on{color:var(--fg);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.gblist{flex:1;overflow-y:auto;padding:0 8px 6px}
+/* One grid template shared by the header and every row, so the columns
+   actually line up instead of each row guessing its own widths. */
+.gbrow,.gbhead{display:grid;gap:10px;align-items:center;
+  grid-template-columns:minmax(0,1fr) 96px 90px 78px 92px 84px auto;
+  padding:7px 10px;border-radius:var(--radius-sm)}
+.gbhead{position:sticky;top:0;z-index:1;background:var(--surface);border-bottom:1px solid var(--line);
+  border-radius:0;font-size:var(--fs-xs);letter-spacing:.04em;text-transform:uppercase;color:var(--dim);
+  padding-top:9px;padding-bottom:9px}
+/* Sortable headers: clicking one sets the sort, clicking it again flips
+   the direction, which is what everyone expects of a table header. */
+.gbhead button{background:none;border:none;color:inherit;font:inherit;letter-spacing:inherit;
+  text-transform:inherit;cursor:pointer;padding:0;text-align:end;width:100%}
+.gbhead button:hover{color:var(--fg)}
+.gbhead button.on{color:var(--acc)}
+.gbhead .lead{text-align:start}
+.gbrow:hover{background:var(--surface-2)}
+.gbrow.open{background:var(--surface-2)}
+.gbname{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-sm);word-break:break-all}
+/* Group names are LTR tokens even in an RTL UI. */
+[dir=rtl] .gbname{direction:ltr;text-align:end}
+.gbdesc{font-size:var(--fs-sm);color:var(--dim);margin-top:1px}
+.gbnum{font-size:var(--fs-sm);color:var(--dim);text-align:end;font-variant-numeric:tabular-nums}
+/* A measured value we do not have yet reads as a dash, never as zero. */
+.gbnum.none{opacity:.35}
+.gbcatlbl{font-size:var(--fs-xs);color:var(--dim);border:1px solid var(--line);border-radius:var(--radius-sm);
+  padding:1px 6px;justify-self:start;white-space:nowrap}
+.gbkind{font-size:var(--fs-xs);border-radius:var(--radius-sm);padding:1px 7px;justify-self:start;white-space:nowrap;
+  border:1px solid currentColor}
+.gbkind.video{color:var(--p0)}.gbkind.audio{color:var(--p1)}.gbkind.books{color:var(--p2)}
+.gbkind.images{color:var(--p3)}.gbkind.packed{color:var(--dim)}.gbkind.other{color:var(--dim)}
+.gbfilters{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:8px 16px;
+  border-bottom:1px solid var(--line);font-size:var(--fs-sm);color:var(--dim)}
+.gbfilters label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.gbfilters input[type=checkbox]{margin:0}
+.gbstat{font-size:var(--fs-xs);color:var(--warn);border:1px solid var(--warn);border-radius:var(--radius-sm);padding:0 5px;margin-inline-start:6px;vertical-align:1px}
+.gbnew{font-size:var(--fs-xs);font-weight:700;color:var(--acc);border:1px solid var(--acc);border-radius:var(--radius-sm);padding:0 5px;margin-inline-start:6px;vertical-align:1px}
+/* History: one row per download, everything else behind a click.
+   Status and Location were columns until a tester on a 2256px laptop
+   showed what they cost - a failure message is a paragraph and a Windows
+   path is 90 characters, so four columns wrapped into three lines each
+   and 17 downloads filled two screens. Both now live in the drawer. */
+#hist tbody tr.item{cursor:pointer}
+#hist tbody tr.item.open td{border-bottom:none}
+#hist .nm{display:flex;align-items:center;gap:7px}
+/* One leading mark per row, like the queue: the status dot. The row opens
+   on click; the open state is the drawer under it. */
+/* min-width:0 lets the flex item actually shrink, so the ellipsis can
+   engage outside dense too instead of the name widening the table. */
+#hist .nmtxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* Same two-line name cell as the queue (#queue .qname): the name alone on
+   its line, badges and notes beneath, in the queue's order. */
+#hist .hnamecol{display:flex;flex-direction:column;min-width:0;flex:1}
+#hist .hbadges{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;margin-top:3px;font-size:var(--fs-xs);color:var(--dim)}
+#hist .hbadges:empty{display:none}
+#hist .hbadges .qbadge{margin-inline-start:0;padding:0 6px;line-height:1.45}
+/* §186 A row is a width BUDGET, not a sum. Auto layout hands every
+   column its content minimum, and the name's minimum is the WHOLE name
+   - the nowrap above is what defeats the overflow-wrap:anywhere on the
+   cell - so the name kept its 841px at every window size and the size,
+   the timing line and the row's own buttons were pushed off the end:
+   28+841+235+132 = 1236 inside a 1202 card, with .cardscroll on
+   overflow-x:visible so nothing clipped or scrolled what hung out.
+   Fixed layout in EVERY mode (the 16 Aug version of this was
+   body.dense-scoped, so a reporter on Comfortable never saw a line of
+   it) makes the name the column that gives way instead: everything
+   else holds its width, the name ellipsises and hands the rest back.
+   It is the right one to lose and the only one - its full text is on
+   its own title, and the row opens a drawer that spells it out.
+   Widths ride CLASSES rather than :nth-child because the headings are
+   user-movable (colgrab): a positional rule sizes whichever column was
+   dragged into that slot. Plain px and plain % are also the only
+   widths the fixed algorithm takes here - min(), clamp() and a calc()
+   holding a percentage are all ignored, and the column silently falls
+   back to an even share of the leftover (measured 19 Aug). */
+#hist{table-layout:fixed}
+#hist th.hprogcol{width:55%}
+/* The figures bar is the queue's .qbar, at rest: no fill, just the track. */
+#hist .hbar .hbar-st{font-weight:600}
+#hist .hbar .hbar-meta{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#hist .hbar.is-done .hbar-st{color:var(--ok)}
+#hist .hbar.is-warn .hbar-st{color:var(--warn)}
+#hist .hbar.is-fail .hbar-st{color:var(--bad)}
+#hist th.hacts{width:var(--actcolw,120px)}
+/* The ellipsis is on .nmtxt; this is the backstop for everything else
+   in the cell, clipped at its own column rather than painted over the
+   next one. */
+#hist td.hname{overflow:hidden}
+/* The width above is only the value before the strip has been measured.
+   A row carries three buttons, or four when it failed, or five with a
+   password on top, and a locale spells each of them out - Croatian
+   needs 202px of strip where English needs 132 - so the number that
+   belongs here is not knowable from a stylesheet. fitHistActs() sizes
+   --hactw from the buttons actually on screen, so they stay on ONE line
+   at any width that can hold them and the name pays for it.
+   The wrap is what is left when even that will not fit: past a floor of
+   name the column is capped and the strip takes a second line, which
+   costs a taller row. Dense's overflow:hidden did not FIT the strip, it
+   HID it - the one outcome worth avoiding. */
+#hist td.hacts{white-space:normal}
+/* Touch: every button is a 44px target under (pointer:coarse), so the
+   same three buttons need 169px there. */
+@media(pointer:coarse){#hist th.hacts{width:var(--actcolw,176px)}}
+/* A floor under the table, so the name reduces but never vanishes: a
+   stored column width (the resize handles persist them) can outrun a
+   window narrowed afterwards, and past this the card scrolls sideways
+   instead of running the name down to nothing. Not on phones - there
+   the rows are stacked blocks, and a table min-width would put a
+   horizontal scrollbar under every one of them. */
+@media(min-width:641px){#hist{min-width:520px}body.dense #hist{min-width:320px}}
+/* Colour is opt-out (set.ui.histcolor): red/green on every row is a lot
+   of colour for anyone who does not want status shouted at them. */
+/* Completed names stay in plain ink even with colouring on: the dot
+   before the name already says "done", and a list of green links read
+   as a list of links. Colour is kept for what needs a second look. */
+body.histcolor #hist tbody tr.fail .nmtxt{color:color-mix(in srgb,var(--bad) 50%,var(--fg))}
+/* Status still readable with colour off, and for anyone who cannot use
+   hue alone - the drawer spells it out in words either way. */
+#hist .sdot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dim)}
+#hist tr.done .sdot{background:var(--ok)}
+#hist tr.fail .sdot{background:var(--bad)}
+#hist tr.warnrow .sdot{background:var(--warn)}
+.histdet{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:var(--fs-sm)}
+.histdet dt{color:var(--dim);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+/* min-width:0 because a grid item defaults to min-width:auto, so a <dd>
+   holding a wide, non-wrapping child (the failure log below) is sized by
+   its longest line and pushes the whole PAGE sideways instead of letting
+   the child scroll. */
+.histdet dd{margin:0;word-break:break-all;min-width:0}
+/* The captured console block of a failed attempt. Collapsed by default -
+   it is long, and it is for the moment you are actually debugging. Its
+   own scroller so a 160-line block cannot stretch the drawer, and
+   word-break reset because log lines are pre-formatted, not prose. */
+.faildet summary{cursor:pointer;color:var(--dim)}
+.faildet pre{margin:6px 0;max-width:100%;max-height:260px;overflow:auto;white-space:pre;word-break:normal;
+  font:var(--fs-xs)/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card2,rgba(127,127,127,.09));
+  border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px}
+/* Drag the bottom edge to cap the card's height; past that it scrolls.
+   Same idea as the chart grip, and the same reason it is a visible bar
+   rather than a hit zone you have to know about. */
+.cardgrip{position:relative;height:0;margin:0;overflow:hidden;cursor:ns-resize;display:flex;align-items:flex-end;
+  justify-content:center;padding-bottom:2px;opacity:0;pointer-events:none;transition:opacity .14s;touch-action:none}
+.cardgrip::before{content:"";width:32px;height:3px;border-radius:var(--radius-sm);background:var(--dim)}
+/* Corner ridges + hover hairline: same affordance treatment as .chgrip
+   above (see the comment there). The strip already covers the corner;
+   this only makes it visible. */
+.cardgrip::after{content:"";position:absolute;inset-inline-end:3px;bottom:1px;width:10px;height:10px;
+  background:repeating-linear-gradient(135deg,var(--dim) 0 1.5px,transparent 1.5px 4px);
+  clip-path:polygon(100% 0,100% 100%,0 100%)}
+[dir=rtl] .cardgrip::after{transform:scaleX(-1)}
+.cardgrip:focus-visible,.cardgrip.on{height:11px;margin:2px -12px -9px;overflow:visible;opacity:1;pointer-events:auto}
+.cardgrip.on::before{width:100%;height:2px}
+.cardgrip.on::before,.cardgrip:focus-visible::before{background:var(--acc)}
+.cardgrip:focus-visible::before{width:52px}
+.cardgrip.on::after,.cardgrip:focus-visible::after{
+  background:repeating-linear-gradient(135deg,var(--acc) 0 1.5px,transparent 1.5px 4px)}
+@media not (pointer:fine){.cardgrip{display:none}}
+/* §186 The guard under every table in a card: a width budget that IS
+   blown - a column width the user stored at a wider window, a locale
+   needing more than the stylesheet reserved - becomes a sideways scroll
+   they can reach, never a row painting over the card's neighbour or off
+   the edge of it (History's action buttons hung 34px out of a 1202px
+   card, with nothing to clip or scroll them). */
+.cardscroll{overflow-x:auto;clear:both}
+/* Card resize, for any card that grows with the number of things in it.
+   The scroll goes on a WRAPPER, never on the table, and the card is a
+   flex column - so the heading and controls stay put, the wrapper takes
+   whatever height is left, and no arithmetic is needed to work out how
+   much that is.
+   This replaces turning the table itself into display:block. That made
+   thead and tbody two separate tables needing table-layout:fixed, which
+   sizes columns from declared widths - and with none declared they split
+   evenly, so Size jumped to the middle of the card and every name
+   truncated. Declaring widths per table would have to be redone for each
+   table's columns and got the header and the body out of step when only
+   half of them were declared. A normal table inside a scrolling wrapper
+   has none of that: auto layout keeps working and columns do not move. */
+/* Which cards get a grip, and why the rest do not have one.
+   A grip is honest only where there is something to scroll: the card has
+   to be able to hold MORE than fits it. That is every card built from a
+   list whose length is not ours to choose - the queue, the search
+   results, the watchlist, the history, one block per provider, one usage
+   row per provider, the benchmark's past runs.
+   The three that never carry one say so in the markup rather than just
+   quietly lacking a handle, because "no handle" and "a handle I cannot
+   find" look identical, and a user who found the queue's grip and then
+   hunted for Providers' concluded the whole feature was broken. That is
+   what data-fixedh is for: `1` = its content is a fixed set (Pipeline is
+   at most three lanes, Setup is a fact grid), `chart` = it IS resizable,
+   by the chart grip inside it, so pointing at the bottom edge would be
+   the wrong instruction. The layout mode reads the attribute and does
+   the telling; nothing here paints anything, so there is exactly one
+   explanation of this on screen and not two. */
+.card.capped{display:flex;flex-direction:column}
+.card.capped .cardscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:auto}
+/* Sticky works against the scrolling ancestor, so the header stays
+   without the table having to stop being a table. */
+.card.capped .cardscroll thead th{position:sticky;top:0;background:var(--page,var(--bg));z-index:1}
+/* Expanded detail panel under a row. */
+.gbdet{grid-column:1/-1;padding:10px 12px 4px;font-size:var(--fs-sm);color:var(--dim);
+  border-top:1px solid var(--line);margin-top:6px}
+.gbdet dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px 18px;margin:0 0 8px}
+.gbdet dt{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;opacity:.75}
+.gbdet dd{margin:2px 0 0;color:var(--fg);font-size:var(--fs-md);font-variant-numeric:tabular-nums}
+/* Content mix bar: one segment per kind, width proportional to the sample. */
+.gbmix{display:flex;height:7px;border-radius:var(--radius-pill);overflow:hidden;background:var(--surface);margin:2px 0 6px}
+.gbmix i{display:block}
+.gbmix i.video{background:var(--p0)}.gbmix i.audio{background:var(--p1)}
+.gbmix i.books{background:var(--p2)}.gbmix i.images{background:var(--p3)}
+/* Packed and scrambled need to be visible against the track without
+   competing with the identified-content colours, so they are greys with
+   real contrast rather than the near-invisible surface tokens. */
+.gbmix i.packed{background:color-mix(in srgb,var(--fg) 45%,transparent)}
+.gbmix i.other{background:color-mix(in srgb,var(--fg) 22%,transparent)}
+.gbmix{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.gbmixkey{display:flex;flex-wrap:wrap;gap:10px;font-size:var(--fs-xs)}
+.gbmixkey b{font-weight:600;color:var(--fg)}
+#gbnotice{display:none;padding:8px 16px;border-bottom:1px solid var(--line);font-size:var(--fs-sm);color:var(--dim)}
+#gbnotice.on{display:block}
+#gbnotice button{margin-inline-start:6px}
+/* The API-key strip. Top level, under the header, because it is the one
+   notice that means "nothing on this page can load" - it must not sit
+   inside a panel the user cannot reach. */
+#keynotice{display:none;padding:8px 16px;border-bottom:1px solid var(--line);font-size:var(--fs-sm);color:var(--dim)}
+#keynotice.on{display:block}
+#keynotice button{margin-inline-start:6px}
+/* Open-API notice. The mirror image of #keynotice, and they can never be
+   up together: a daemon with no key never asks anyone for one. Warm-toned
+   rather than dim, because this one is about exposure rather than a
+   credential this browser happens to be missing. */
+#opennotice{display:none;padding:8px 16px;border-bottom:1px solid var(--line);
+  font-size:var(--fs-sm);color:var(--fg);background:color-mix(in srgb,var(--warn) 13%,transparent)}
+#opennotice.on{display:block}
+#opennotice button{margin-inline-start:6px}
+/* A key is an LTR token, and it is about to be pasted into Sonarr: one
+   click should select the whole thing, including in an RTL UI. */
+#opennotice .k{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  direction:ltr;unicode-bidi:isolate;user-select:all;padding:1px 6px;
+  border-radius:var(--radius-sm);background:var(--surface-2)}
+/* Durability notice. Same strip, warm-toned, because it says the same
+   kind of thing as the open-API one: the daemon is fine right now and
+   will not be after a restart. It has to outlive a toast - the user is
+   about to walk over to Sonarr with a key that may not survive. */
+/* Queue-finished countdown. The same strip as the two below, in the
+   fault colour rather than the warning one: those two say "this will be
+   wrong later", this one says the machine is about to turn itself off in
+   the next minute and the button beside it is the only way to stop it. */
+#finishbar{display:none;padding:8px 16px;border-bottom:1px solid var(--line);
+  font-size:var(--fs-sm);color:var(--fg);background:color-mix(in srgb,var(--bad) 15%,transparent)}
+#finishbar.on{display:block}
+#provnotice{display:none;padding:8px 16px;border-bottom:1px solid var(--line);
+  font-size:var(--fs-sm);color:var(--fg);background:color-mix(in srgb,var(--bad) 13%,transparent)}
+#provnotice.on{display:block}
+/* The one link in the Setup strip took the browser's own (visited:
+   purple) colour; links on this page are the accent. */
+/* Provider quality, under the usage table (renderQuality). A sub-heading
+   in sentence case rather than a tracked caps eyebrow, the outcome line
+   as the lead, and the age ladder as a strip of small bars. */
+.pqtitle{font-size:var(--fs-md);font-weight:650;margin:14px 0 2px}
+.pqtitle .dim{font-weight:400}
+.pqhead{font-size:var(--fs-md);font-variant-numeric:tabular-nums}
+.pqages{display:flex;flex-wrap:wrap;gap:6px 16px;margin:4px 0 2px;font-size:var(--fs-xs);color:var(--dim)}
+.pqage{display:flex;flex-direction:column;min-width:50px}
+.pqage .v{color:var(--fg);font-variant-numeric:tabular-nums}
+.pqage i{display:block;height:3px;border-radius:var(--radius-sm);margin-top:2px;background:var(--warn)}
+.pqage.z{opacity:.55}.pqage.z .v{color:var(--dim)}
+.pqadv{margin-top:6px;font-size:var(--fs-md)}
+.pqadv.bad{color:var(--bad)}
+.pqadv a{color:var(--acc);margin-inline-start:4px}
+#provnotice button{margin-inline-start:8px}
+#finishbar button{margin-inline-start:6px}
+#finishbar .cd{font-variant-numeric:tabular-nums;font-weight:600}
+/* Wrapper strip. Same shape as the three notices above it, and the same
+   contract: one line across the top of the page, never a modal. */
+#appnotice{display:none;padding:8px 16px;border-bottom:1px solid var(--line);
+  font-size:var(--fs-sm);color:var(--dim)}
+#appnotice.on{display:block}
+#appnotice a{color:var(--acc);margin-inline-start:6px}
+#appnotice button{margin-inline-start:6px}
+#durnotice{display:none;padding:8px 16px;border-bottom:1px solid var(--line);
+  font-size:var(--fs-sm);color:var(--fg);background:color-mix(in srgb,var(--warn) 13%,transparent)}
+#durnotice.on{display:block}
+#durnotice button{margin-inline-start:6px}
+/* Narrow: drop the measured columns rather than crushing the name. The
+   detail panel still carries every number, so nothing is unreachable. */
+@media(max-width:900px){
+  .gbrow,.gbhead{grid-template-columns:minmax(0,1fr) 78px 86px auto}
+  .gbrow>.col-cat,.gbhead>.col-cat,.gbrow>.col-avg,.gbhead>.col-avg,
+  .gbrow>.col-act,.gbhead>.col-act{display:none}
+}
+@media(max-width:560px){
+  .gbrow,.gbhead{grid-template-columns:minmax(0,1fr) auto}
+  .gbrow>.col-size,.gbhead>.col-size,.gbrow>.col-posts,.gbhead>.col-posts{display:none}
+  .gbdesc{display:none}
+}
+/* Post-language-change highlight: shows the control you just used, so a
+   locale you cannot read is still trivially reversible. */
+.v[role=button]{cursor:pointer}
+.v[role=button]:hover{color:var(--fg);text-decoration:underline}
+.v[role=button]:focus-visible{outline:1px solid var(--acc);outline-offset:2px;border-radius:var(--radius-sm)}
+.langflash{border-radius:var(--radius-sm);animation:langflash 2.2s ease-out 1}
+@keyframes langflash{0%,55%{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+  100%{background:transparent}}
+/* No column headings, like the queue: the bar says what each figure is. */
+#hist>thead th{height:0;padding-top:0;padding-bottom:0;border:0;font-size:0;line-height:0;overflow:hidden;visibility:hidden}
+#hist>thead .selcheck,#hist>thead .colrs{display:none}

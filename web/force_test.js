@@ -4,7 +4,7 @@
 // this lifts the pure helpers straight out of the modules that ship rather
 // than keeping a copy that could drift:
 //   - isForced/forcedTip/forceChip/forceBlock live in
-//     web/assets/dashboard/queue-history.js
+//     web/assets/dashboard/queue.js
 //   - actArgs lives in web/assets/dashboard/core.js
 //
 // What it pins: Force priority runs even while the queue is paused, and
@@ -16,7 +16,7 @@
 // quotes and ampersands. It also refuses any `onclick=` in the output.
 const fs = require('fs');
 
-const qh = fs.readFileSync(__dirname + '/assets/dashboard/queue-history.js', 'utf8');
+const qh = fs.readFileSync(__dirname + '/assets/dashboard/queue.js', 'utf8');
 const core = fs.readFileSync(__dirname + '/assets/dashboard/core.js', 'utf8');
 
 function lift(src, name) {
@@ -92,32 +92,32 @@ ok(!isForced(null), 'null is not, and does not throw');
 {
   const chip = forceChip({ nzo_id: 'SABnzbd_nzo_abc', priority: 'Force' });
   ok(chip.includes('class="qbadge force"'), 'a forced row wears the badge');
-  eq(buttons(chip, 'd_unforceJobs_16').length, 1, '...with one unforce control');
-  eq(argsFor(chip, 'd_unforceJobs_16'), ['SABnzbd_nzo_abc'],
+  eq(buttons(chip, 'unforce-job').length, 1, '...with one unforce control');
+  eq(argsFor(chip, 'unforce-job'), ['SABnzbd_nzo_abc'],
     'and one click stops forcing it');
-  ok(buttons(chip, 'd_unforceJobs_16')[0].includes('data-stop="1"'),
+  ok(buttons(chip, 'unforce-job')[0].includes('data-stop="1"'),
     'the control does not also fold the row open');
   ok(!/onclick\s*=/i.test(chip), 'no inline onclick survives in the chip');
   // An id carrying the characters that close a JS string or an attribute
   // reaches the handler intact (the jsArg rule, stored-XSS history).
   const odd = 'nzo_"a\'&b';
-  eq(argsFor(forceChip({ nzo_id: odd, priority: 'Force' }), 'd_unforceJobs_16'), [odd],
+  eq(argsFor(forceChip({ nzo_id: odd, priority: 'Force' }), 'unforce-job'), [odd],
     'a quote or ampersand in the id survives the attribute and the JSON literal');
   ok(/title="[^"]*queue is paused[^"]*"/.test(chip), 'the tooltip says what Force does');
   eq(forceChip({ nzo_id: 'n', priority: 'Normal' }), '', 'a Normal row wears nothing');
 
   const blk = forceBlock({ nzo_id: 'n1', priority: 'Force', held_for: '' });
-  eq(argsFor(blk, 'd_unforceJobs_16'), ['n1'], 'an ordinary forced row offers Normal');
-  ok(!blk.includes('d_reholdJob_17'), '...and no hold');
-  ok(buttons(blk, 'd_unforceJobs_16')[0].includes('data-stop="1"'),
+  eq(argsFor(blk, 'unforce-job'), ['n1'], 'an ordinary forced row offers Normal');
+  ok(!blk.includes('rehold-job'), '...and no hold');
+  ok(buttons(blk, 'unforce-job')[0].includes('data-stop="1"'),
     'the drawer unforce control stops propagation too');
 
   const dup = forceBlock({ nzo_id: 'n2', priority: 'Force', held_for: 'SABnzbd_nzo_orig' });
-  eq(argsFor(dup, 'd_unforceJobs_16'), ['n2'], 'a released duplicate offers Normal');
-  eq(argsFor(dup, 'd_reholdJob_17'), ['n2'], '...AND the way back to its hold');
-  ok(buttons(dup, 'd_reholdJob_17')[0].includes('data-stop="1"'),
+  eq(argsFor(dup, 'unforce-job'), ['n2'], 'a released duplicate offers Normal');
+  eq(argsFor(dup, 'rehold-job'), ['n2'], '...AND the way back to its hold');
+  ok(buttons(dup, 'rehold-job')[0].includes('data-stop="1"'),
     'the re-hold control stops propagation too');
-  eq(argsFor(forceBlock({ nzo_id: odd, priority: 'Force', held_for: 'h' }), 'd_reholdJob_17'), [odd],
+  eq(argsFor(forceBlock({ nzo_id: odd, priority: 'Force', held_for: 'h' }), 'rehold-job'), [odd],
     'the drawer hands the handler the raw id too, not an HTML-escaped one');
   ok(!/onclick\s*=/i.test(blk) && !/onclick\s*=/i.test(dup),
     'no inline onclick survives in the drawer block');

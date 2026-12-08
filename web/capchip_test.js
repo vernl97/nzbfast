@@ -2,7 +2,7 @@
 //
 // Same approach as web/fmt_test.js and web/densepack_test.js: no build
 // step and no test runner, so this lifts `capChip` straight out of
-// web/assets/dashboard/servers-diag.js rather than keeping a copy that
+// web/assets/dashboard/servers.js rather than keeping a copy that
 // could drift from the one that ships.
 //
 // What it pins: this chip is the evidence a user sends their provider,
@@ -16,11 +16,11 @@
 // where node is not assumed.
 const fs = require('fs');
 
-const page = fs.readFileSync(__dirname + '/assets/dashboard/servers-diag.js', 'utf8');
+const page = fs.readFileSync(__dirname + '/assets/dashboard/servers.js', 'utf8');
 
 function lift(name) {
   const at = page.indexOf('function ' + name + '(');
-  if (at < 0) throw new Error('no function ' + name + ' in servers-diag.js');
+  if (at < 0) throw new Error('no function ' + name + ' in servers.js');
   let i = page.indexOf('{', at), depth = 0, end = -1;
   for (let j = i; j < page.length; j++) {
     if (page[j] === '{') depth++;

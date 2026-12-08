@@ -3,15 +3,18 @@ import { authHeaders } from '../shared/auth.js';
 import { el as domEl, mountMarkup, setChildren } from '../shared/dom.js';
 import { signOut } from '../shared/signout.js';
 import { getSndOn } from '../shared/sound.js';
-import { deleteKeptRow, histUpgradedRow, watchFailRow } from './actions.js';
+import { deleteKeptRow, histUpgradedRow } from './queue-actions.js';
+import { watchFailRow } from './watchlist.js';
 import { IDX_PAUSED, LIMIT_PCTS, MOTION_OFF, NMAX, PC, PERIOD, _set_IDX_PAUSED, _set_UNIT_BITS, _set_idxQuick, _set_jobBase, _set_lastMbps, _set_lastQ, _set_lastStats, _set_lineHint, _set_linkPeak, _set_linkPeakSrc, _set_offline, _set_openDrawer, _set_paused, actArgs, api, authFail, busy, css, esc, finishChip, finishNotice, fmtRate, idxQuick, isTail, jobBase, key, keyHandoff, keyPrompt, lastQ, lineHint, linkPeak, linkPeakSrc, manualUrl, num, offline, openApiNotice, openDrawer, openHelp, paintNet, paintPauseBtn, pauseFor, pauseNow, paused, pfHist, poolEvents, portLockNotice, provHist, rowKeys, sampleT, setHtml, speedHist, syncLimitPresets, t, tStatus, tn, toggleOffline, togglePause, unit, visFit } from './core.js';
 import { IDX_ON, LOCALE } from './env.js';
 import { renderIdxStatus, renderQueue, setIdxPaused } from './indexer-logs.js';
-import { _set_eatVolMode, _set_previewMode, _set_pwPromptMode, _set_updAttnFor, _set_updVersion, _set_wasOffline, handleLifeEvents, pwAskDrain, pwAskQueue, pwLiveAsked, pwPromptMode, say, sayShort, snd, speedSounds, toggleSounds, updAttnFor, wasOffline } from './ladder-sounds.js';
+import { _set_eatVolMode, _set_previewMode, _set_pwPromptMode, _set_updAttnFor, _set_updVersion, _set_wasOffline, handleLifeEvents, pwAskDrain, pwAskQueue, pwLiveAsked, pwPromptMode, say, sayShort, snd, speedSounds, toggleSounds, updAttnFor, wasOffline } from './upload.js';
 import { displayTitle, histExpanded, histRows, isSysCardId, openCardMgr, redrawCanvases, setDashTab, speedPos, syncHeroActive, uiCompact } from './layout.js';
 import { _set_menuOpener, closeMenu, cuOpen, fuOpen, menuKey, placeMenu } from './modals.js';
-import { SHAPE_EN, forceChip, histFilter, histRowSpace, histSpaceHtml, lastHistSlots, mediaLabel, mediaWhy, pipeline, renderHistory } from './queue-history.js';
-import { _set_chartFrac, _set_lastSample, _set_speedSuffix, _set_targetSpeed, chartFrac, checkWelcome, goSetting, renderPrefetchNow, renderSpeedNumber, watchPresetState } from './servers-diag.js';
+import { histFilter, histRowSpace, histSpaceHtml, lastHistSlots, renderHistory } from './history.js';
+import { SHAPE_EN, forceChip, mediaLabel, mediaWhy, pipeline } from './queue.js';
+import { _set_chartFrac, _set_lastSample, _set_speedSuffix, _set_targetSpeed, chartFrac, renderPrefetchNow, renderSpeedNumber } from './servers.js';
+import { checkWelcome, goSetting, watchPresetState } from './setup.js';
 import { escA, goDash, renderTuneHint, setCfg, setView } from './settings.js';
 
 export async function pollIdxStats(){
@@ -1119,11 +1122,11 @@ export function busyChipHtml(shown,rest){
     // a pill that has never been clickable is not one people try.
     const tip=(hint?hint+' ':'')+t('chip.clickfor','· click for what to do about it');
     return `<button type="button" class="pill bchip ${cls}" aria-haspopup="menu"`+
-      ` title="${escA(tip)}" data-act="d_busyMenu_8" data-args="${actArgs(tok)}">${esc(lbl)}</button>`;
+      ` title="${escA(tip)}" data-act="busy-menu" data-args="${actArgs(tok)}">${esc(lbl)}</button>`;
   }).join('');
   if(rest.length)
     html+=`<button type="button" class="pill bchip" aria-haspopup="menu"`+
-      ` title="${escA(rest.map(busyLabel).join(', '))}" data-act="d_busyMoreMenu_9">+${rest.length}</button>`;
+      ` title="${escA(rest.map(busyLabel).join(', '))}" data-act="busy-more-menu">+${rest.length}</button>`;
   return html;
 }
 
@@ -1491,7 +1494,7 @@ export async function tick(pushed, pushedQWin, pushedWin){
       setHtml('active',
         `<span class="bad">${esc(t('status.keyneeded','API key needed'))}</span> `
         +`<span class="dim">${esc(t('key.needed','This daemon needs its API key before the dashboard can show anything. Settings > Security has it on the machine running nzbfast.'))}</span> `
-        +`<button class="ghost mini" data-act="d_reenterKey_0">${esc(t('key.enter','Enter key'))}</button>`);
+        +`<button class="ghost mini" data-act="reenter-key">${esc(t('key.enter','Enter key'))}</button>`);
       syncHeroActive();
       if(wasOffline){ _set_wasOffline(false); snd('conn', true); say('conn',t('say.connBack','Connection restored.')); }
       return;
@@ -1815,7 +1818,7 @@ export async function tick(pushed, pushedQWin, pushedWin){
     // in hand); the responsible settings live on the Watch folder card.
     if(wf.length) setHtml(wfEl, wf.map(watchFailRow).join('')
       +(wf.some(f=>!f.ingested)
-        ? `<div class="u-m-2px-0"><button class="ghost mini" title="${escA(t('queue.wf.settings.title','Open the Watch folder settings.'))}" data-act="d_landOnRow_10">⚙ ${esc(t('queue.wf.settings','Watch folder settings'))}</button></div>`
+        ? `<div class="u-m-2px-0"><button class="ghost mini" title="${escA(t('queue.wf.settings.title','Open the Watch folder settings.'))}" data-act="go-watch-settings">⚙ ${esc(t('queue.wf.settings','Watch folder settings'))}</button></div>`
         : ''));
     // Deletes that took the record and left the files. Not a moment that
     // scrolls past: the folder is still there, so the strip stays until
@@ -1865,7 +1868,7 @@ export async function tick(pushed, pushedQWin, pushedWin){
     setHtml('active',
       `<span class="bad">${esc(t('status.daemonDown','daemon unreachable'))}</span> `
       +`<span class="dim">${esc(t('status.daemonDown.retry','still trying, every {s} s',{s:PERIOD}))}</span> `
-      +`<button class="ghost mini" data-act="d_tick_11">${esc(t('status.daemonDown.now','try now'))}</button>`);
+      +`<button class="ghost mini" data-act="refresh-status">${esc(t('status.daemonDown.now','try now'))}</button>`);
     syncHeroActive();
     if(!wasOffline){ _set_wasOffline(true); snd('conn', false); say('conn',t('say.connLost','Connection to nzbfast lost.')); }
   }finally{

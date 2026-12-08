@@ -1,14 +1,14 @@
 // Dashboard module: core (auto-modularized from web/dashboard.html)
 import { authHeaders, csrfToken, sessionLapsed } from '../shared/auth.js';
 import { mountMarkup, renderSafeHtml, setChildren, svgIcon } from '../shared/dom.js';
-import { notePauseCost, pauseCostGB, pauseCostOf } from './actions.js';
+import { notePauseCost, pauseCostGB, pauseCostOf } from './queue-actions.js';
 import { _set_busyShown, _set_liveRetryAt, tick } from './charts.js';
 import { LOCALE, LOCALES, LOCALE_NAMES, RTL_LOCALES } from './env.js';
-import { toast } from './ladder-sounds.js';
+import { toast } from './upload.js';
 import { startGlide } from './layout.js';
 import { askText, modalClose, modalOpen } from './modals.js';
-import { unforceJobs } from './queue-history.js';
-import { _set_chartFrac, _set_shownSpeed, drawAllCharts, renderSpeedNumber, shownSpeed, targetSpeed } from './servers-diag.js';
+import { unforceJobs } from './queue.js';
+import { _set_chartFrac, _set_shownSpeed, drawAllCharts, renderSpeedNumber, shownSpeed, targetSpeed } from './servers.js';
 import { buildSetRail, escA, initSetShell, loadSettings, setCards, setGoCard } from './settings.js';
 export function actArgs(...args){ return esc(JSON.stringify(args)); }
 
@@ -768,7 +768,7 @@ export function keyNotice(on){
   // eat the very click it exists for.
   if (el.classList.contains('on')) return;
   mountMarkup(el, esc(t('key.needed', 'This daemon needs its API key before the dashboard can show anything. Settings > Security has it on the machine running nzbfast.'))
-    + ' <button class="ghost mini" data-act="d_reenterKey_0">' + esc(t('key.enter', 'Enter key')) + '</button>');
+    + ' <button class="ghost mini" data-act="reenter-key">' + esc(t('key.enter', 'Enter key')) + '</button>');
   el.classList.add('on');
 }
 
@@ -801,8 +801,8 @@ export function durNotice(name, label, path, value){
     + (path ? ' <code>' + esc(path) + '</code>' : '')
     + (value===undefined ? '' :
         ' <button class="ghost mini" data-n="' + escA(name) + '" data-v="' + escA(value)
-        + '" data-act="d_setCfg_1">' + esc(t('dur.again','Try again')) + '</button>')
-    + ' <button class="ghost mini" data-act="d_durNoticeClear_2">' + esc(t('dur.dismiss','Dismiss')) + '</button>');
+        + '" data-act="retry-config-save">' + esc(t('dur.again','Try again')) + '</button>')
+    + ' <button class="ghost mini" data-act="dismiss-duration-notice">' + esc(t('dur.dismiss','Dismiss')) + '</button>');
   el.classList.add('on');
 }
 
@@ -841,8 +841,8 @@ export function openApiNotice(open){
   openBarShown = open;
   if (!open){ el.classList.remove('on'); el.replaceChildren(); return; }
   mountMarkup(el, esc(t('open.notice','No API key is set. The key is how apps like Sonarr and Radarr connect to hand nzbfast their downloads, and it also keeps everyone else out - right now anything on your network can control nzbfast.'))
-    + ' <button class="ghost mini" data-act="d_openApiFix_3">' + esc(t('open.generate','Create a key')) + '</button>'
-    + ' <button class="ghost mini" data-act="d_openApiHush_4">' + esc(t('open.later','Not now')) + '</button>');
+    + ' <button class="ghost mini" data-act="api-key-create">' + esc(t('open.generate','Create a key')) + '</button>'
+    + ' <button class="ghost mini" data-act="api-key-dismiss">' + esc(t('open.later','Not now')) + '</button>');
   el.classList.add('on');
 }
 
@@ -891,7 +891,7 @@ export function finishNotice(fa){
     ? t('finish.bar.sleep','The queue has finished. This machine goes to sleep in')
     : t('finish.bar.shutdown','The queue has finished. This machine shuts down in');
   mountMarkup(el, '⏻ '+esc(what)+' <span class="cd">'+esc(t('finish.bar.secs','{n}s',{n:secs}))+'</span>. '
-    + '<button class="ghost mini" data-act="d_cancelFinish_5" title="'
+    + '<button class="ghost mini" data-act="cancel-finish" title="'
     + escA(t('finish.bar.stop.title','Stop this, and switch the finish action back to "nothing". Arm it again from Settings when you want it.'))
     + '">' + esc(t('finish.bar.stop','Stop')) + '</button>');
   el.classList.add('on');
@@ -977,8 +977,8 @@ export async function openApiFix(btn){ await busy(btn, t('busy.working','Working
   mountMarkup(el, esc(t('open.done','Key created. Paste it into Sonarr, Radarr and any phone app, and they will connect again.'))
     + ' ' + esc(t('key.repair','Other browsers and devices that open this dashboard will ask for the new key.'))
     + ' <span class="k" id="openkey"></span>'
-    + ' <button class="ghost mini" data-act="d_openApiCopy_6">' + esc(t('open.copy','Copy')) + '</button>'
-    + ' <button class="ghost mini" data-act="d_openApiDone_7">' + esc(t('open.dismiss','Done')) + '</button>');
+    + ' <button class="ghost mini" data-act="api-copy">' + esc(t('open.copy','Copy')) + '</button>'
+    + ' <button class="ghost mini" data-act="api-done">' + esc(t('open.dismiss','Done')) + '</button>');
   document.getElementById('openkey').textContent = j.apikey;
   el.classList.add('on');
   // Its own strip, not this one: #opennotice is latched and holds the only

@@ -1,15 +1,17 @@
 // Dashboard module: indexer-logs (auto-modularized from web/dashboard.html)
 import { mountMarkup } from '../shared/dom.js';
-import { paintPauseHint, pauseCostGB, qSel, selActive, selCheckHtml, updateSelBar } from './actions.js';
+import { paintPauseHint, pauseCostGB, qSel, selActive, selCheckHtml, updateSelBar } from './queue-actions.js';
 import { JF_FOLD, drawerHtml, originGlyph, svgIc } from './appearance.js';
 import { QUEUE_PAGE, fmtEta, fmtMB, jobEta, live, pollIdxStats, qCount, qMatched, qSearch, qTableSlots, qTruncated, tick } from './charts.js';
 import { actArgs, api, busy, esc, fmtRate, gb, isTail, lastMbps, lastQ, lastStats, mustOk, num, openDrawer, paused, qDragging, setHtml, t, tErr, tStatus, tn, unit } from './core.js';
 import { IDX_ON, LOCALE } from './env.js';
-import { inSettings, srvList, toast } from './ladder-sounds.js';
+import { inSettings, srvList } from './ladder.js';
+import { toast } from './upload.js';
 import { displayTitle } from './layout.js';
 import { fmtGB, restoreKbdFocus } from './modals.js';
-import { catBadge, dupHeld, forceChip, healthBadge, identName, insChip, isForced, mediaBadge, pipeCardOn, pipeDetailHtml, ruleBadge, shapeBadge, storageEvidence, unforceBtn } from './queue-history.js';
-import { goSetting, paintQueueFree } from './servers-diag.js';
+import { catBadge, dupHeld, forceChip, healthBadge, identName, insChip, isForced, mediaBadge, pipeCardOn, pipeDetailHtml, ruleBadge, shapeBadge, storageEvidence, unforceBtn } from './queue.js';
+import { paintQueueFree } from './servers.js';
+import { goSetting } from './setup.js';
 import { escA, landOnRow, loadSettings, setGoCard, showSettings, sizeStr } from './settings.js';
 
 
@@ -31,7 +33,7 @@ export function refusalDetailHtml(host, line, permanent, sourceIps){
     : t('prov.refused.fix.cap','Your plan will not give this many connections at once. Lower the connection count.');
   return `<div class="srvwhy ${permanent?'bad':'warn'}">${esc(line||'')}
     <span class="dim">${esc(fix)}</span>
-    <a href="#settings/servers" data-act="d_landOnServer_44" data-args="${actArgs(host)}">${
+    <a href="#settings/servers" data-act="go-server-settings" data-args="${actArgs(host)}">${
       t('prov.refused.open','Open this server’s settings')}</a></div>`;
 }
 
@@ -56,7 +58,7 @@ export function paintProvNotice(servers){
   // the catalogue's to choose.
   mountMarkup(el, bad.map(sv=>`<div>${esc(t('prov.notice.rejected',
     '{host} is rejecting the username and password, so nothing downloads from it until they are fixed.',{host:sv.host}))}`+
-    `<button class="ghost mini" data-act="d_landOnServer_45" data-args="${actArgs(sv.host)}">${esc(t('prov.notice.fix','Fix sign-in'))}</button></div>`).join(''));
+    `<button class="ghost mini" data-act="go-server-settings-fix" data-args="${actArgs(sv.host)}">${esc(t('prov.notice.fix','Fix sign-in'))}</button></div>`).join(''));
   el.classList.add('on');
 }
 
@@ -122,13 +124,13 @@ export function renderSearch(){
       :t('browse.watch.cat','add to the watchlist: auto-grab new posts in this category from now on');
     const watch=wkind
       ?`<button class="ghost" data-kind="${escA(wkind)}" data-title="${escA(r.title)}" data-year="${r.year||''}"
-          data-act="d_watchFrom_46"
+          data-act="watch-from"
           title="${escA(wtip)}" aria-label="${escA(wtip)}">☆</button>`
       :'';
     return `<tr><td>${browseArt?artImg(r.art):''}${esc(r.name)}${r.quality?`<span class="qbadge">${esc(r.quality)}</span>`:''}</td>
       <td class="nowrap">${fmtGB(r.size)}</td><td>${r.files}</td>
       <td class="${r.complete?'ok':'dim'}">${r.complete?t('browse.complete','complete'):t('browse.partial','partial')}${r.par2?' <span class="dim">+par2</span>':''}</td>
-      <td class="u-ws-nowrap">${watch} <button data-act="d_grab_47" data-args="${actArgs(r.id)}" ${r.complete?'':'disabled'}>${t('browse.get','Get')}</button></td></tr>`;
+      <td class="u-ws-nowrap">${watch} <button data-act="grab-result" data-args="${actArgs(r.id)}" ${r.complete?'':'disabled'}>${t('browse.get','Get')}</button></td></tr>`;
   }).join('')
     ||`<tr><td colspan="5" class="dim">${searchResults.length?t('browse.nomatchq','no matches at that quality: clear the quality filter to see the rest'):t('browse.nomatch','no matches in the index yet: it grows as background scanning continues (status above)')}</td></tr>`);
 }
@@ -141,7 +143,7 @@ export function renderIdxStatus(s){
     const el=document.getElementById('idxStatus');
     if(!(s.groups||[]).length){
       mountMarkup(el, t('idx.off','Indexing is <b>off</b>. Nothing is being scanned.')+' '+
-        `<button class="ghost mini" data-act="d_goSetting_48">${t('idx.choose','Choose what to index')}</button>`+
+        `<button class="ghost mini" data-act="go-indexing-settings">${t('idx.choose','Choose what to index')}</button>`+
         `<span> ${t('idx.orpick','or pick your own newsgroups in ⚙ settings → Indexing.')}</span>`+
         (s.releases?` <span>${t('idx.leftover','({n} releases from an earlier scan remain searchable.)',{n:s.releases})}</span>`:''));
     } else {
@@ -158,7 +160,7 @@ export function renderIdxStatus(s){
             +t('idx.status2','{n} releases indexed ({c} complete) · scanning {g} newsgroups every {min} min; grows in the background.',
             {n:s.releases, c:s.complete, g:s.groups.length, min:Math.max(1,Math.round(s.interval_secs/60))})+'</span>')+' '+
         (s.paused==='paused'
-          ?`<b>${t('idx.paused','paused')}</b> <button class="ghost mini" data-act="d_setIdxPaused_49">${t('idx.resume','Resume indexing')}</button>`
+          ?`<b>${t('idx.paused','paused')}</b> <button class="ghost mini" data-act="resume-indexing">${t('idx.resume','Resume indexing')}</button>`
         :s.paused==='downloading'
           // Not an error and not a stall: the user asked for this, and it
           // ends by itself. Say so, rather than looking stuck.
@@ -168,8 +170,8 @@ export function renderIdxStatus(s){
         // at all, so the control vanished exactly when it was needed.
         :`${s.scanning
             ?`<b>${t('idx.scanning','scanning {g}, {n} headers…',{g:esc(s.group), n:kf(s.headers_done)})}</b>`
-            :`<button class="ghost mini" data-act="d_scanNow_50">${t('set.idx.scannow.btn','Scan now')}</button>`
-          } <button class="ghost mini" data-act="d_setIdxPaused_51">${t('idx.pause','Pause indexing')}</button>`));
+            :`<button class="ghost mini" data-act="scan-now">${t('set.idx.scannow.btn','Scan now')}</button>`
+          } <button class="ghost mini" data-act="pause-indexing">${t('idx.pause','Pause indexing')}</button>`));
     }
   }
 }
@@ -513,7 +515,7 @@ export function whyChip(s){
   if(!whyTxt) return '';
   return `<button type="button" class="whychip" title="${
     escA(whyTxt+' \u00b7 '+t('diag.open','Why is this slow? Open the evidence behind this verdict.'))
-  }" data-act="d_openWhySlow_52" data-stop="1" data-args="${actArgs(s.nzo_id)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>${whyTxt}</button>`;
+  }" data-act="open-why-slow" data-stop="1" data-args="${actArgs(s.nzo_id)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>${whyTxt}</button>`;
 }
 
 // A finishing row says what it is doing once, at the left of its bar,
@@ -692,7 +694,7 @@ export function whyslowBlock(s){
   // one panel is open at a time by construction - the drawer only ever
   // renders for openDrawer - so a fixed id cannot collide.
   const open=JF_FOLD.why.has(s.nzo_id);
-  const tog=`<button class="ghost mini" data-s="margin:0;display:inline-flex;align-items:center;gap:4px" data-act="d_jfFold_53" data-stop="1" data-args="${actArgs(s.nzo_id)}">${svgIc('chevron-right','dchev'+(open?' open':''))} ${esc(t('hist.detail','Details'))}</button>`;
+  const tog=`<button class="ghost mini" data-s="margin:0;display:inline-flex;align-items:center;gap:4px" data-act="fold-why" data-stop="1" data-args="${actArgs(s.nzo_id)}">${svgIc('chevron-right','dchev'+(open?' open':''))} ${esc(t('hist.detail','Details'))}</button>`;
   return `<div id="whyslowBlk" class="dsec u-fs-sm">
     <div class="dhealth-row"><b>${t('diag.title','Why is this slow?')}</b> <span class="dim">${whyPhrase(w)}${
       w.secs>5?` <span data-s="opacity:.7">(${t('diag.held','for {n}s',{n:w.secs})})</span>`:''}</span>${tog}</div>`+
@@ -838,14 +840,14 @@ export function whyslowBlock(s){
     // The sentence above still explains the hold, exactly as the
     // `solecap` and `knee` blocks below still name their host on a tick
     // whose own receipt has emptied.
-    w.layer==='fleet'&&!w.fleet_refused?`<div class="u-mt-6px"><button type="button" class="ghost" data-act="d_landOnRow_54">${
+    w.layer==='fleet'&&!w.fleet_refused?`<div class="u-mt-6px"><button type="button" class="ghost" data-act="go-line-cap-settings">${
       esc(t('diag.fleet.setting','Change the connection budget'))}</button> <span class="dim">${
       esc(t('diag.fleet.setting.note','the new number applies from the next download; a per-server "Use exactly this many" in the server editor lifts it for that server alone'))}</span></div>`:''}
-    ${w.layer==='solecap'&&w.sole_host?`<div class="u-mt-6px"><button type="button" class="ghost" data-act="d_landOnServer_45" data-args="${actArgs(w.sole_host)}">${
+    ${w.layer==='solecap'&&w.sole_host?`<div class="u-mt-6px"><button type="button" class="ghost" data-act="go-server-settings-fix" data-args="${actArgs(w.sole_host)}">${
       esc(t('prov.refused.open','Open this server’s settings'))}</button> <span class="dim">${
       esc(t('diag.solecap.note','This provider will not give more connections at once, and it is the only one of yours that still has this post - so switching to another provider will not finish it. A second connection slot on that account, or fewer of its connections spent elsewhere, is what would.'))}</span></div>`:''}
-    ${w.layer==='knee'&&w.knee_host?`<div class="u-mt-6px"><button type="button" class="ghost" data-act="d_landOnRow_55">${
-      esc(t('diag.knee.remeasure','Measure this provider again'))}</button> <button type="button" class="ghost" data-act="d_landOnServer_45" data-args="${actArgs(w.knee_host)}">${
+    ${w.layer==='knee'&&w.knee_host?`<div class="u-mt-6px"><button type="button" class="ghost" data-act="go-ladder-card">${
+      esc(t('diag.knee.remeasure','Measure this provider again'))}</button> <button type="button" class="ghost" data-act="go-server-settings-fix" data-args="${actArgs(w.knee_host)}">${
       esc(t('prov.refused.open','Open this server’s settings'))}</button> <span class="dim">${
       esc(t('diag.knee.note','Connection tuning measured this provider once and has capped downloads at what it found ever since. Measure it again, or set "Use exactly this many" in the server editor to use your own number instead.'))}</span></div>`:''}
   </div>`:'')+`</div>`;
@@ -1056,12 +1058,12 @@ export function renderQueue(){
       ? t('hdr.pause.cost','Pausing costs this download the {gb} GB it has already fetched: it unpacks as it arrives, so nothing on disk can be picked up again and it starts over. Waiting does not make that worse.',{gb:pauseCostGB(s.pause_cost)})
       : t('queue.pause.title','Pause this item');
     const lead = tail ? ''
-      : dl ? `<button class="ghost mini qact-primary" title="${escA(pauseCost)}" aria-label="${escA(t('queue.pause.title','Pause this item'))}" data-snd="off" data-act="d_qOp_56" data-args="${actArgs(s.nzo_id)}">${svgIc('pause')}</button>`
-      : `<button class="ghost mini qact-primary" title="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" aria-label="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" data-snd="${pz?'on':'off'}" data-act="d_qOp_57" data-args="${actArgs(pz?'resume':'pause',s.nzo_id)}">${svgIc(pz?'play':'pause')}</button>`;
+      : dl ? `<button class="ghost mini qact-primary" title="${escA(pauseCost)}" aria-label="${escA(t('queue.pause.title','Pause this item'))}" data-snd="off" data-act="pause-job" data-args="${actArgs(s.nzo_id)}">${svgIc('pause')}</button>`
+      : `<button class="ghost mini qact-primary" title="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" aria-label="${escA(pz?t('queue.resume.title','Resume this item'):t('queue.pause.title','Pause this item'))}" data-snd="${pz?'on':'off'}" data-act="toggle-job" data-args="${actArgs(pz?'resume':'pause',s.nzo_id)}">${svgIc(pz?'play':'pause')}</button>`;
     const ctl = dl
-      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini" aria-haspopup="menu" title="${escA(t('hdr.more','More'))}" aria-label="${escA(t('hdr.more','More'))}" data-act="qRowMenu" data-stop="1" data-args="${menuArgs}">⋯</button><button class="ghost mini qact-del" title="${escA(stopTitle)}" data-snd="remove" aria-label="${escA(stopTitle)}" data-act="d_stopJob_58" data-args="${actArgs(s.nzo_id)}">${svgIc('close')}</button>`
+      ? (isForced(s)?unforceBtn(s):'')+`<button class="ghost mini" aria-haspopup="menu" title="${escA(t('hdr.more','More'))}" aria-label="${escA(t('hdr.more','More'))}" data-act="qRowMenu" data-stop="1" data-args="${menuArgs}">⋯</button><button class="ghost mini qact-del" title="${escA(stopTitle)}" data-snd="remove" aria-label="${escA(stopTitle)}" data-act="stop-job" data-args="${actArgs(s.nzo_id)}">${svgIc('close')}</button>`
       : tail
-      ? `<button class="ghost mini qact-del" title="${escA(t('queue.remove.finishing.title','Remove this job. It has already downloaded - this stops the work it is finishing and drops it from the queue.'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" data-act="d_qOp_59" data-args="${actArgs(s.nzo_id)}">${svgIc('close')}</button>`
+      ? `<button class="ghost mini qact-del" title="${escA(t('queue.remove.finishing.title','Remove this job. It has already downloaded - this stops the work it is finishing and drops it from the queue.'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" data-act="delete-job" data-args="${actArgs(s.nzo_id)}">${svgIc('close')}</button>`
       : // A held duplicate gets the same button with its NAME on it.
         // Force is the whole escape hatch from a hold, and a user looking
         // at a row that says "held (duplicate)" and will not start has
@@ -1071,7 +1073,7 @@ export function renderQueue(){
         (isForced(s)
           ? unforceBtn(s)
           : dupHeld(s)
-          ? `<button class="ghost mini" title="${escA(t('queue.dup.force.title','Download this copy anyway: it releases the duplicate hold and starts this job next.'))}" data-snd="top" data-act="d_forceJob_60" data-args="${actArgs(s.nzo_id)}">${svgIc('force')} ${esc(t('queue.dup.force','download anyway'))}</button>`
+          ? `<button class="ghost mini" title="${escA(t('queue.dup.force.title','Download this copy anyway: it releases the duplicate hold and starts this job next.'))}" data-snd="top" data-act="force-job" data-args="${actArgs(s.nzo_id)}">${svgIc('force')} ${esc(t('queue.dup.force','download anyway'))}</button>`
           : '')+
         // Force and the reorder steps live behind ⋯, the history row's
         // pattern. Four always-on buttons (one of them disabled at each
@@ -1079,7 +1081,7 @@ export function renderQueue(){
         // until hover kept the width and lost the buttons. The menu is
         // also the keyboard's way to reorder - drag is pointer-only.
         (menuArgs?`<button class="ghost mini" aria-haspopup="menu" title="${escA(t('hdr.more','More'))}" aria-label="${escA(t('hdr.more','More'))}" data-act="qRowMenu" data-stop="1" data-args="${menuArgs}">⋯</button>`:'')+
-        `<button class="ghost mini qact-del" title="${escA(t('queue.remove.title','Remove from the queue'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" data-act="d_qOp_59" data-args="${actArgs(s.nzo_id)}">${svgIc('close')}</button>`;
+        `<button class="ghost mini qact-del" title="${escA(t('queue.remove.title','Remove from the queue'))}" aria-label="${escA(t('queue.remove.title','Remove from the queue'))}" data-snd="remove" data-act="delete-job" data-args="${actArgs(s.nzo_id)}">${svgIc('close')}</button>`;
     // §129 3e: the live storage pause, if one is holding. Read off the
     // whole-queue payload rather than the slot, because the pause is the
     // queue's and only names the job it happened to.
@@ -1089,7 +1091,7 @@ export function renderQueue(){
     // It is the button it looks like now - same unlockJob the drawer and
     // the history row call, stopPropagation so it does not just fold the
     // row open instead.
-    const defer=(s.password_needed?` <button class="ghost mini warn" title="${escA(t('queue.pwneeded.title2','This archive is password-protected. Enter the password here - the download keeps running, and with the password it unpacks in one pass.'))}" data-act="d_unlockJob_23" data-stop="1" data-args="${actArgs(s.nzo_id)}">${svgIc('key')} ${t('queue.pwneeded','needs a password')}</button>`:'')+
+    const defer=(s.password_needed?` <button class="ghost mini warn" title="${escA(t('queue.pwneeded.title2','This archive is password-protected. Enter the password here - the download keeps running, and with the password it unpacks in one pass.'))}" data-act="unlock-job" data-stop="1" data-args="${actArgs(s.nzo_id)}">${svgIc('key')} ${t('queue.pwneeded','needs a password')}</button>`:'')+
       // The watchdog tried this job, got nowhere, and moved it to the
       // back of the queue - and until 26 Aug 2026 the row said so in a
       // dim `title=` tooltip that nothing invites you to hover and that
@@ -1116,7 +1118,7 @@ export function renderQueue(){
       // true from a bench hours earlier, wearing the badge while it ran.
       (s.deferred&&!dl?` <span class="dim">· </span><button type="button" class="whychip" title="${
         escA(t('queue.benched.title','This job was tried and moved to the back of the queue. Open the row for the reason.'))
-      }" data-act="d_openDefer_61" data-stop="1" data-args="${actArgs(s.nzo_id)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>${
+      }" data-act="open-defer" data-stop="1" data-args="${actArgs(s.nzo_id)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>${
         s.defer_at>0
           ? t('queue.benched','tried {t} ago',{t:fmtEta(Math.max(1,Math.round(Date.now()/1000-s.defer_at)))})
           : t('queue.benched.plain','tried, set aside')
@@ -1268,7 +1270,7 @@ export function renderQueue(){
     // no fill, and an indeterminate one is a sweeping band.
     const onFill=fresh||indet?'':`<span class="qbar-txt on-fill" aria-hidden="true">${lblAll}</span>`;
     return `<tr class="qrow${open?' open':''}${dl?' is-active':''}${isPaused?' is-paused':''}${selOn?' is-sel':''}" data-id="${s.nzo_id}" data-sel="${s.nzo_id}" data-i="${i}" data-drag="${dl||tail||qSearch?'0':'1'}" tabindex="0" role="button" aria-expanded="${open}"${menuArgs?` data-ctx="qRowMenu" data-ctx-args="${menuArgs}"`:''}>${selBox}<td class="qname"><div class="qnameline" title="${escA(s.filename||s.name)}">${esc(displayTitle(s.filename||s.name, s.identity_name, s.arr_title))}</div><div class="qmeta">${tail?'':forceChip(s)}${identName(s)}${catBadge(s.cat)}${mediaBadge(s.media)}${shapeBadge(s.archive_shape)}${originGlyph(s.origin)}${ruleBadge(s)}${defer}${pipe.meta}${lagTxt}${why}</div></td>
-      <td class="qprog"${pipe.tip?` title="${escA(pipe.tip+' \u00b7 '+t('pipe.open','click for the per-stage detail'))}"`:''}><div class="qbar${pipe.cls}${fresh?' is-fresh':''}${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" data-s="--p:${indet?0:pct}%" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}${pipe.cls?` data-act="d_togglePipeCard_62" data-stop="1"`:''}>${fresh?'':'<i></i>'}<span class="qbar-txt">${lblAll}</span>${onFill}${pipe.strips}</div></td>
+      <td class="qprog"${pipe.tip?` title="${escA(pipe.tip+' \u00b7 '+t('pipe.open','click for the per-stage detail'))}"`:''}><div class="qbar${pipe.cls}${fresh?' is-fresh':''}${isPaused?' is-paused':''}${dl||tail?' is-active':''}${stall&&stall.warn?' is-stalled':''}${indet?' is-indet':''}${tail&&s.activity==='verifying'?' ph-verify':tail&&s.activity==='extracting'?' ph-extract':''}" data-s="--p:${indet?0:pct}%" role="progressbar" aria-valuemin="0" aria-valuemax="100"${indet?'':` aria-valuenow="${pct}"`}${pipe.cls?` data-act="toggle-pipe-card" data-stop="1"`:''}>${fresh?'':'<i></i>'}<span class="qbar-txt">${lblAll}</span>${onFill}${pipe.strips}</div></td>
       <td class="nowrap u-ta-end qacts">${ctl}</td></tr>`+
       // The bar's per-stage detail, right under the row whose bar opened it.
       (pipeCardOn&&pipe.cls?`<tr class="qpipe"><td colspan="4">${pipeDetailHtml(lastStats)}</td></tr>`:'')+
@@ -1286,7 +1288,7 @@ export function renderQueue(){
   // the queue matched even when they all fit.
   const qmore=qMatched(lastQ)-slots.length;
   setHtml('queueMore', (qmore>0
-    ? `<button class="ghost mini" data-act="d_qShowMore_63">${esc(
+    ? `<button class="ghost mini" data-act="queue-show-more">${esc(
         t('queue.more','show {n} more of {total}',{n:Math.min(QUEUE_PAGE,qmore),total:qMatched(lastQ)}))}</button>`
     : '')+(qSearch&&qMatched(lastQ)
     ? `${qmore>0?' · ':''}<span class="dim">${esc(t('queue.search.count','{n} of {total} match',{n:qMatched(lastQ),total:qCount(lastQ)}))}</span>`

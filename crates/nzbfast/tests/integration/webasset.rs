@@ -254,6 +254,18 @@ fn modular_assets_are_served_with_a_strict_csp() {
     assert!(head.starts_with("HTTP/1.1 304"), "{head}");
     assert!(body.is_empty(), "a 304 carries no body");
 
+    // 2b. The dashboard stylesheet is split by domain, but each part is
+    // served like any other static asset - the first one still comes back
+    // as CSS under the strict policy.
+    let path = "/assets/dashboard/css/base.css";
+    let (head, _) = http_raw(port, path, "");
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(
+        header(&head, "Content-Type").is_some_and(|c| c.starts_with("text/css")),
+        "{head}"
+    );
+    assert_strict_csp(&head);
+
     // 3. A dashboard ES module: right type, validator, gzip and 304.
     let path = "/assets/dashboard/main.js";
     let (head, body) = http_raw(port, path, "Accept-Encoding: gzip\r\n");
@@ -339,7 +351,7 @@ fn the_user_stylesheet_is_live_from_the_config_folder() {
         "the dashboard shell still carries an inline stylesheet block"
     );
     let builtin = page
-        .find(r#"<link rel="stylesheet" href="/assets/dashboard/dashboard.css">"#)
+        .find(r#"<link rel="stylesheet" href="/assets/dashboard/css/phone.css">"#)
         .expect("the dashboard does not link its own built-in stylesheet");
     let link = page
         .find(r#"<link rel="stylesheet" href="/custom.css">"#)

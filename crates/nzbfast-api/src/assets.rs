@@ -820,7 +820,7 @@ mod tests {
         // The one dispatcher turns those args back into the call.
         assert!(
             dashboard_js()
-                .contains("DYN_ACTIONS[\"d_applyConns_114\"] = function(event, a){ applyConns(a[0],a[1],this,a[2]) };"),
+                .contains("DYN_ACTIONS[\"apply-conns\"] = function(event, a){ applyConns(a[0],a[1],this,a[2]) };"),
             "the dispatcher must pass the server key through untouched"
         );
         assert!(
@@ -1229,7 +1229,7 @@ mod tests {
             (
                 DASHBOARD_HTML,
                 "dashboard",
-                r#"<link rel="stylesheet" href="/assets/dashboard/dashboard.css">"#,
+                r#"<link rel="stylesheet" href="/assets/dashboard/css/phone.css">"#,
             ),
             (
                 wall.as_str(),

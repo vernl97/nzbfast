@@ -1,14 +1,16 @@
 // Dashboard module: modals (auto-modularized from web/dashboard.html)
 import { appendMarkup, mountMarkup } from '../shared/dom.js';
 import { note } from '../shared/sound.js';
-import { _set_kbdFocusId, hBulkDelete, hSel, kbdFocusId, qBulkDelete, qSel, refreshWatchStatus, selAnchor, selAnnounce, selIds, updateSelBar } from './actions.js';
+import { _set_kbdFocusId, hBulkDelete, hSel, kbdFocusId, qBulkDelete, qSel, selAnchor, selAnnounce, selIds, updateSelBar } from './queue-actions.js';
+import { refreshWatchStatus } from './watchlist.js';
 import { svgIc } from './appearance.js';
 import { fit, fmtEta, live, pollIdxStats, tick } from './charts.js';
 import { PC, actArgs, api, busy, css, esc, fmtRate, gbpsToMbps, key, keyCancel, lastQ, mustOk, num, paused, reportRefusal, rowHost, rowOrder, setHtml, t, tErr, tn, togglePause, unit } from './core.js';
 import { LOCALE } from './env.js';
-import { adCancel, announce, inSettings, nzbModalClose, toast, updVersion } from './ladder-sounds.js';
+import { inSettings } from './ladder.js';
+import { adCancel, announce, nzbModalClose, toast, updVersion } from './upload.js';
 import { LAYOUT_MODE, cardLabel, denseFull, dismissLayoutTip, layoutPrefs, moveCard, orderedVisibleCards, provName, uiDense } from './layout.js';
-import { pvClose } from './queue-history.js';
+import { pvClose } from './preview.js';
 import { escA, loadSettings, setCfg } from './settings.js';
        // row j/k parked on - refocused after a re-render
 export function shortcutRows(){
@@ -141,7 +143,7 @@ export async function fsGo(path){
   // or a stale path: the user must always be able to click over to another
   // drive to repoint their download folder.
   mountMarkup(document.getElementById('fsroots'), ((j&&j.roots)||[]).map(r=>
-    `<button class="fsroot${r.drive?' drive':''}" data-p="${escA(r.path)}" data-act="d_fsGo_84" title="${escA(r.path)}">${r.drive?'💾':'📁'} ${esc(r.name)}</button>`).join(''));
+    `<button class="fsroot${r.drive?' drive':''}" data-p="${escA(r.path)}" data-act="fs-go" title="${escA(r.path)}">${r.drive?'💾':'📁'} ${esc(r.name)}</button>`).join(''));
   if(!j || !j.status){
     // Keep whatever navigation the daemon could still offer, and show the
     // reason in the list pane instead of only a transient toast.
@@ -175,8 +177,8 @@ export async function fsGo(path){
     // apostrophe broke out of the string and ran as code. Folder names come
     // from disk and a job's folder name comes from an attacker-supplied NZB.
     const child=escA(fsJoin(j.path,e.name));
-    if(e.dir) return `<button class="fsentry" data-p="${child}" data-act="d_fsGo_84">📁 ${esc(e.name)}</button>`;
-    return `<button class="fsentry file" data-p="${child}" data-act="d_fsPick_85">📄 ${esc(e.name)}</button>`;
+    if(e.dir) return `<button class="fsentry" data-p="${child}" data-act="fs-go">📁 ${esc(e.name)}</button>`;
+    return `<button class="fsentry file" data-p="${child}" data-act="fs-pick">📄 ${esc(e.name)}</button>`;
   }).join(''));
   list.scrollTop=0;
 }
@@ -273,7 +275,7 @@ export async function gbNotices(){
   }
   if(!hits.length) return;
   mountMarkup(el, esc(t('grp.notice','New groups match your earlier searches:'))+' '+
-    hits.map(([q,n])=>`<button class="mini ghost" data-q="${escA(q)}" data-act="d_gbJump_86">${esc(q)} (${n})</button>`).join(' '));
+    hits.map(([q,n])=>`<button class="mini ghost" data-q="${escA(q)}" data-act="group-jump">${esc(q)} (${n})</button>`).join(' '));
   el.classList.add('on');
 }
 
@@ -285,7 +287,7 @@ export function gbJump(q){
 export function openGroupBrowser(){
   document.getElementById('gbov').classList.add('on');
   mountMarkup(document.getElementById('gbcats'), GB_CATS.map(c=>
-    `<button class="gbcat${gbSt.cat===c?' on':''}" data-c="${c}" data-act="d_gbCat_87">${esc(gbCatLabel(c))}</button>`).join(''));
+    `<button class="gbcat${gbSt.cat===c?' on':''}" data-c="${c}" data-act="group-category">${esc(gbCatLabel(c))}</button>`).join(''));
   modalOpen(document.getElementById('gbmodal'), document.getElementById('gbq'));
   gbLoad(0);
   gbNotices();
@@ -365,7 +367,7 @@ export function gbRow(g){
     :`<span class="gbcatlbl">${esc(gbCatLabel(g.cat))}</span>`;
   return `<div class="gbrow" id="gbr-${gbId(g.name)}">
     <div data-s="min-width:0" role="button" tabindex="0" data-g="${escA(g.name)}"
-      data-act="d_gbDetail_88" data-ev-keydown="d_if_89">
+      data-act="group-detail" data-ev-keydown="group-detail-key">
       <div class="gbname">${esc(g.name)}${g.new?`<span class="gbnew">${t('grp.new','NEW')}</span>`:''}${
     g.status==='m'?`<span class="gbstat" title="${escA(t('grp.moderated.title','Moderated: posts are approved by a moderator'))}">${t('grp.moderated','moderated')}</span>`
     :g.status==='n'?`<span class="gbstat" title="${escA(t('grp.readonly.title','Read-only: this server does not accept posts here'))}">${t('grp.readonly','read-only')}</span>`:''}</div>${g.desc?`<div class="gbdesc">${esc(g.desc)}</div>`:''}</div>
@@ -375,7 +377,7 @@ export function gbRow(g){
     ${gbCell('col-avg',gbBytes(g.avg_bytes))}
     ${gbCell('col-act',gbRate(g.per_day))}
     ${gbCell('col-posts',gbAge(g.last_post))}
-    <button class="mini${sub?'':' ghost'}" data-g="${escA(g.name)}" data-act="d_gbToggle_90">${sub?t('grp.scanning','✓ Scanning'):t('grp.add','+ Add')}</button></div>`;
+    <button class="mini${sub?'':' ghost'}" data-g="${escA(g.name)}" data-act="group-toggle">${sub?t('grp.scanning','✓ Scanning'):t('grp.add','+ Add')}</button></div>`;
 }
 
 // Element ids from group names: names contain dots and plenty else that
@@ -392,7 +394,7 @@ export function gbId(name){
 export function gbHead(){
   const col=(cls,key,def,sort)=>sort
     ? `<span class="${cls}"><button class="${gbSt.sortKey===sort?'on':''}" data-s="${sort}"
-        data-act="d_gbSortBy_91">${esc(t(key,def))}${gbSt.sortKey===sort?(gbSt.dir==='desc'?' ↓':' ↑'):''}</button></span>`
+        data-act="group-sort">${esc(t(key,def))}${gbSt.sortKey===sort?(gbSt.dir==='desc'?' ↓':' ↑'):''}</button></span>`
     : `<span class="${cls}">${esc(t(key,def))}</span>`;
   return `<div class="gbhead">
     <span class="lead">${esc(t('grp.h.group','Group'))}</span>
@@ -471,7 +473,7 @@ export async function gbDetailPoll(name,box,tries){
       <div class="gbname" data-s="margin-top:3px;opacity:.85;line-height:1.7">${
         j.samples.map(s=>esc(s)).join('<br>')}</div></div>`:''}
     <div class="u-mt-8px"><button class="ghost mini" data-g="${escA(name)}"
-      data-act="d_gbResample_92">${esc(t('grp.det.resample','Look again'))}</button>
+      data-act="group-resample">${esc(t('grp.det.resample','Look again'))}</button>
       <!-- GH #76: the hand-off. Everything above is what the SERVER
            holds for this group; this is what WE indexed out of it, and
            until now there was no way from one to the other but typing
@@ -548,7 +550,7 @@ export async function gbLoad(offset){
   }
   const rows=(j.groups||[]).map(gbRow).join('');
   const more=offset+ (j.groups||[]).length < gbSt.total
-    ? `<div data-s="padding:8px;text-align:center"><button class="ghost" data-act="d_gbLoad_93" data-args="${actArgs(offset+(j.groups||[]).length)}">${t('grp.more','Show more')}</button></div>`:'';
+    ? `<div data-s="padding:8px;text-align:center"><button class="ghost" data-act="group-load-more" data-args="${actArgs(offset+(j.groups||[]).length)}">${t('grp.more','Show more')}</button></div>`:'';
   // The content and "still active" filters can only see groups we have
   // profiled, so a short list needs explaining or it reads as a bug.
   const filtered=(document.getElementById('gbKind')||{}).value||(document.getElementById('gbLive')||{}).checked;
@@ -980,13 +982,13 @@ export function histMenu(e, id, failed){
   m.setAttribute('role','menu');
   m.setAttribute('aria-label',t('hist.more.title','More: play, show in folder, change category, create report, remove with files'));
   const it=(attrs,body)=>`<button type="button" role="menuitem" ${attrs}>${body}</button>`;
-  mountMarkup(m, it(`data-act="d_openItem_32" data-args="${actArgs(id)}"`,`▶&nbsp; ${t('menu.play2','Play')}`)+
-    it(`data-act="d_openItem_26" data-args="${actArgs(id)}"`,`📂&nbsp; ${t('menu.showfolder','Show in folder')}`)+
-    it(`data-act="d_changeCat_38" data-args="${actArgs(id)}"`,`🗂&nbsp; ${t('menu.changecat','Change category…')}`)+
-    (failed?it(`data-snd="top" data-act="d_retryJob_27" data-args="${actArgs(id)}"`,`↻&nbsp; ${t('menu.retry','Retry download')}`):'')+
-    it(`data-act="d_jobReport_43" data-args="${actArgs(id)}"`,`${svgIc('report')}&nbsp; ${t('menu.report','Create report')}`)+
-    `<hr>`+it(`data-snd="remove" data-act="d_delHist_29" data-args="${actArgs(id)}"`,`✕&nbsp; ${t('menu.remove','Remove from history')}`)+
-    it(`class="danger" data-snd="remove" data-act="d_delHistFiles_40" data-args="${actArgs(id)}"`,`${svgIc('trash')}&nbsp; ${t('menu.removefiles','Remove & delete files')}`));
+  mountMarkup(m, it(`data-act="open-item-file" data-args="${actArgs(id)}"`,`▶&nbsp; ${t('menu.play2','Play')}`)+
+    it(`data-act="open-item-folder" data-args="${actArgs(id)}"`,`📂&nbsp; ${t('menu.showfolder','Show in folder')}`)+
+    it(`data-act="change-category" data-args="${actArgs(id)}"`,`🗂&nbsp; ${t('menu.changecat','Change category…')}`)+
+    (failed?it(`data-snd="top" data-act="retry-job" data-args="${actArgs(id)}"`,`↻&nbsp; ${t('menu.retry','Retry download')}`):'')+
+    it(`data-act="create-report" data-args="${actArgs(id)}"`,`${svgIc('report')}&nbsp; ${t('menu.report','Create report')}`)+
+    `<hr>`+it(`data-snd="remove" data-act="delete-history" data-args="${actArgs(id)}"`,`✕&nbsp; ${t('menu.remove','Remove from history')}`)+
+    it(`class="danger" data-snd="remove" data-act="delete-history-files" data-args="${actArgs(id)}"`,`${svgIc('trash')}&nbsp; ${t('menu.removefiles','Remove & delete files')}`));
   document.body.appendChild(m);
   m.addEventListener('keydown', menuKey);
   const btn=e.detail===0 ? (e.target.closest&&e.target.closest('button')) : null;
@@ -1008,10 +1010,10 @@ export function qRowMenu(e, id, canForce, canUp, canDown, isActive){
   const it=(attrs,body)=>`<button type="button" role="menuitem" ${attrs}>${body}</button>`;
   const parts=[];
   if(!isActive){
-    if(canForce) parts.push(it(`data-snd="top" data-act="d_forceJob_94" data-args="${actArgs(id)}"`,`${svgIc('force')}&nbsp; ${t('queue.force.title','Download this next (force: starts even while paused)')}`));
+    if(canForce) parts.push(it(`data-snd="top" data-act="force-job-menu" data-args="${actArgs(id)}"`,`${svgIc('force')}&nbsp; ${t('queue.force.title','Download this next (force: starts even while paused)')}`));
     if(canUp||canDown){
-      parts.push(it(`${canUp?'':'disabled '}data-snd="up" data-act="d_qMove_95" data-args="${actArgs(id)}"`,`↑&nbsp; ${t('layout.menu.up','Move up')}`));
-      parts.push(it(`${canDown?'':'disabled '}data-snd="down" data-act="d_qMove_96" data-args="${actArgs(id)}"`,`↓&nbsp; ${t('layout.menu.down','Move down')}`));
+      parts.push(it(`${canUp?'':'disabled '}data-snd="up" data-act="move-job-up" data-args="${actArgs(id)}"`,`↑&nbsp; ${t('layout.menu.up','Move up')}`));
+      parts.push(it(`${canDown?'':'disabled '}data-snd="down" data-act="move-job-down" data-args="${actArgs(id)}"`,`↓&nbsp; ${t('layout.menu.down','Move down')}`));
     }
     if(parts.length) parts.push('<hr>');
   }
@@ -1024,13 +1026,13 @@ export function qRowMenu(e, id, canForce, canUp, canDown, isActive){
   };
   const prioNow=prioMap[curPrio]?`: ${esc(prioMap[curPrio])}`:'';
   parts.push(
-    it(`data-act="d_qPrioMenu_97" data-stop="1" data-args="${actArgs(id)}"`,`${svgIc('bolt')}&nbsp; ${esc(t('drawer.priority','Priority'))}${prioNow}&nbsp;${svgIc('chevron-right')}`),
-    it(`data-act="d_queueCat_98" data-args="${actArgs(id)}"`,`${svgIc('folder')}&nbsp; ${t('menu.changecat','Change category…')}`),
-    it(`data-act="d_unlockJob_99" data-args="${actArgs(id)}"`,`${svgIc('key')}&nbsp; ${t('drawer.pw.set','Set password')}`),
-    it(`data-act="d_dlNzb_100" data-args="${actArgs(id)}"`,`${svgIc('dl')}&nbsp; ${t('drawer.getnzb','Download .nzb')}`),
-    it(`data-act="d_jobReport_101" data-args="${actArgs(id)}"`,`${svgIc('report')}&nbsp; ${t('menu.report','Create report')}`),
+    it(`data-act="priority-menu" data-stop="1" data-args="${actArgs(id)}"`,`${svgIc('bolt')}&nbsp; ${esc(t('drawer.priority','Priority'))}${prioNow}&nbsp;${svgIc('chevron-right')}`),
+    it(`data-act="queue-category-menu" data-args="${actArgs(id)}"`,`${svgIc('folder')}&nbsp; ${t('menu.changecat','Change category…')}`),
+    it(`data-act="unlock-job-menu" data-args="${actArgs(id)}"`,`${svgIc('key')}&nbsp; ${t('drawer.pw.set','Set password')}`),
+    it(`data-act="download-nzb-menu" data-args="${actArgs(id)}"`,`${svgIc('dl')}&nbsp; ${t('drawer.getnzb','Download .nzb')}`),
+    it(`data-act="create-report-menu" data-args="${actArgs(id)}"`,`${svgIc('report')}&nbsp; ${t('menu.report','Create report')}`),
     '<hr>',
-    it(`class="danger" data-snd="remove" data-act="d_qDelFiles_102" data-args="${actArgs(id)}"`,`${svgIc('trash')}&nbsp; ${t('menu.removefiles','Remove & delete files')}`)
+    it(`class="danger" data-snd="remove" data-act="delete-job-files-menu" data-args="${actArgs(id)}"`,`${svgIc('trash')}&nbsp; ${t('menu.removefiles','Remove & delete files')}`)
   );
   mountMarkup(m, parts.join(''));
   document.body.appendChild(m);
@@ -1052,7 +1054,7 @@ export function qPrioMenu(e, id){
     [-1,'Low',t('prio.low','Low')],
   ];
   mountMarkup(m, `<button type="button" disabled>${esc(t('drawer.priority','Priority'))}</button>`
-    +prios.map(([v,n,l])=>`<button type="button" role="menuitemradio" aria-checked="${cur===n?'true':'false'}" data-act="d_setPrio_103" data-args="${actArgs(id,v)}">${cur===n?'✓':'\u2007'}&nbsp; ${esc(l)}</button>`).join(''));
+    +prios.map(([v,n,l])=>`<button type="button" role="menuitemradio" aria-checked="${cur===n?'true':'false'}" data-act="set-priority-menu" data-args="${actArgs(id,v)}">${cur===n?'✓':'\u2007'}&nbsp; ${esc(l)}</button>`).join(''));
   const vw=document.documentElement.clientWidth || innerWidth;
   const vh=document.documentElement.clientHeight || innerHeight;
   const x=parseFloat(m.style.left)||8, y=parseFloat(m.style.top)||8;
@@ -1127,19 +1129,19 @@ export function cardMenu(e, id, anchor){
   let stackIt='';
   if(uiDense() && !denseFull(c)){
     if(layoutPrefs().stack[id]){
-      stackIt=it(`data-act="d_cardStack_104" data-args="${actArgs(id)}"`,`⤴&nbsp; ${t('layout.menu.unstack','Unstack')}`);
+      stackIt=it(`data-act="unstack-card" data-args="${actArgs(id)}"`,`⤴&nbsp; ${t('layout.menu.unstack','Unstack')}`);
     }else{
       let an=null;
       for(let k=i-1;k>=0;k--) if(!denseFull(seq[k])){ an=seq[k]; break; }
-      if(an) stackIt=it(`data-act="d_cardStack_105" data-args="${actArgs(id,an.id)}"`,
+      if(an) stackIt=it(`data-act="stack-card" data-args="${actArgs(id,an.id)}"`,
         `⤵&nbsp; ${t('layout.menu.stack','Stack under {card}',{card:esc(cardLabel(an))})}`);
     }
   }
-  mountMarkup(m, it(`${noUp?'disabled ':''}data-act="d_cardMove_106" data-args="${actArgs(id)}"`,`↑&nbsp; ${t('layout.menu.up','Move up')}`)+
-    it(`${noDown?'disabled ':''}data-act="d_cardMove_107" data-args="${actArgs(id)}"`,`↓&nbsp; ${t('layout.menu.down','Move down')}`)+
-    (grip?it(`data-act="d_cardResize_108" data-args="${actArgs(id)}"`,`↕&nbsp; ${t('layout.menu.resize','Resize')}`):'')+
+  mountMarkup(m, it(`${noUp?'disabled ':''}data-act="move-card-up" data-args="${actArgs(id)}"`,`↑&nbsp; ${t('layout.menu.up','Move up')}`)+
+    it(`${noDown?'disabled ':''}data-act="move-card-down" data-args="${actArgs(id)}"`,`↓&nbsp; ${t('layout.menu.down','Move down')}`)+
+    (grip?it(`data-act="resize-card" data-args="${actArgs(id)}"`,`↕&nbsp; ${t('layout.menu.resize','Resize')}`):'')+
     stackIt+
-    `<hr>`+it(`data-act="d_hideCard_109" data-args="${actArgs(id)}"`,`✕&nbsp; ${t('layout.menu.hide','Hide')}`)+
+    `<hr>`+it(`data-act="hide-card" data-args="${actArgs(id)}"`,`✕&nbsp; ${t('layout.menu.hide','Hide')}`)+
     // The way out to §6c's mode, last and in its own group: the four
     // items above are what someone who right-clicked came for, and
     // leading with a mode switch would push Move up out of the default
@@ -1147,7 +1149,7 @@ export function cardMenu(e, id, anchor){
     // an item that does nothing, the same rule cardGrip() applies to
     // Resize. setLayoutEdit is a no-op when LAYOUT_EDIT is false, but
     // this menu only exists under LAYOUT_EDIT anyway.
-    (LAYOUT_MODE?'':`<hr>`+it(`data-act="d_setLayoutEdit_110"`,`⊞&nbsp; ${t('layout.mode.open','Customise layout')}`)));
+    (LAYOUT_MODE?'':`<hr>`+it(`data-act="customise-layout"`,`⊞&nbsp; ${t('layout.mode.open','Customise layout')}`)));
   document.body.appendChild(m);
   m.addEventListener('keydown', menuKey);
   // The context-menu KEY fires a contextmenu event of its own, and some
@@ -1465,14 +1467,14 @@ export function renderQuality(q){
     const live=last && last>=yest;
     const when=last?` <span class="dim">${esc(t('pq.adv.refused.last','Last refused on {date}.',
       {date:new Date(last+'T12:00:00').toLocaleDateString(LOCALE,{day:'numeric',month:'short'})}))}</span>`:'';
-    const open=live?` <a href="#settings/servers" data-act="d_landOnServer_44" data-args="${actArgs(a.host)}">${
+    const open=live?` <a href="#settings/servers" data-act="go-server-settings" data-args="${actArgs(a.host)}">${
       esc(t('prov.refused.open','Open this server’s settings'))}</a>`:'';
     // Dismissed as it stood: a refusal on a later day, or on more
     // downloads, is new and shows again.
     const seen=noteDismissed('ref:'+a.host);
     if(seen && seen.day===last && (a.n||0)<=(seen.n||0)) return '';
     const note=JSON.stringify({day:last,n:a.n||0});
-    const x2=`<button type="button" class="sa-x" data-act="d_dismissSysNote_111" data-args="${actArgs('ref:'+a.host,note)}" aria-label="${escA(t('dur.dismiss','Dismiss'))}" title="${escA(t('dur.dismiss','Dismiss'))}">×</button>`;
+    const x2=`<button type="button" class="sa-x" data-act="dismiss-system-note" data-args="${actArgs('ref:'+a.host,note)}" aria-label="${escA(t('dur.dismiss','Dismiss'))}" title="${escA(t('dur.dismiss','Dismiss'))}">×</button>`;
     return `<div class="hint pqadv pqnote${live?' bad':''}"><span>${esc(x)}${when}${open}</span>${x2}</div>`;
   };
   const lineFor=a=>{
@@ -1518,13 +1520,13 @@ export function renderQuality(q){
     } else if(refLive){
       const lead=tn('pq.head.refused',ref.n,'Sign-in refused on {n} download','Sign-in refused on {n} downloads',{host:ref.host});
       html=`<div class="sa-txt"><b>${esc(provName(ref.host))} · ${esc(lead)}</b><span>${esc(head)}</span></div>`+
-        `<button class="ghost" data-act="d_landOnServer_45" data-args="${actArgs(ref.host)}">${esc(t('prov.refused.open','Open this server’s settings'))}</button>`;
+        `<button class="ghost" data-act="go-server-settings-fix" data-args="${actArgs(ref.host)}">${esc(t('prov.refused.open','Open this server’s settings'))}</button>`;
     } else if(fault){
       const winTxt=q&&q.days?t('pq.window','· last {n} days',{n:q.days}).replace(/^\s*·\s*/,''):'';
       html=`<div class="sa-txt"><b>${esc(head)}</b>${winTxt?`<span>${esc(winTxt)}</span>`:''}</div>`+
-        `<button class="ghost" data-act="d_openQualityDetails_112">${esc(t('pq.inspect','Inspect provider quality'))}</button>`;
+        `<button class="ghost" data-act="open-quality-details">${esc(t('pq.inspect','Inspect provider quality'))}</button>`;
     }
-    if(html) html+=`<button type="button" class="sa-x" data-act="d_dismissSysAlert_113" aria-label="${escA(t('dur.dismiss','Dismiss'))}" title="${escA(t('dur.dismiss','Dismiss'))}">×</button>`;
+    if(html) html+=`<button type="button" class="sa-x" data-act="dismiss-system-alert" aria-label="${escA(t('dur.dismiss','Dismiss'))}" title="${escA(t('dur.dismiss','Dismiss'))}">×</button>`;
     setHtml(alertEl, html);
     alertEl.style.display=fault&&!dismissed?'':'none';
   }

@@ -2886,10 +2886,10 @@ fn every_role_preset_row_is_a_real_setting_on_its_own_control() {
     // in its own module; the controls it names are still in the page,
     // and their handlers are wired through `data-sh-change` in
     // `events.js` (with a dedicated writer possibly in a third module).
-    let roles = include_str!("../../../../web/assets/dashboard/servers-diag.js");
+    let roles = include_str!("../../../../web/assets/dashboard/setup.js");
     let events = include_str!("../../../../web/assets/dashboard/events.js");
     let handlers = concat!(
-        include_str!("../../../../web/assets/dashboard/servers-diag.js"),
+        include_str!("../../../../web/assets/dashboard/setup.js"),
         "\n",
         include_str!("../../../../web/assets/dashboard/indexer-logs.js"),
     );

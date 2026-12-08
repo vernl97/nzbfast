@@ -1,15 +1,19 @@
 // Dashboard module: appearance (auto-modularized from web/dashboard.html)
 import { authHeaders } from '../shared/auth.js';
 import { applySafeCssDecl, mountMarkup } from '../shared/dom.js';
-import { drawerFooter, slotLabel } from './actions.js';
+import { drawerFooter } from './queue-actions.js';
+import { slotLabel } from './watchlist.js';
 import { fmtBytes, fmtEta, fmtMB, fmtSize, live } from './charts.js';
 import { actArgs, api, applyMotion, busy, css, esc, fetchFail, isTail, jobBase, key, lastStats, rowKeys, setHtml, t, tErr, tStatus } from './core.js';
 import { renderQueue, whyslowBlock } from './indexer-logs.js';
-import { previewMode, say, toast } from './ladder-sounds.js';
+import { previewMode, say, toast } from './upload.js';
 import { applyDensity, layoutPrefs, redrawCanvases, renderCardMgr, speedPos } from './layout.js';
 import { modalOpen } from './modals.js';
-import { altOfferBlock, altSwitchBlock, dupHeld, forceBlock, healthDetail, insBlock, mediaWarnBlock, probeHtml, storagePauseBlock } from './queue-history.js';
-import { drawAllCharts, renderPresetState } from './servers-diag.js';
+import { altOfferBlock, altSwitchBlock } from './history.js';
+import { probeHtml } from './preview.js';
+import { dupHeld, forceBlock, healthDetail, insBlock, mediaWarnBlock, storagePauseBlock } from './queue.js';
+import { drawAllCharts } from './servers.js';
+import { renderPresetState } from './setup.js';
 import { escA, syncDependentRows } from './settings.js';
 
 // Detail drawer body: live per-file progress + verify + per-server
@@ -520,7 +524,7 @@ export function originGlyph(o){
 // this works on a job that is still downloading - which is when the
 // report is worth most, and the state history could never offer.
 export function reportBtn(s){
-  return `<button class="ghost mini" title="${escA(t('rep.what','Copies a diagnostic summary (job details, server usage, NZB contents, and logs) to the clipboard. Credentials and API keys are redacted, and home paths are shortened to ~.'))}" data-act="d_jobReport_43" data-stop="1" data-args="${actArgs(s.nzo_id)}">${svgIc('report')} ${esc(t('menu.report','Create report'))}</button>`;
+  return `<button class="ghost mini" title="${escA(t('rep.what','Copies a diagnostic summary (job details, server usage, NZB contents, and logs) to the clipboard. Credentials and API keys are redacted, and home paths are shortened to ~.'))}" data-act="create-report" data-stop="1" data-args="${actArgs(s.nzo_id)}">${svgIc('report')} ${esc(t('menu.report','Create report'))}</button>`;
 }
 
 export function reportBlock(s){
@@ -631,7 +635,7 @@ export function jfRow(id,f,live,bare){
     <span class="dim mono nowrap">${got>0&&left>0?fmtSize(got)+' / '+fmtSize(b):fmtSize(b)}</span>
     <span class="jfst dim">${esc(jfState(st))}</span>`+
     (can?`<button class="ghost mini jfpr" title="${escA(t('drawer.files.promote','Download this file next'))}" aria-label="${escA(t('drawer.files.promote','Download this file next'))}"
-      data-act="d_promoteFile_64" data-stop="1" data-args="${actArgs(id,f.nzf_id||f.id||'')}">${svgIc('arrow-up')}</button>`:'')+
+      data-act="promote-file" data-stop="1" data-args="${actArgs(id,f.nzf_id||f.id||'')}">${svgIc('arrow-up')}</button>`:'')+
   `</div>`;
 }
 
@@ -682,10 +686,10 @@ export function jfBody(id,live,tail){
   if(pay.length>JF_CAP||rec.length){
     h+=`<div class="jfactions">`;
     if(pay.length>JF_CAP)
-      h+=`<button class="ghost mini jfmore" data-act="d_jfFold_65" data-stop="1" data-args="${actArgs(id)}">${
+      h+=`<button class="ghost mini jfmore" data-act="fold-all" data-stop="1" data-args="${actArgs(id)}">${
         clip?esc(t('drawer.files.more','Show all ({n})',{n:pay.length})):esc(t('drawer.files.less','Show fewer'))}</button>`;
     if(rec.length)
-      h+=`<button class="ghost mini jfmore" data-act="d_jfFold_66" data-stop="1" data-args="${actArgs(id)}">${
+      h+=`<button class="ghost mini jfmore" data-act="fold-rec" data-stop="1" data-args="${actArgs(id)}">${
         svgIc('chevron-right','dchev'+(openRec?' open':''))} ${esc(t('drawer.files.rec','Repair files ({n})',{n:rec.length}))}</button>`;
     h+=`</div>`;
   }
@@ -838,7 +842,7 @@ export function drawerHtml(s){
   const prioTip=t('drawer.tiebreak','Higher priorities (Force, High) download first; queue order breaks ties within the same priority. Drag rows or use ↑/↓ to reorder.');
   const nzbName=s.nzb_path?s.nzb_path.split(/[/\\]/).pop():'';
   return `<div class="dmeta">
-      <span class="dmeta-item" title="${escA(prioTip)}"><span class="dmeta-lbl">${t('drawer.priority','Priority')}</span><select class="ctl" data-ev-change="d_setPrio_67" data-change-args="${actArgs(s.nzo_id)}">${
+      <span class="dmeta-item" title="${escA(prioTip)}"><span class="dmeta-lbl">${t('drawer.priority','Priority')}</span><select class="ctl" data-ev-change="set-priority" data-change-args="${actArgs(s.nzo_id)}">${
         // A duplicate-held row's priority (-3) is not in the list, and
         // an unmatched <select> silently rendered its first option -
         // "Force" - as if selected. Show the truth as a disabled entry;

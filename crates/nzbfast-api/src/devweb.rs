@@ -220,6 +220,7 @@ mod tests {
             "screens/dash-wide.jpg",
             "assets/shared/tokens.css",
             "assets/shared/theme-boot.js",
+            "assets/dashboard/css/base.css",
             "assets/dashboard/main.js",
             "assets/wall/main.js",
             "assets/login/login.js",

@@ -142,6 +142,55 @@ function templateTexts(src) {
   return out;
 }
 
+// ---- module graph -------------------------------------------------------
+// Static import/export-from specifiers in a module, comments stripped so a
+// commented-out import never drags a file into the graph.
+function staticSpecifiers(src) {
+  const code = stripComments(src);
+  const out = [];
+  let m;
+  const imports = /(?:^|[\s;])import\s+(?:[\s\S]*?\sfrom\s+)?["']([^"']+)["']/g;
+  while ((m = imports.exec(code))) out.push(m[1]);
+  const reexports = /(?:^|[\s;])export\s+[\s\S]*?\sfrom\s+["']([^"']+)["']/g;
+  while ((m = reexports.exec(code))) out.push(m[1]);
+  return out;
+}
+
+// Resolve a specifier relative to its importing module to an absolute path
+// under web/assets/, or null for a bare/remote specifier. Only our own
+// zero-build modules are in play here, so every real specifier is relative.
+function resolveSpec(fromFile, spec) {
+  if (spec.startsWith('/assets/')) {
+    return path.join(ASSETS, spec.replace(/^\/assets\//, '').split(/[?#]/)[0]);
+  }
+  if (!spec.startsWith('.')) return null;
+  return path.resolve(path.dirname(fromFile), spec.split(/[?#]/)[0]);
+}
+
+// The transitive static module graph reachable from one entry module.
+function moduleGraph(entry) {
+  const seen = new Set();
+  const queue = [entry];
+  while (queue.length) {
+    const file = queue.shift();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const spec of staticSpecifiers(fs.readFileSync(file, 'utf8'))) {
+      const resolved = resolveSpec(file, spec);
+      if (resolved && resolved.endsWith('.js') && fs.existsSync(resolved)) {
+        queue.push(resolved);
+      }
+    }
+  }
+  return seen;
+}
+
+function assetUrl(abs) {
+  return '/assets/' + path.relative(ASSETS, abs).split(path.sep).join('/');
+}
+
+const PRELOAD_RE = /<link\b[^>]*\brel\s*=\s*["']modulepreload["'][^>]*>/gi;
+
 // ---- HTML shells --------------------------------------------------------
 for (const name of HTML) {
   const file = path.join(WEB, name);
@@ -169,6 +218,105 @@ for (const name of HTML) {
     const onDisk = path.join(ASSETS, rel);
     ok(fs.existsSync(onDisk) && fs.statSync(onDisk).isFile(),
       label + u + ' exists under web/assets/');
+  }
+
+  // Every <link rel="modulepreload"> must point at a real .js module under
+  // web/assets/. The generic loop above already proves it exists; this adds
+  // the shape contract and names the preload in the failure.
+  for (const tag of html.match(PRELOAD_RE) || []) {
+    const href = (tag.match(/\bhref\s*=\s*["']([^"']+)["']/i) || [])[1];
+    ok(Boolean(href), label + 'every modulepreload has an href');
+    if (!href) continue;
+    ok(href.startsWith('/assets/'), label + href + ' is under /assets/');
+    ok(href.split(/[?#]/)[0].endsWith('.js'), label + href + ' is a .js module');
+    const onDisk = path.join(ASSETS, href.replace(/^\/assets\//, '').split(/[?#]/)[0]);
+    ok(fs.existsSync(onDisk) && fs.statSync(onDisk).isFile(),
+      label + 'modulepreload ' + href + ' exists under web/assets/');
+  }
+}
+
+// ---- modulepreload completeness -----------------------------------------
+// Each shell must preload exactly the modules its entry transitively imports:
+// nothing missing (a late-discovery waterfall) and nothing stale (a rename
+// left behind), and no classic <script> such as theme-boot.js.
+for (const [shell, entry] of [
+  ['dashboard.html', path.join(ASSETS, 'dashboard', 'main.js')],
+  ['wall.html', path.join(ASSETS, 'wall', 'main.js')],
+]) {
+  const html = fs.readFileSync(path.join(WEB, shell), 'utf8');
+  const preloads = (html.match(PRELOAD_RE) || [])
+    .map(tag => (tag.match(/\bhref\s*=\s*["']([^"']+)["']/i) || [])[1])
+    .filter(Boolean).sort();
+  const graph = [...moduleGraph(entry)].map(assetUrl).sort();
+  eq(preloads, graph, shell + ' modulepreloads match its module graph exactly');
+}
+
+// ---- dashboard handler wiring -------------------------------------------
+// The dashboard dispatches through two registries: static controls name a
+// `data-sh-<event>` id that must exist in `STATIC_HANDLERS`, and dynamic
+// markup names a `data-act*` id that must exist in `DYN_ACTIONS`. Opaque
+// auto-generated names (`sh0`, `d_fn_12`) are banned: the page is read by
+// people, and a missing/renamed wiring must fail here rather than silently
+// doing nothing in the browser.
+{
+  const dashHtml = fs.readFileSync(path.join(WEB, 'dashboard.html'), 'utf8');
+  const eventsSrc = fs.readFileSync(path.join(ASSETS, 'dashboard', 'events.js'), 'utf8');
+  const dashModules = fs.readdirSync(path.join(ASSETS, 'dashboard'))
+    .filter(f => f.endsWith('.js'))
+    .map(f => ({
+      name: 'web/assets/dashboard/' + f,
+      src: fs.readFileSync(path.join(ASSETS, 'dashboard', f), 'utf8'),
+    }));
+
+  const regs = [...eventsSrc.matchAll(
+    /regStatic\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']/g)]
+    .map(m => ({ ev: m[1], id: m[2] }));
+  const regSet = new Set(regs.map(r => r.ev + '|' + r.id));
+  const usedStatics = [...dashHtml.matchAll(
+    /data-sh-([a-z]+)\s*=\s*["']([^"']+)["']/g)]
+    .map(m => ({ ev: m[1], id: m[2] }));
+  const usedSet = new Set(usedStatics.map(r => r.ev + '|' + r.id));
+
+  eq([...usedSet].filter(k => !regSet.has(k)), [],
+    'dashboard.html: every data-sh-* id has a regStatic handler');
+  eq([...regSet].filter(k => !usedSet.has(k)), [],
+    'events.js: every regStatic handler is used by dashboard.html');
+
+  for (const { id } of usedStatics) {
+    ok(!/^sh\d+$/.test(id), 'dashboard.html: data-sh-* ids must be semantic, not ' + id);
+  }
+  for (const { id } of regs) {
+    ok(!/^sh\d+$/.test(id), 'events.js: regStatic ids must be semantic, not ' + id);
+  }
+
+  // Literal dynamic action ids in markup/templates. Values such as
+  // `data-act="${act}"` are computed and skipped.
+  const ACT_ATTR = /data-(?:act|ctx|ev-[a-z]+|act-[a-z]+)\s*=\s*["']([^"']*)["']/g;
+  const actRefs = [];
+  for (const mod of dashModules) {
+    for (const m of mod.src.matchAll(ACT_ATTR)) {
+      if (!m[1] || m[1].includes('${')) continue;
+      actRefs.push({ file: mod.name, id: m[1] });
+    }
+  }
+
+  const dynKeys = [...eventsSrc.matchAll(
+    /DYN_ACTIONS\s*\[\s*["']([^"']+)["']\s*\]\s*=|DYN_ACTIONS\.([A-Za-z0-9_]+)\s*=/g)]
+    .map(m => m[1] || m[2]);
+  const dynSet = new Set(dynKeys);
+
+  eq([...new Set(actRefs.map(r => r.id))].filter(id => !dynSet.has(id)), [],
+    'dashboard modules: every data-act*/data-ctx/data-ev-* id exists in DYN_ACTIONS');
+  for (const { file, id } of actRefs) {
+    ok(!/^d_[A-Za-z0-9_]+_\d+$/.test(id),
+      file + ': data-act* ids must be semantic, not ' + id);
+  }
+  for (const key of dynKeys) {
+    ok(!/^d_[A-Za-z0-9_]+_\d+$/.test(key),
+      'events.js: DYN_ACTIONS keys must be semantic, not ' + key);
+    const used = dashModules.some(mod =>
+      mod.src.includes("'" + key + "'") || mod.src.includes('"' + key + '"'));
+    ok(used, 'events.js: DYN_ACTIONS["' + key + '"] is never referenced by dashboard markup');
   }
 }
 

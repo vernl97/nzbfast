@@ -1,0 +1,479 @@
+/* Queue: draggable rows + the per-download detail drawer. The drag is
+   pointer-driven (no HTML5 DnD ghost): the real row rides under the
+   cursor, lifted above its neighbours - a transform makes the tr its
+   own stacking context, so no z-index dance is needed. */
+#queue tbody tr[data-drag="1"]{cursor:grab}
+#queue tbody tr.dragging{cursor:grabbing}
+#queue tbody tr.dragging td{background:var(--surface-2);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+/* While a row is in hand nothing may highlight - the pointer sweeps
+   across every row on the way. */
+body.qdragsel{user-select:none;-webkit-user-select:none}
+#queue tbody tr.open td{border-bottom:none}
+/* A dotted release name is one unbreakable token, so an over-long one
+   used to widen the whole table past its card and paint out of bounds
+   (the card has no overflow rule outside dense). `anywhere` counts its
+   break opportunities in min-content sizing, so the name column wraps
+   instead of overflowing - at every width, not just on phones. */
+#queue td:nth-child(2),#hist td:nth-child(2),#idx td:first-child{overflow-wrap:anywhere}
+/* Poster thumbnail on a Browse result (Reddit, u/Zimmster2020: the
+   wall grid had posters and the search results did not). Inside the
+   name cell rather than in a sixth column, for the wall table's
+   reason: most rows in most searches have no art, and an empty column
+   is worse than no column. Floated so the wrapping name flows around
+   it instead of being pushed bodily to the right. Sized in `em` so
+   Dense and the user zoom carry it. */
+#idx .rowart{float:inline-start;width:2.1em;height:3.15em;margin-inline-end:9px;
+  border-radius:var(--radius-sm);object-fit:cover;background:var(--surface-2);
+  box-shadow:0 1px 4px rgba(0,0,0,.35)}
+/* A broken or evicted image must not leave a grey block where the
+   poster was - alt="" on a failed <img> still occupies its box. */
+#idx .rowart.gone{display:none}
+tr.drawer td{background:var(--surface-2);border-top:1px dashed var(--line);padding:10px 14px}
+tr.drawer:hover{background:transparent}
+.drow{display:flex;gap:10px;align-items:center;padding:2px 0;font-size:var(--fs-sm)}
+.drow .dname{flex:0 0 42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .bar{flex:1;height:7px}
+.drow .jfst{flex:0 0 auto;min-width:66px;text-align:end;font-size:var(--fs-sm)}
+.drow .jfpr{flex:0 0 auto;margin:0;padding:2px 4px;font-size:var(--fs-xs);line-height:1;opacity:.45;transition:opacity .12s}
+.drow:hover .jfpr,.drow .jfpr:focus-visible{opacity:1}
+@media(pointer:coarse){.drow .jfpr{opacity:.75}}
+.drow.jfrec .dname{opacity:.7}
+.jflist.expanded{max-height:240px;overflow-y:auto;padding-inline-end:4px}
+.jfactions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.jfhead{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.05em;font-weight:500;color:var(--dim);margin:0 0 5px}
+.jfhead.two{margin-top:9px;padding-top:7px;border-top:1px dashed var(--line)}
+.jfmore{margin:0;display:inline-flex;align-items:center;gap:4px}
+.dforce{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:var(--fs-sm);margin-top:8px}
+.dforce .ghost.mini{margin:0;display:inline-flex;align-items:center;gap:4px}
+.dsrv{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:var(--fs-sm);color:var(--dim)}
+.dsrv b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.dgrid{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:var(--fs-sm);max-width:420px}
+.dmeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:var(--fs-sm)}
+.dmeta-item{display:inline-flex;align-items:center;gap:5px}
+.dmeta-lbl{color:var(--dim);font-size:var(--fs-sm)}
+.dmeta-nzb{font-size:var(--fs-sm);color:var(--dim);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsec{margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+.dhealth{margin-top:9px;font-size:var(--fs-sm)}
+.dhealth-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.dhealth-status{display:inline-flex;align-items:center;gap:5px;font-weight:500}
+.dhealth-det{margin-top:6px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--line);font-size:var(--fs-sm);color:var(--dim);line-height:1.45}
+.dhealth-det .dsrv{margin-top:0;margin-bottom:6px}
+.dchev{transition:transform .14s ease}
+.dchev.open{transform:rotate(90deg)}
+.dfoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+.dfoot .ghost.mini{margin:0;display:inline-flex;align-items:center;gap:5px}
+.dfoot .ghost.mini.dfoot-end{margin-inline-start:auto}
+.dfoot-note{font-size:var(--fs-sm);color:var(--dim)}
+table{width:100%;border-collapse:collapse;font-size:var(--fs-md)}
+td,th{padding:7px 8px;text-align:start;vertical-align:middle;border-top:1px solid var(--line)}
+th{color:var(--dim);font-weight:500;border-top:none;font-size:var(--fs-sm)}
+/* Movable columns (queue / history / browse): the heading itself is the
+   move handle, the strip on its trailing edge is the resize handle.
+   Desktop-only - initCols runs under the same LAYOUT_EDIT gate as the
+   card tools, so phones never see any of it. */
+th.colgrab{cursor:grab;user-select:none;-webkit-user-select:none;position:relative}
+th.colgrab:focus-visible{outline:1px solid var(--acc);outline-offset:-1px}
+th.colgrab.coldrag{opacity:.45;cursor:grabbing}
+th.coldrop{box-shadow:inset 3px 0 0 var(--acc)}
+[dir=rtl] th.coldrop{box-shadow:inset -3px 0 0 var(--acc)}
+th.coldropend{box-shadow:inset -3px 0 0 var(--acc)}
+[dir=rtl] th.coldropend{box-shadow:inset 3px 0 0 var(--acc)}
+th .colrs{position:absolute;top:0;inset-inline-end:-5px;width:11px;height:100%;cursor:col-resize;z-index:2}
+th .colrs::after{content:"";position:absolute;inset-inline-start:5px;top:20%;height:60%;width:1px;background:transparent;transition:background .12s}
+thead:hover th .colrs::after,body.layoutedit th .colrs::after{background:var(--line)}
+th .colrs:hover::after,th .colrs.on::after{background:var(--acc);width:2px}
+th.colgrab:last-child .colrs{display:none}
+tbody tr:hover{background:var(--surface-2)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.dim{color:var(--dim)}
+/* Screen-reader-only text: for status that sighted users get from
+   colour alone (toast error tint, the green health dot, the history
+   pass/fail dot). Standard clip pattern - display:none would silence
+   the reader too. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* The idle call to action. It was a <span> with a pointer cursor and a
+   dotted underline - it LOOKED like a control, took a click, and could
+   not be reached or fired from a keyboard at all. Now it is a button
+   that keeps every one of those looks. */
+.idlepick{background:none;border:0;padding:0;font:inherit;color:var(--dim);
+  cursor:pointer;text-decoration:none;text-align:start;transition:color .14s ease}
+.idlepick:hover{color:var(--fg);text-decoration:underline;text-underline-offset:3px}
+.nowrap{white-space:nowrap}
+input.search{flex:1;padding:8px 12px;border-radius:var(--radius-sm);border:1px solid var(--line);
+  background:var(--surface-2);color:var(--fg);font-size:var(--fs-md)}
+select.ctl{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:var(--radius-sm);
+  padding:6px 8px;font-size:var(--fs-sm);cursor:pointer}
+select.ctl:focus{outline:1px solid var(--acc)}
+/* The two header selects name their subject only on hover ("no limit" -
+   of what?). A quiet icon inside the frame says it at a glance, and on
+   touch, where there is no hover at all. */
+.selwrap{position:relative;display:inline-flex;align-items:center}
+.selwrap .selic{position:absolute;inset-inline-start:8px;pointer-events:none;color:var(--dim);
+  width:1em;height:1em}
+/* appearance:none, not just padding. A native menulist select in WebKit
+   discards author padding on the leading edge, so the label stayed put and
+   the icon printed straight over its first letter. Dropping the native
+   look is what makes the reserved room real on every engine - which then
+   costs us the platform's own indicator, so .selcaret draws one back. */
+.selwrap select.ctl{-webkit-appearance:none;appearance:none;
+  padding-inline-start:24px;padding-inline-end:19px;
+  /* A native select is as wide as its LONGEST option, always - so the
+     speed control reserved room for "auto · yield to LAN" while showing
+     "no limit", and the header ran out of room and wrapped its buttons
+     onto a second line. Capping the closed control is the only way to
+     get that space back: the popup list still opens at its natural
+     width, so every option stays fully readable where it is chosen, and
+     only the one long label ellipsises once selected. */
+  max-width:118px;text-overflow:ellipsis}
+.selwrap .selcaret{position:absolute;inset-inline-end:7px;pointer-events:none;color:var(--dim);
+  width:.9em;height:.9em}
+/* Card-header toolbar (Connection tuning): floats right on desktop. */
+.h3tools{float:inline-end;margin-top:-4px;display:flex;align-items:center;gap:8px}
+/* Contextual help: a quiet ? on a card header deep-links into the manual. */
+.hlp{float:inline-end;margin:1px 0 0;margin-inline-start:8px;width:17px;height:17px;line-height:16px;text-align:center;
+  border:1px solid var(--line);border-radius:var(--radius-pill);color:var(--dim);text-decoration:none;
+  font-size:var(--fs-xs);font-weight:600;opacity:.5;flex:none;transition:opacity .15s}
+.hlp:hover{opacity:1;color:var(--acc);border-color:var(--acc)}
+.h3tools .hlp,.qstats .hlp{float:none;margin:0}
+/* The section "?" sits beside the title, not at the far end of the
+   heading. At the end it was an invisible 25px (it only shows on hover)
+   that stopped the heading's own controls short of the content edge
+   below them - "Clear completed" and the queue's figures ended a step
+   left of the search box and the list. Inside the queue's figures it
+   leads the group instead, for the same reason. */
+.card h3>.hlp{float:none;display:inline-grid;place-items:center;vertical-align:2px;margin:0;margin-inline-start:8px}
+.qstats .hlp{order:-1}
+/* One size for every control in a dashboard card heading: Clear queue,
+   Clear completed, Edit in Settings, the benchmark schedule and Run. */
+#dashview .h3tools button.ghost{margin:0;height:26px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center}
+#dashview .h3tools select.ctl{height:26px;padding:0 8px;font-size:var(--fs-sm)}
+#dashview .card .hlp{opacity:0}
+#dashview .card:hover .hlp,#dashview .card:focus-within .hlp,body.layoutedit #dashview .card .hlp{opacity:.65}
+#dashview .card .hlp:hover{opacity:1}
+/* Empty-state polish for Queue and History. */
+#queueCard.is-empty #queue thead,#histCard.is-empty #hist thead{display:none}
+#queueCard.is-empty #qSearch,#queueCard.is-empty #qSearchWrap,#histCard.is-empty #histFilter,#histCard.is-empty #histSearch,#histCard.is-empty #histSearchWrap{display:none}
+#queueCard.is-empty #queue td,#histCard.is-empty #hist td{border:0;padding:4px 0}
+/* Both empty cards read the same: heading, 8px, message flush with it. The
+   queue's 26px stats float otherwise made its heading line taller than
+   History's, so take them out of the flow. */
+#queueCard.is-empty{position:relative;padding:12px 2px}
+#queueCard.is-empty h3{margin:0 0 8px}
+#queueCard.is-empty .qstats{position:absolute;float:none;margin:0;inset-inline-end:2px;top:12px}
+#queueCard.is-empty .cardgrip{display:none}
+/* A list's one-line message (empty queue, empty history, no search
+   match) is read like the names it stands in for, so it stays at body
+   size: the compact density and the phone table both drop rows to 12px,
+   which left "Nothing downloading" a step smaller than the History line
+   under it. */
+#queue td[colspan],#hist td[colspan]{font-size:var(--fs-md)}
+/* Empty History collapses to one quiet line: title, then the hint beside it. */
+/* baseline, not center: the scroller below carries a few px of empty
+   space under its table, so centring the two boxes left the sentence
+   riding higher than the title beside it. */
+#histCard.is-empty{padding:12px 2px}
+#histCard.is-empty h3{margin:0 0 8px}
+/* ...and the cell must be baseline too: a middle-aligned cell gives the
+   table no text baseline to offer the row above. */
+#histCard.is-empty #hist td{vertical-align:baseline}
+/* The empty "show more" slot under the table kept its 6px top margin:
+   on an empty card it sat the line off centre, and under a short list
+   it was 6px of nothing added to the gap before the next section. */
+#histMore:empty,#queueMore:empty{display:none}
+#histCard.is-empty .cardscroll{overflow:visible}
+#histCard.is-empty .cardgrip{display:none}
+/* Nothing in it to click, so nothing answers the pointer: the row-hover
+   tint turned the one line of text into a grey box that read as a search
+   field. */
+#histCard.is-empty tbody tr:hover{background:none}
+/* ...and the ? goes to the far right, vertically centred, not beside the title. */
+#histCard.is-empty{position:relative}
+#histCard.is-empty h3 .hlp{position:absolute;float:none;margin:0;inset-inline-end:2px;top:50%;transform:translateY(-50%)}
+.qstats #qClear:hover,.qstats #qClear:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.pstate{font-size:var(--fs-sm);margin-top:3px;color:var(--dim);font-variant-numeric:tabular-nums}
+#queue button.mini:disabled{opacity:.3;cursor:default}
+#queue tbody tr.qrow{transition:background .1s ease}
+#queue tbody tr.qrow:hover{background:color-mix(in srgb,var(--acc) 5%,var(--surface-2))}
+#queue button.mini.qact-primary{color:var(--fg);border-color:color-mix(in srgb,var(--fg) 22%,var(--line))}
+#queue button.mini.qact-primary:hover,#queue button.mini.qact-primary:focus-visible{border-color:color-mix(in srgb,var(--acc) 45%,var(--line));background:color-mix(in srgb,var(--acc) 10%,transparent)}
+#queue button.mini + button.mini.qact-del{margin-inline-start:8px}
+#queue button.mini.qact-del:hover,#queue button.mini.qact-del:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 12%,transparent)}
+/* Same quiet shape for the settings-card copy-link (a <button>, so it
+   has to unset the accent fill every other button carries). */
+button.hlp{display:inline-grid;place-items:center;background:transparent;padding:0;font-weight:600;transition:filter .15s}
+.hlp .ic{width:10px;height:10px;vertical-align:0;stroke-width:2}
+@media(max-width:720px){
+  .srv .util{display:none}}
+.mono{font-variant-numeric:tabular-nums}
+/* Settings → Sounds: the per-event toggle grid. */
+#sndEvents{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 16px}
+#sndEvents .sndev{display:flex;align-items:center;gap:7px;font-size:var(--fs-md)}
+#sndEvents .sndev label{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:var(--fs-md);
+  text-transform:none;letter-spacing:0;font-weight:400;color:var(--fg)}
+#sndEvents .sndev button{margin-inline-start:auto}
+#sndEvents .sndev .mic{gap:3px}
+/* The drop overlay's two zones. Side by side is the default; the axis and
+   the split are a per-browser preference (Settings → Interface), because
+   which one you want big depends entirely on which one you use. The zones
+   keep their DOM order (Add, then Test) in every layout, and the hit test
+   reads their real boxes, so RTL and every ratio work without special
+   cases. */
+#drop{position:fixed;inset:10px;display:none;z-index:50;gap:14px;padding:14px;
+  grid-template-columns:1fr 1fr;
+  background:color-mix(in srgb,var(--bg) 72%,transparent);border-radius:var(--radius);
+  font-size:var(--fs-xl);color:var(--fg);pointer-events:none}
+#drop.on{display:grid}
+/* minmax(0,…), not a bare fr: a plain 1fr floors at min-content, so a long
+   translated zone name ("In die Warteschlange") silently overrides the
+   split on a narrow window. Measured at a zero-width viewport, where an
+   "equal halves" layout came out 67/50. */
+#drop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#drop.lay-tb{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+#drop.lay-lr.em-add{grid-template-columns:minmax(0,2.2fr) minmax(0,1fr)}
+#drop.lay-lr.em-test{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr)}
+#drop.lay-tb.em-add{grid-template-rows:minmax(0,2.2fr) minmax(0,1fr)}
+#drop.lay-tb.em-test{grid-template-rows:minmax(0,1fr) minmax(0,2.2fr)}
+/* The smaller zone stops shouting: its icon and hint shrink with it. */
+#drop.em-test #dzAdd .dzbig,#drop.em-add #dzStream .dzbig{font-size:var(--fs-xl)}
+#drop.em-test #dzAdd .dzhint,#drop.em-add #dzStream .dzhint{display:none}
+.dzone{display:grid;place-items:center;text-align:center;border:3px dashed var(--line);
+  border-radius:var(--radius);opacity:.55;transition:opacity .12s,border-color .12s}
+.dzone.hot{border-color:var(--acc);opacity:1}
+.dzone .dzbig{font-size:var(--fs-xxl);line-height:1.1}
+.dzone .dzhint{display:block;font-size:var(--fs-sm);color:var(--dim);margin-top:6px}
+.dzfoot{grid-column:1/-1;text-align:center;font-size:var(--fs-sm);color:var(--dim)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:80vw;
+  background:var(--surface-2);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius-sm);
+  padding:10px 16px;font-size:var(--fs-md);opacity:0;transition:opacity .25s;z-index:60;pointer-events:none}
+#toast.on{opacity:1}
+/* Error toasts take a red border by CLASS, never an inline style: an
+   inline border-color outranks every rule below it, so the hover rule
+   would lose the cascade and the clickable affordance would never
+   light up. */
+#toast.toastbad{border-color:var(--bad)}
+/* The box is click-through by default (it must never swallow a click on
+   whatever it is floating over). A toast that HAS somewhere to go takes
+   its clicks back for the few seconds it is up. */
+#toast.on.clickable{pointer-events:auto;cursor:pointer}
+#toast.on.clickable:hover,#toast.on.clickable:focus-visible{border-color:var(--acc)}
+/* GH #86: the LABELLED affordance ("Undo"), as against the default
+   "- details". Both are the same one click on the same box, but the
+   default reads as a trailing clause of the sentence and this one is a
+   control the user is being offered, so it takes the accent rather than
+   the dim. It is a span and not a <button> on purpose: the box itself
+   already carries role="button", the tab stop and the Enter/Space
+   handler, and a real button nested inside that would be a second stop
+   leading to the same place. */
+#toast .toastact{color:var(--acc);font-weight:600}
+/* Queue row, one wide bar (after SABnzbd's use of the width): Name |
+   Progress | actions. The bar is the row's figure - percentage and speed
+   at its start, time in its middle, "done / total" at its end - so a
+   separate Size and Left column, and a percentage floating above a 9px
+   sliver, are gone. */
+#queue{table-layout:fixed}
+@media(min-width:641px){#queue{min-width:520px}body.dense #queue{min-width:320px}}
+#queue th.qprogcol{width:55%}
+/* Same width as #hist th.hacts, so the two bars start and end on one line. */
+#queue th.qactcol{width:var(--actcolw,120px)}
+/* The actions shrink to their content (width:1% + nowrap) so the slack
+   goes to Name: its lines are width:0 below, which gives the auto layout
+   no content width to share the remainder out by. There is no ETA
+   column: each row says its time inside its bar. */
+/* The name cell is two quiet lines: the release name, one line and
+   ellipsized (the whole name is its tooltip), then everything ABOUT it -
+   category, media, archive shape, holds and warnings - small, under it.
+   Badges inline after a long dotted name wrapped onto a line of their
+   own anyway, at full badge size. width:0 + min-width:100% keeps the
+   nowrap name from setting the column's width (the .actline trick). */
+#queue td.qname .qnameline{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:0;min-width:100%;line-height:1.4}
+#queue td.qname .qmeta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;margin-top:3px;width:0;min-width:100%;font-size:var(--fs-xs);color:var(--dim)}
+#queue td.qname .qmeta:empty{display:none}
+#queue td.qname .qmeta .qbadge{margin-inline-start:0;padding:0 6px;line-height:1.45}
+#queue td.qname .qmeta .pipemeta{margin-top:0}
+.qbar{position:relative;height:24px;border-radius:var(--radius-sm);overflow:hidden;
+  background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);
+  font-size:var(--fs-sm);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* The label, twice (rowsHtml): .qbar-txt in the track's ink, then
+   .on-fill on top in the fill's ink, clipped to the fill's width. */
+.qbar-txt{position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 10px;overflow:hidden}
+.qbar-txt.on-fill{pointer-events:none;clip-path:inset(0 calc(100% - var(--p)) 0 0);transition:clip-path .5s ease}
+[dir=rtl] .qbar-txt.on-fill{clip-path:inset(0 0 0 calc(100% - var(--p)))}
+.qbar-txt.on-fill,.qbar-txt.on-fill *{color:var(--qink,inherit)!important;opacity:1!important}
+/* A live row: "8%" at the start, its time at the true
+   centre, the size at the end. A paused or held row puts that word
+   where the time would be. */
+.qbar-txt:has(>.qbar-ctr){display:grid;grid-template-columns:1fr auto 1fr}
+.qbar-txt>.qbar-ctr{grid-column:2}
+.qbar-txt>.qbar-eta{font-weight:600}
+.qbar-txt>.qbar-held{color:var(--dim);opacity:1}
+.qbar-txt>.qbar-size{margin-inline-start:auto;justify-self:end}
+/* The fill's colour is the row's state, so it reads before any figure:
+   queued and paused stay neutral, only the row moving data carries the
+   accent, and a stalled download turns amber - the one state that wants
+   a look. The state fills are solid: the label over them is drawn in
+   its own ink (--qink, .qbar-txt.on-fill), so the fill no longer has to
+   be a pale tint for --fg to read on it. --bg as that ink clears 4.5:1
+   on the accent, amber, green and violet in the dark, light and
+   high-contrast themes alike (dark ink on the bright dark-theme hues,
+   light ink on the deeper light-theme ones). The neutral fills keep --fg
+   (no --qink). */
+.qbar>i{position:absolute;inset-block:0;inset-inline-start:0;width:var(--p);
+  background:color-mix(in srgb,var(--dim) 22%,var(--surface-2));transition:width .5s ease}
+.qbar.is-active{--qink:var(--bg)}
+.qbar.is-active>i{background:var(--acc)}
+/* Light mode: use a soft pastel fill matching the light-mode pills with
+   --fg ink, instead of a heavy dark-cobalt block. Keep dark and contrast
+   themes solid. */
+:root[data-theme="light"] .qbar.is-active:not(.is-stalled){--qink:var(--fg);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 30%,var(--line))}
+:root[data-theme="light"] .qbar.is-active:not(.is-stalled):not(.is-indet)>i{
+  background:color-mix(in srgb,var(--acc) 22%,var(--surface))}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]):not([data-theme="contrast"]) .qbar.is-active:not(.is-stalled){--qink:var(--fg);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 30%,var(--line))}
+  :root:not([data-theme="dark"]):not([data-theme="contrast"]) .qbar.is-active:not(.is-stalled):not(.is-indet)>i{
+    background:color-mix(in srgb,var(--acc) 22%,var(--surface))}
+}
+/* Stalled: a muted amber, not a solid alarm. The track carries a faint
+   tint and the fill a half-strength amber, so the label keeps the normal
+   ink (--fg) rather than flipping to --bg; the amber text of the stall
+   message is what says why. The track is tinted as well as the fill
+   because the commonest stall is a job at 0%, where a fill has no width. */
+.qbar.is-stalled{background:color-mix(in srgb,var(--warn) 6%,var(--surface-2));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 28%,transparent)}
+.qbar.is-stalled .qbar-mid{color:var(--warn);opacity:1}
+.qbar.is-stalled>i{background:color-mix(in srgb,var(--warn) 38%,var(--surface-2))}
+.qbar.is-paused{--qink:initial}
+.qbar.is-paused>i{background:repeating-linear-gradient(135deg,
+  color-mix(in srgb,var(--dim) 26%,var(--surface-2)) 0 6px,
+  color-mix(in srgb,var(--dim) 16%,var(--surface-2)) 6px 12px)}
+/* A finishing stage with no figure: a band sweeps the track instead of
+   a fill parked at 100%. */
+.qbar.is-indet>i{width:35%;inset-inline-start:-35%;transition:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acc) 34%,var(--surface-2)),transparent);
+  animation:qbar-indet 1.6s ease-in-out infinite}
+@keyframes qbar-indet{to{inset-inline-start:100%}}
+/* A finishing row's bar takes its stage's lane colour: verify green,
+   unpack violet, as under the downloading row's bar. */
+.qbar.ph-verify{--qph:var(--ok)}
+.qbar.ph-extract{--qph:var(--acc2)}
+.qbar.ph-verify>i,.qbar.ph-extract>i{background:var(--qph)}
+.qbar.is-indet.ph-verify>i,.qbar.is-indet.ph-extract>i{
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--qph) 40%,var(--surface-2)),transparent)}
+:root[data-theme="light"] .qbar.ph-verify:not(.is-indet)>i,:root[data-theme="light"] .qbar.ph-extract:not(.is-indet)>i{
+  background:color-mix(in srgb,var(--qph) 22%,var(--surface))}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]):not([data-theme="contrast"]) .qbar.ph-verify:not(.is-indet)>i,
+  :root:not([data-theme="dark"]):not([data-theme="contrast"]) .qbar.ph-extract:not(.is-indet)>i{
+    background:color-mix(in srgb,var(--qph) 22%,var(--surface))}
+}
+/* A queued job with nothing fetched yet: a dashed outline, no track and
+   no fill - a slot waiting to be taken, not a download stuck at 0%. */
+.qbar.is-fresh{background:transparent;box-shadow:none;box-sizing:border-box;
+  border:1px dashed color-mix(in srgb,var(--dim) 45%,transparent)}
+.qbar.is-fresh .qbar-q{font-weight:400;color:var(--dim)}
+.qbar-txt>span{min-width:0}
+.qbar-pct{flex:none;font-weight:600;color:var(--fg)}
+/* A paused or held row: the percentage is as quiet as the "Paused" beside it. */
+.qbar-pct.qbar-pct-held{font-weight:400;color:var(--dim)}
+.qbar-live{font-weight:400}
+.qbar-mid{flex:1 1 auto;text-align:center;overflow:hidden;text-overflow:ellipsis;color:var(--fg);opacity:.82}
+.qbar-msg{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.qbar-size{flex:none;color:var(--dim)}
+.qbar.is-active .qbar-size{color:var(--fg)}
+/* The bar's per-stage detail, as a row under the download it belongs to
+   (pipeDetailHtml): a quiet heading, then one labelled lane per stage. */
+#queue tbody tr.qpipe>td{padding:4px 12px 12px;padding-inline-start:50px;border-top:0}
+#queue tr.qpipe .qpipe-h{font-size:var(--fs-sm);font-weight:600;margin-bottom:6px}
+#queue tr.qpipe .qpipe-h .dim{font-weight:400}
+/* Verify and unpack as two 3px strips along the bottom of the download's
+   bar (pipeInlineHtml), verify above unpack, each on a faint full-width
+   track so it reads as a gauge. The fill stays the download's. The bar
+   grows by the strips' height and its text moves up clear of them. A
+   lagging strip, and its words in the bar, turn amber. The bar is the
+   switch for the per-stage card (togglePipeCard), hence the pointer. */
+.qbar.has-strips{height:28px;cursor:pointer}
+.qbar.has-strips>i,.qbar.has-strips .qbar-txt{bottom:4px}
+.qbar.has-2strips{height:32px}
+.qbar.has-2strips>i,.qbar.has-2strips .qbar-txt{bottom:8px}
+.qstrips{position:absolute!important;inset-inline:0;bottom:0;display:flex;flex-direction:column;gap:1px;
+  padding-top:1px;background:var(--surface-2);pointer-events:none}
+.qstrip{display:block;height:3px;background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.qstrip>i{display:block;height:100%;transition:width .5s ease}
+.qstrip.verify>i{background:var(--p1)}
+.qstrip.extract>i{background:var(--p4)}
+.qstrip.lag>i{background:var(--p2)}
+/* A lagging stage's words, with the speed verdict, under the name. */
+#queue .qmeta .qlag{color:var(--warn)}
+@media (prefers-reduced-motion:reduce){.qbar>i,.qstrip>i,.qbar-txt.on-fill{transition:none}
+  .qbar.is-indet>i{animation:none;inset-inline-start:0;width:100%;background:color-mix(in srgb,var(--acc) 14%,var(--surface-2))}
+  .qbar.is-indet.ph-verify>i,.qbar.is-indet.ph-extract>i{background:color-mix(in srgb,var(--qph) 16%,var(--surface-2))}}
+/* The active row is marked by a stripe at its start, not only by its bar. */
+#queue tbody tr.qrow.is-active>td:first-child{box-shadow:inset 2px 0 0 var(--acc)}
+[dir=rtl] #queue tbody tr.qrow.is-active>td:first-child{box-shadow:inset -2px 0 0 var(--acc)}
+/* Paused rows stay quiet until hovered so active/queued items scan first. */
+#queue tbody tr.qrow.is-paused td.qname .qnameline{color:var(--dim)}
+#queue tbody tr.qrow.is-paused td.qname .qmeta{opacity:.75}
+#queue tbody tr.qrow.is-paused:hover td.qname .qnameline{color:var(--fg)}
+/* Row actions: pause, ⋯ (force, move up/down) and remove - borderless
+   until hovered, like icon buttons, so three of them on every row read
+   as a quiet column and not a toolbar per row. */
+#queue td.qacts button.ghost.mini{border-color:transparent;background:transparent}
+#queue td.qacts button.ghost.mini:not(.qact-del):hover,#queue td.qacts button.ghost.mini:not(.qact-del):focus-visible{border-color:var(--line);background:var(--surface-2)}
+#queue td.qacts button.ghost.mini.qact-del:hover,#queue td.qacts button.ghost.mini.qact-del:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 12%,transparent)}
+#queue td.qacts button.ghost.mini + button.ghost.mini:not(.qact-del){margin-inline-start:2px}
+/* Lead cell. Normally the queue's Pause or history's status dot; in
+   select mode (.selmode on the card, selPaint) a round check instead.
+   Both are in the cell, so selecting repaints with no re-render. The
+   check is drawn here - the icon set has no plain tick - as a ring that
+   fills with the accent and a ✓ made of two borders. */
+#queue th.selcol,#queue td.selcol{width:42px;padding-inline-end:2px;cursor:default}
+#queue td.selcol button.ghost.mini{border-color:transparent;background:transparent}
+#queue td.selcol button.ghost.mini:hover,#queue td.selcol button.ghost.mini:focus-visible{border-color:var(--line);background:var(--surface-2)}
+/* Same 42px lead column as the queue, with the dot centred under the
+   queue's 28px play/pause button, so both lists' marks and names line up. */
+#hist th.selcol,#hist td.selcol{width:42px;cursor:default;text-align:start;padding-inline:22px 13px}
+#hist td.selcol .sdot{display:inline-block;vertical-align:middle}
+.selcheck{display:none;position:relative;width:18px;height:18px;margin:0 5px;padding:0;min-height:0;min-width:0;
+  border-radius:50%;border:1.5px solid color-mix(in srgb,var(--fg) 35%,var(--line));background:transparent;cursor:pointer;
+  transition:background .12s,border-color .12s}
+.selcheck:hover{border-color:var(--acc)}
+.selcheck[aria-pressed=true],.selcheck[aria-pressed=mixed]{background:var(--acc);border-color:var(--acc)}
+.selcheck[aria-pressed=true]::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;
+  border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.selcheck[aria-pressed=mixed]::after{content:"";position:absolute;left:3.5px;top:6.5px;width:8px;height:2px;background:var(--bg)}
+.card.selmode .selcheck{display:inline-block;vertical-align:middle}
+#queueCard.selmode td.selcol .qact-primary,#histCard.selmode td.selcol .sdot{display:none}
+/* In select mode the whole row is the target, so it says so. */
+.card.selmode #queue tbody tr.qrow,.card.selmode #hist tbody tr.item{cursor:pointer}
+#queue tbody tr.qrow.is-sel>td,#hist tbody tr.item.is-sel>td{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+#queue tbody tr.qrow.is-sel:hover>td,#hist tbody tr.item.is-sel:hover>td{background:color-mix(in srgb,var(--acc) 13%,transparent)}
+#qSelBtn[aria-pressed=true],#hSelBtn[aria-pressed=true]{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,var(--line));background:color-mix(in srgb,var(--acc) 10%,transparent)}
+
+/* No column header row on the queue: the rows speak for themselves. */
+/* Collapsed, not display:none: the th cells still carry the column widths. */
+#queue>thead th{height:0;padding-top:0;padding-bottom:0;border:0;font-size:0;line-height:0;overflow:hidden;visibility:hidden}
+#queue>thead .selcheck,#queue>thead .colrs{display:none}
+
+/* Queue and History: every entry sits in an outlined box - a hairline all
+   the way round, shared with its neighbours - instead of only a rule between
+   rows. Desktop only; the phone layout stacks rows as blocks and keeps its
+   own separators. An open entry and its detail row read as one box. */
+@media(min-width:641px){
+  #queue tbody tr.qrow>td,#hist tbody tr.item>td{
+    border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    background:color-mix(in srgb,var(--surface-2) 35%,transparent)}
+  #queue tbody tr.qrow:hover>td,#hist tbody tr.item:hover>td{background:var(--surface-2)}
+  #queue tbody tr.qrow>td:first-child,#hist tbody tr.item>td:first-child{border-inline-start:1px solid var(--line)}
+  #queue tbody tr.qrow>td:last-child,#hist tbody tr.item>td:last-child{border-inline-end:1px solid var(--line)}
+  #queue tbody tr.qrow.open>td,#hist tbody tr.item.open>td{border-bottom:0}
+  #queue tbody tr.drawer>td,#queue tbody tr.qpipe>td,#hist tbody tr.drawer>td{
+    border:1px solid var(--line);border-top:1px dashed var(--line);
+    background:color-mix(in srgb,var(--surface-2) 35%,transparent)}
+}
+
+/* No rule above the Queue and History cards: the entries are boxed now, so
+   the header line is the only one left at the top. */
+#queueCard,#histCard{border-top:0}
+
+/* History's status chips ride in the card header, next to the title. */
+#histCard h3 #histFilter{display:inline-flex;vertical-align:middle;margin:0 0 0 14px;font-weight:400;font-size:var(--fs-sm)}
