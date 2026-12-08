@@ -1710,13 +1710,13 @@ fn handle_api(
         let same_site = api::config::same_site_only(&req).is_ok();
         // The same two credentials as above, re-read for every event.
         let authorised = move |d: &Daemon| {
-            let apikey = d.apikey.lock_ok().clone();
-            let nzbkey = d.nzbkey.lock_ok().clone();
+            let apikey = d.auth.apikey.lock_ok().clone();
+            let nzbkey = d.auth.nzbkey.lock_ok().clone();
             let login = nzbfast_daemon::websession::login_on(d);
             full_key_ok(given.as_deref(), &apikey, &nzbkey, login)
                 || (same_site
                     && matches!(
-                        d.sessions.check(sid.as_deref(), csrf.as_deref()),
+                        d.auth.sessions.check(sid.as_deref(), csrf.as_deref()),
                         nzbfast_daemon::websession::SessionCheck::Ok
                     ))
         };
