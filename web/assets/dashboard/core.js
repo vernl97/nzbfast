@@ -356,29 +356,20 @@ export async function copyCardLink(sk){
 }
 
 // ── Chip C: in-page manual drawer ──────────────────────────────────────
-// Slides in from the right with the manual in a same-origin iframe, scrolled
-// to the requested anchor. On a narrow screen it just opens a tab instead -
-// a full-height drawer would swallow the viewport. Esc / backdrop / ✕ close.
+// Slides in from the right with the manual in a sandboxed, opaque-origin
+// iframe, scrolled to the requested anchor. On a narrow screen it just opens
+// a tab instead - a full-height drawer would swallow the viewport. Esc /
+// backdrop / ✕ close.
 export function openHelp(anchor){
   if(matchMedia('(max-width:640px)').matches){
     window.open(manualUrl(anchor),'_blank','noopener'); return; }
   const d=document.getElementById('helpDrawer'), f=document.getElementById('hdFrame');
   const url=manualUrl(anchor);
   document.getElementById('hdFull').href=url;
-  // Same page, new anchor: nudge the hash so it re-scrolls (src assignment
-  // alone won't reload when only the fragment differs). Check the live
-  // iframe location pathname rather than the attribute, so if the frame
-  // ever navigated away from /manual, re-opening reloads the manual.
-  let same=false;
-  try{ same = !!(f.contentWindow && f.contentWindow.location.pathname === url.split('#')[0]); }catch(_){}
-  if(same){
-    f.contentWindow.location.hash = anchor||'';
-  } else {
-    try{
-      if(f.contentWindow && f.contentWindow.location) f.contentWindow.location.replace(url);
-      else f.src=url;
-    }catch(_){ f.src=url; }
-  }
+  // The sandbox is deliberately opaque-origin, so the parent cannot inspect
+  // or adjust the frame's live location. Assign src even for an anchor-only
+  // change: that reloads the manual at the requested section.
+  f.src=url;
   d.classList.add('open'); d.setAttribute('aria-hidden','false');
   document.addEventListener('keydown',helpEsc);
   modalOpen(d.querySelector('.hd-panel'));

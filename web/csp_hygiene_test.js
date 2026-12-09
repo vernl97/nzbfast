@@ -236,6 +236,25 @@ for (const name of HTML) {
   }
 }
 
+// ---- manual iframe sandbox ----------------------------------------------
+// The dashboard embeds /manual in #hdFrame. It must run the manual's scripts
+// and let a user-activated link leave the frame, but nothing else: adding
+// allow-same-origin would hand the dashboard's origin back to framed content,
+// and forms/popups/modals/downloads are not needed to read the manual.
+{
+  const html = fs.readFileSync(path.join(WEB, 'dashboard.html'), 'utf8');
+  const frame = (html.match(/<iframe\b[^>]*\bid\s*=\s*["']hdFrame["'][^>]*>/i) || [])[0];
+  ok(Boolean(frame), 'dashboard.html: #hdFrame iframe exists');
+  const sandbox = frame && (frame.match(/\bsandbox\s*=\s*["']([^"']*)["']/i) || [])[1];
+  eq(
+    (sandbox || '').trim().split(/\s+/).filter(Boolean).sort(),
+    ['allow-scripts', 'allow-top-navigation-by-user-activation'],
+    '#hdFrame sandbox is exactly allow-scripts + user-activated top navigation'
+  );
+  ok(!/allow-same-origin/i.test(sandbox || ''),
+    '#hdFrame never grants allow-same-origin');
+}
+
 // ---- modulepreload completeness -----------------------------------------
 // Each shell must preload exactly the modules its entry transitively imports:
 // nothing missing (a late-discovery waterfall) and nothing stale (a rename

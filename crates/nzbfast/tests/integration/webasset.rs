@@ -229,6 +229,10 @@ fn modular_assets_are_served_with_a_strict_csp() {
         "the shell does not link the versioned shared token stylesheet"
     );
     assert!(
+        shell.contains(r#"<iframe id="hdFrame" title="Manual" src="about:blank" sandbox="allow-scripts allow-top-navigation-by-user-activation"></iframe>"#),
+        "the dashboard shell does not sandbox #hdFrame with the expected capabilities"
+    );
+    assert!(
         shell.contains(&format!(
             r#"<script src="/assets/v/{hash}/shared/theme-boot.js"></script>"#
         )),
@@ -475,6 +479,28 @@ fn the_manual_is_served_from_its_build_time_member() {
             .unwrap_or_else(|| panic!("{path} carries no ETag"))
             .to_string();
         let plain = String::from_utf8(gunzip(&body)).expect("a manual is UTF-8");
+        // Standalone /manual is still the offline-capable page: the manual
+        // CSP with inline script/style, no response sandbox, and no framing
+        // headers, so the dashboard can keep embedding it.
+        assert_eq!(
+            header(&head, "Content-Security-Policy"),
+            Some(nzbfast_api::webasset::MANUAL_CSP),
+            "{path} must keep the standalone manual CSP"
+        );
+        let csp = header(&head, "Content-Security-Policy").unwrap_or_default();
+        assert!(
+            !csp.contains("sandbox"),
+            "{path}: the manual CSP gained a sandbox directive"
+        );
+        assert!(
+            !csp.contains("frame-ancestors"),
+            "{path}: the manual CSP gained frame-ancestors"
+        );
+        assert_eq!(
+            header(&head, "X-Frame-Options"),
+            None,
+            "{path} must remain frameable"
+        );
         // ja has no translated manual yet and falls back to English.
         assert!(plain.contains("<html"), "{path} is not a page");
         assert!(
