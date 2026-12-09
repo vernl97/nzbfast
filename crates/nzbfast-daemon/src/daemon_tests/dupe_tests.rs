@@ -699,7 +699,7 @@ fn a_fetched_add_failed_as_a_duplicate_keeps_its_failure_link() {
             https: true,
             category: String::new(),
             password: String::new(),
-            addrs: Vec::new(),
+            addrs: vec!["203.0.113.7".parse().unwrap()],
             filename: String::new(),
         };
         let add = |seg: &str, name: &str, link: &str| {
@@ -722,10 +722,19 @@ fn a_fetched_add_failed_as_a_duplicate_keeps_its_failure_link() {
                 g.failure_link.clone(),
                 g.failure_host.clone(),
                 g.failure_https,
+                g.failure_addrs.clone(),
                 g.failure_depth,
             )
         };
-        let want = |link: &str| (link.to_string(), "indexer.example".to_string(), true, 2u8);
+        let want = |link: &str| {
+            (
+                link.to_string(),
+                "indexer.example".to_string(),
+                true,
+                vec!["203.0.113.7".parse::<std::net::IpAddr>().unwrap()],
+                2u8,
+            )
+        };
 
         // The queued case: the original, by URL.
         let first = add(

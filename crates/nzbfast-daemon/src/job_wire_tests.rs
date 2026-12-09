@@ -273,6 +273,11 @@ fn a_record_of_nothing_but_the_required_keys_loads_at_its_defaults() {
     assert!(j.bad_blocks.is_none());
     assert!(j.early_published.is_empty());
     assert!(j.pp_params.is_empty());
+    assert!(
+        j.failure_addrs.is_empty(),
+        "a record written before the witness existed has none - which fails \
+         closed for private destinations, never open"
+    );
 }
 
 /// Not a JSON object at all - what a torn line or a hand-edited spool
@@ -377,6 +382,7 @@ fn maximal_versionless() -> Value {
         "failure_link": "https://indexer.example/api?t=get&id=x",
         "failure_host": "indexer.example",
         "failure_https": true,
+        "failure_addrs": ["203.0.113.7", "2001:db8::7"],
         "failure_depth": 2,
         "refeed_depth": 1,
         "identify": "tvmaze",
@@ -437,6 +443,13 @@ fn a_maximally_populated_record_keeps_its_values() {
     assert_eq!(j.defer_count, 2);
     assert_eq!(j.move_attempts, 4);
     assert_eq!(j.inner_crc, 0xdead_beef);
+    assert_eq!(
+        j.failure_addrs,
+        vec![
+            "203.0.113.7".parse::<std::net::IpAddr>().unwrap(),
+            "2001:db8::7".parse::<std::net::IpAddr>().unwrap(),
+        ]
+    );
     assert_eq!(j.failure_depth, 2);
     assert_eq!(j.refeed_depth, 1);
     assert_eq!(j.cleaned_files, 6);

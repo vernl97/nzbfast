@@ -848,6 +848,15 @@ pub struct Job {
     /// plaintext - where the query string (which carries their indexer
     /// apikey) is readable by anything on the path.
     pub failure_https: bool,
+    /// Every address the URL the NZB was fetched from resolved to during
+    /// that fetch (`Fetched::addrs`). The failure link may only reach a
+    /// private address in this set: [`Job::failure_host`] is a NAME, and a
+    /// name resolved again at report time can move inside the network
+    /// (the M9 rebinding window, applied to the X-DNZB-Failure header).
+    /// Empty for a job fetched before this was kept - private destinations
+    /// are then refused, the safe direction, exactly as an unwitnessed
+    /// [`SourceOrigin`] behaves.
+    pub failure_addrs: Vec<std::net::IpAddr>,
     /// How many failure-link replacements deep this job already is. A
     /// replacement that also fails asks for another, and an indexer with
     /// a long list of dead posts would otherwise walk the whole list
@@ -3336,6 +3345,11 @@ pub struct AddExtras {
     pub failure_link: String,
     pub failure_host: String,
     pub failure_https: bool,
+    /// `Job::failure_addrs`: where the URL the NZB was fetched from
+    /// resolved during that fetch. The failure link is bound to these,
+    /// so a later rebind cannot send the report at a private address the
+    /// indexer never answered from.
+    pub failure_addrs: Vec<std::net::IpAddr>,
     pub failure_depth: u8,
     /// The fetch's `X-DNZB-Password`, filled by
     /// `Daemon::enqueue_fetched_with` (and `hunt_hold`, which builds its
@@ -3369,6 +3383,7 @@ impl std::fmt::Debug for AddExtras {
             .field("failure_link", &self.failure_link)
             .field("failure_host", &self.failure_host)
             .field("failure_https", &self.failure_https)
+            .field("failure_addrs", &self.failure_addrs)
             .field("failure_depth", &self.failure_depth)
             .field(
                 "header_password",

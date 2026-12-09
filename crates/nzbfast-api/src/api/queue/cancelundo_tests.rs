@@ -139,6 +139,7 @@ fn an_undone_cancel_keeps_its_script_choice_and_client_params() {
         g.failure_link = "https://indexer.example/failed?id=7".into();
         g.failure_host = "indexer.example".into();
         g.failure_https = true;
+        g.failure_addrs = vec!["203.0.113.7".parse().unwrap()];
         g.failure_depth = 2;
     }
     let job = d.queue.lock_ok()[0].clone();
@@ -167,6 +168,11 @@ fn an_undone_cancel_keeps_its_script_choice_and_client_params() {
         assert_eq!(g.failure_link, "https://indexer.example/failed?id=7");
         assert_eq!(g.failure_host, "indexer.example");
         assert!(g.failure_https);
+        assert_eq!(
+            g.failure_addrs,
+            vec!["203.0.113.7".parse::<std::net::IpAddr>().unwrap()],
+            "the witness the failure report is bound to was lost"
+        );
         assert_eq!(g.failure_depth, 2);
     }
     assert!(

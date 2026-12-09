@@ -1898,6 +1898,7 @@ fn hunt_hold(
         extras.failure_link = f.failure_link.clone();
         extras.failure_host = f.host.clone();
         extras.failure_https = f.https;
+        extras.failure_addrs = f.addrs.clone();
     }
     // The fetch's X-DNZB-Password, as `enqueue_fetched_with` carries it:
     // the held copy is a different post of the release, and the indexer

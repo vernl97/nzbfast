@@ -203,12 +203,20 @@ impl Daemon {
     /// A 404, an empty body, or anything that isn't XML means the
     /// indexer has nothing else, which is the ordinary outcome and not an
     /// error. Blocking: call from the blocking pool.
+    ///
+    /// The fetch is ORIGIN-BOUND, exactly like an enclosure link. The
+    /// host/scheme check above is a NAME, and a hostile indexer can let
+    /// that name answer publicly when the NZB is fetched and privately
+    /// when the report is sent - the M9 rebinding window. `Fetched.addrs`
+    /// is the witness carried onto the row at add time; a private
+    /// destination outside it is refused, while public ones and the
+    /// indexer's own LAN address keep working.
     pub(crate) fn report_failure(&self, job: &Arc<Mutex<Job>>) {
         let mode = self.automation.failure_link.lock_ok().clone();
         if mode == "off" {
             return;
         }
-        let (link, depth, name, cat, priority, pp, password) = {
+        let (link, addrs, depth, name, cat, priority, pp, password) = {
             let j = job.lock_ok();
             // A job the user DELETED owes the outside world nothing, and
             // least of all a dead-post report for a post that is not dead.
@@ -252,6 +260,7 @@ impl Daemon {
             let (cat, priority, password) = replacement_inherits(&j);
             (
                 j.failure_link.clone(),
+                j.failure_addrs.clone(),
                 j.failure_depth,
                 j.name.clone(),
                 cat,
@@ -270,10 +279,18 @@ impl Daemon {
         // In `report` mode the report IS the GET: nothing reads the
         // response, a 404 counts as success, and there is no reason to
         // pull a body down (let alone a large one) only to drop it.
+        //
+        // The link's own netloc is the origin here: `failure_link_allowed`
+        // has already pinned it to the host that supplied the NZB (port
+        // deliberately excluded, so a sibling report port stays legal),
+        // and what the resolver needs from this half is the exact netloc
+        // the witnessed addresses belong to. Binding to the address set
+        // is what closes the rebind.
+        let origin = SourceOrigin::witnessed(&link, addrs);
         let fetched = match if regrab {
-            fetch_url(&link).map(Some)
+            fetch_url_from(&link, &origin).map(Some)
         } else {
-            ping_url(&link)
+            ping_url_from(&link, &origin)
         } {
             Ok(f) => f,
             // 404 is the indexer saying "nothing else for that title".

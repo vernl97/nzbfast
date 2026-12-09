@@ -525,6 +525,7 @@ fn job_round_trip_preserves_fields() {
         "failure_link": "https://x/fail",
         "failure_host": "x",
         "failure_https": true,
+        "failure_addrs": ["203.0.113.7"],
         "failure_depth": 2,
         "identify": "Show (2026)",
         "cleaned_files": 5u64,
@@ -595,6 +596,10 @@ fn job_round_trip_preserves_fields() {
     assert_eq!(j.failure_link, "https://x/fail");
     assert_eq!(j.failure_host, "x");
     assert!(j.failure_https);
+    assert_eq!(
+        j.failure_addrs,
+        vec!["203.0.113.7".parse::<std::net::IpAddr>().unwrap()]
+    );
     assert_eq!(j.failure_depth, 2);
     assert_eq!(j.identify, "Show (2026)");
     assert_eq!(j.cleaned_files, 5);

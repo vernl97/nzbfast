@@ -17,7 +17,9 @@
 //!   so the loopback/LAN concession above cannot be borrowed by a
 //!   hostile indexer to reach a service it does not own. See
 //!   [`OriginBoundResolver`]; [`failure_link_allowed`] is the same idea
-//!   applied to a response HEADER.
+//!   applied to a response HEADER, and `Daemon::report_failure` sends
+//!   that later GET through the same resolver with the addresses the
+//!   NZB fetch witnessed.
 //!
 //! The origin a link is bound to is a [`SourceOrigin`]: the source's
 //! configured URL AND the addresses it actually answered the search
@@ -71,7 +73,10 @@ pub struct Fetched {
     /// fetch (not the redirect chain's). A caller whose body supplies
     /// further links - the RSS poller, whose feed body names item links
     /// - carries this into [`SourceOrigin::witnessed`] so the later grab
-    /// can tell the source from a rebind. See [`OriginBoundResolver`].
+    /// can tell the source from a rebind. The same witness rides onto
+    /// `Job::failure_addrs` for the `X-DNZB-Failure` header, so the
+    /// report is bound to where the NZB actually came from instead of
+    /// re-resolving the name. See [`OriginBoundResolver`].
     pub addrs: Vec<std::net::IpAddr>,
     /// Filename from the response's `Content-Disposition`, or empty.
     /// This is where indexers put the real release name - a grab
@@ -326,8 +331,8 @@ pub fn may_regrab(mode: &str, depth: u8) -> bool {
 /// through addfile, which keeps its own (much larger) body cap.
 pub(super) const FETCH_MAX_BYTES: u64 = 64 * 1024 * 1024;
 
-/// The bit of [`fetch_url`] both it and [`ping_url`] share: scheme check,
-/// SSRF-guarded GET, and the indexer headers off the response.
+/// The bit of [`fetch_url`] both it and [`ping_url_from`] share: scheme
+/// check, SSRF-guarded GET, and the indexer headers off the response.
 ///
 /// `origin` is `Some` when the link did not come from the user but out
 /// of a RESPONSE from a configured source - a Newznab `<enclosure url>`,
@@ -520,7 +525,13 @@ fn fetch_url_inner(url: &str, origin: Option<&SourceOrigin>) -> Result<Fetched> 
 /// inspects what comes back, and a 404 is a normal answer. Returning
 /// `Ok(None)` keeps the caller's one error arm (which is where the 404
 /// handling lives) doing the work for both modes.
-pub(super) fn ping_url(url: &str) -> Result<Option<Fetched>> {
-    fetch_head(url, None)?;
+///
+/// A link a source's RESPONSE supplied - the X-DNZB-Failure header,
+/// whose link is bound to the address the NZB fetch actually reached -
+/// goes through [`OriginBoundResolver`], so a name that moved inside the
+/// network after the NZB was fetched cannot be reported to. Identical
+/// otherwise.
+pub(super) fn ping_url_from(url: &str, origin: &SourceOrigin) -> Result<Option<Fetched>> {
+    fetch_head(url, Some(origin))?;
     Ok(None)
 }

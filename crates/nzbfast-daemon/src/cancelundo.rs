@@ -277,6 +277,7 @@ impl Daemon {
                 failure_link: g.failure_link.clone(),
                 failure_host: g.failure_host.clone(),
                 failure_https: g.failure_https,
+                failure_addrs: g.failure_addrs.clone(),
                 failure_depth: g.failure_depth,
                 // The row's own `password` (above) already settled
                 // whatever the header said when it was first added.

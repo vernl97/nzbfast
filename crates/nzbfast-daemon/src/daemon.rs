@@ -2237,6 +2237,11 @@ impl Daemon {
             extras.failure_link = f.failure_link.clone();
             extras.failure_host = f.host.clone();
             extras.failure_https = f.https;
+            // The witness the report is bound to. `f.addrs` is where the
+            // URL we fetched resolved DURING this fetch; a fresh
+            // resolution at report time is the rebinding window being
+            // closed, so this is carried, never recomputed.
+            extras.failure_addrs = f.addrs.clone();
             extras.failure_depth = depth;
         }
         // X-DNZB-Password rides the same way, and for the same reason:

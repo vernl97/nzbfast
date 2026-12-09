@@ -313,6 +313,15 @@ pub fn job_json(j: &Job) -> Value {
     if !j.arr_title.is_empty() {
         v["arr_title"] = json!(j.arr_title);
     }
+    // The addresses the origin resolved to when the NZB was fetched.
+    // Persisted beside the host because the failure report is bound to
+    // them: a restart that forgot them would turn a LAN indexer's report
+    // into a public-only one, and a rebind inside the network would have
+    // nothing to fail closed against. Outside the literal above for the
+    // same recursion-limit reason as its neighbours. Always written, even
+    // empty: `every_key_in_the_frozen_fixture_still_written_today` holds
+    // the serializer to every key the record shape has ever had.
+    v["failure_addrs"] = json!(j.failure_addrs);
     v
 }
 
@@ -654,6 +663,19 @@ pub fn job_from_json(v: &Value) -> Option<Job> {
             .get("failure_https")
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        // Absent in records written before the rebinding window was
+        // closed. Empty means "no address witnessed", which refuses
+        // private destinations and leaves public ones alone - the safe
+        // direction, and only until the job's next fetch restamps it.
+        failure_addrs: v
+            .get("failure_addrs")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|ip| ip.as_str()?.parse::<std::net::IpAddr>().ok())
+                    .collect()
+            })
+            .unwrap_or_default(),
         failure_depth: nar_u8(v, "failure_depth"),
         // Absent on every record written before TODO 280, where 0 - "a
         // job nobody refed" - is the truth for all of them.

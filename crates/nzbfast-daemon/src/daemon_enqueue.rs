@@ -499,6 +499,7 @@ impl Daemon {
             failure_link: extras.failure_link,
             failure_host: extras.failure_host,
             failure_https: extras.failure_https,
+            failure_addrs: extras.failure_addrs,
             failure_depth: extras.failure_depth,
             // TODO 280: every add starts at 0. The refeed path stamps
             // the child's depth after this returns.

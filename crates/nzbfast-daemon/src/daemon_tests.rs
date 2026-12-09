@@ -95,6 +95,11 @@ mod smart_size_tests;
 #[path = "daemon_tests/dnzb_password_tests.rs"]
 mod dnzb_password_tests;
 
+// The X-DNZB-Failure report is bound to the addresses the NZB fetch
+// actually reached, so a rebind cannot aim it at a private service.
+#[path = "daemon_tests/failure_link_tests.rs"]
+mod failure_link_tests;
+
 // -- find_job (pure) --------------------------------------------------------
 
 #[test]
