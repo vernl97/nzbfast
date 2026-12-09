@@ -87,6 +87,61 @@ function walk(v) {
 }
 for (const f of files) if (!num.has(f)) walk(f);
 
+// core.js compatibility: every symbol that moved to a leaf must remain
+// re-exported from core, because baseline call sites and source tests import
+// them there. The multi-declarator parser below also catches `export let a, b`
+// omissions that a per-line grep would miss.
+function coreExports(src) {
+  const out = new Set();
+  for (const m of src.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z0-9_$]+)/gm)) out.add(m[1]);
+  for (const m of src.matchAll(/^export\s+(?:const|let|var)\s+([\s\S]*?);/gm)) {
+    const text = m[1];
+    let depth = 0, start = 0, quote = '';
+    const add = part => {
+      const name = part.split('=')[0].trim().replace(/[,\s]+$/, '');
+      if (/^[A-Za-z_$][\w$]*$/.test(name)) out.add(name);
+    };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quote) { if (c === quote && text[i - 1] !== '\\') quote = ''; continue; }
+      if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
+      if ('([{'.includes(c)) depth++;
+      else if (')]}'.includes(c)) depth--;
+      else if (c === ',' && depth === 0) { add(text.slice(start, i)); start = i + 1; }
+    }
+    add(text.slice(start));
+  }
+  for (const m of src.matchAll(/^export\s*\{([^}]*)\}/gm)) {
+    for (const part of m[1].split(',')) {
+      const name = part.trim().split(/\s+as\s+/).pop().trim();
+      if (name) out.add(name);
+    }
+  }
+  return out;
+}
+
+const CORE_COMPAT = [
+  // moved to api.js
+  'ERR_UNREACHABLE', 'key', 'keyEpoch', 'adoptKey', 'keyRotating', 'keyRotateDone',
+  'keyRotateStart', 'keyRotateEnd', 'urlKey', '_set_urlKey', 'keyHandoff',
+  'nzbkeyMem', '_set_nzbkeyMem', 'keyPrompt', 'keyResolve', 'keyDeclined',
+  '_set_keyDeclined', 'keyNotice', 'reenterKey', 'ensureKey', 'keyFinish',
+  'keyCancel', 'keyToggleShow', 'keySubmit', 'api', 'readJson', 'httpFail',
+  'fetchFail',
+  // moved to i18n.js / state.js
+  'I18N', '_set_I18N', 't', 'tn', 'tErr', 'tStatus', '_pr', '_nf', 'num',
+  'UNIT_EN', 'unit', 'rateParts', 'fmtRate', 'UNIT_BITS', '_set_UNIT_BITS',
+  // shared auth predicates
+  'authFail', 'signInIfAsked',
+];
+{
+  const coreSrc = stripComments(fs.readFileSync(path.join(DIR, 'core.js'), 'utf8'));
+  const exported = coreExports(coreSrc);
+  for (const name of CORE_COMPAT) {
+    if (!exported.has(name)) fail(`core.js no longer re-exports ${name}`);
+  }
+}
+
 // services.js forwarders ↔ runtime registrations.
 const svcSrc = fs.readFileSync(path.join(DIR, 'services.js'), 'utf8');
 const forwarders = new Set();

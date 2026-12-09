@@ -9,12 +9,12 @@ export { signInIfAsked } from '../shared/auth-modal.js';
 import { mountMarkup, renderSafeHtml, setChildren, svgIcon } from '../shared/dom.js';
 
 import { LOCALE, LOCALES, LOCALE_NAMES, RTL_LOCALES } from './env.js';
-import { I18N, UNIT_EN, _pr, _set_I18N, fmtRate, num, rateParts, t, tErr, tn, tStatus, unit } from './i18n.js';
-export { I18N, UNIT_EN, _pr, _set_I18N, fmtRate, num, rateParts, t, tErr, tn, tStatus, unit };
+import { I18N, UNIT_EN, _nf, _pr, _set_I18N, fmtRate, num, rateParts, t, tErr, tn, tStatus, unit } from './i18n.js';
+export { I18N, UNIT_EN, _nf, _pr, _set_I18N, fmtRate, num, rateParts, t, tErr, tn, tStatus, unit };
 import { _set_chartFrac, _set_shownSpeed, shownSpeed, targetSpeed } from './state.js';
 export { UNIT_BITS, _set_UNIT_BITS } from './state.js';
-import { _set_key, _set_keyDeclined, _set_nzbkeyMem, _set_urlKey, adoptKey, api, configureAuthUi, ensureKey, fetchFail, httpFail, key, keyDeclined, keyEpoch, keyFinish, keyHandoff, keyNotice, keyPrompt, keyResolve, keyRotateEnd, keyRotateStart, keyRotating, keySubmit, keyToggleShow, keyCancel, nzbkeyMem, readJson, reenterKey, urlKey } from './api.js';
-export { _set_key, _set_keyDeclined, _set_nzbkeyMem, _set_urlKey, adoptKey, api, ensureKey, fetchFail, httpFail, key, keyDeclined, keyEpoch, keyFinish, keyHandoff, keyNotice, keyPrompt, keyResolve, keyRotateEnd, keyRotateStart, keyRotating, keySubmit, keyToggleShow, keyCancel, nzbkeyMem, readJson, reenterKey, urlKey };
+import { ERR_UNREACHABLE, _set_key, _set_keyDeclined, _set_nzbkeyMem, _set_urlKey, adoptKey, api, configureAuthUi, ensureKey, fetchFail, httpFail, key, keyDeclined, keyEpoch, keyFinish, keyHandoff, keyNotice, keyPrompt, keyResolve, keyRotateDone, keyRotateEnd, keyRotateStart, keyRotating, keySubmit, keyToggleShow, keyCancel, nzbkeyMem, readJson, reenterKey, urlKey } from './api.js';
+export { ERR_UNREACHABLE, _set_key, _set_keyDeclined, _set_nzbkeyMem, _set_urlKey, adoptKey, api, ensureKey, fetchFail, httpFail, key, keyDeclined, keyEpoch, keyFinish, keyHandoff, keyNotice, keyPrompt, keyResolve, keyRotateDone, keyRotateEnd, keyRotateStart, keyRotating, keySubmit, keyToggleShow, keyCancel, nzbkeyMem, readJson, reenterKey, urlKey };
 import { init_auth_sync, init_handoff, init_url_key } from './api.js';
 import { _set_busyShown, _set_liveRetryAt, askText, buildSetRail, drawAllCharts, escA, initSetShell, loadSettings, modalClose, modalOpen, notePauseCost, pauseCostGB, pauseCostOf, renderSpeedNumber, setCards, setGoCard, startGlide, tick, toast, unforceJobs } from './services.js';
 
