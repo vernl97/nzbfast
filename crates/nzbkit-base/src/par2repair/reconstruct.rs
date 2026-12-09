@@ -1378,7 +1378,7 @@ impl BackSubPlan {
             .unwrap_or((&ks, exps.first().copied().unwrap_or(0)));
         let structured = if consecutive || progression.is_some() {
             if forney::backsub_gate(missing.len()) {
-                ForneyPlan::prepare(solve_ks, solve_e0).map(BackSub::Forney)
+                ForneyPlan::prepare(solve_ks, solve_e0).map(|p| BackSub::Forney(Box::new(p)))
             } else {
                 invert_vandermonde(solve_ks, solve_e0).map(BackSub::Dense)
             }

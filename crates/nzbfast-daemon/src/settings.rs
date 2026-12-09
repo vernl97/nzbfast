@@ -1802,6 +1802,9 @@ pub fn apply_setting(
     })
 }
 
+/// The interned per-name transaction mutexes.
+type SettingTxMap = std::collections::HashMap<&'static str, Arc<Mutex<()>>>;
+
 /// The transaction mutex for one setting NAME - see [`apply_and_save`].
 ///
 /// Interned rather than a field on `Daemon` so the guarantee holds for
@@ -1835,8 +1838,7 @@ pub fn apply_setting(
 /// transaction by hand (Codex sweep 22 Oct 2026, F3). Lock order there
 /// is the same as here: this mutex first, then the finish `ctl` lock.
 pub(crate) fn setting_tx(name: &str) -> Arc<Mutex<()>> {
-    static TX: std::sync::OnceLock<Mutex<std::collections::HashMap<&'static str, Arc<Mutex<()>>>>> =
-        std::sync::OnceLock::new();
+    static TX: std::sync::OnceLock<Mutex<SettingTxMap>> = std::sync::OnceLock::new();
     /// Not a settable name (it carries a NUL), so it can never collide
     /// with a real one.
     const UNKNOWN: &str = "\0unknown";

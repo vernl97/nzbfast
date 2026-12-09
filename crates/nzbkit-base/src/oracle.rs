@@ -336,6 +336,13 @@ pub struct Sample {
     pub misses: u64,
 }
 
+/// `(server index, age bucket) -> (hits, misses, takedown misses)`.
+type OracleCounts = Mutex<HashMap<(usize, u8), (u64, u64, u64)>>;
+
+/// One persisted oracle row: identity, hit/miss pair, and total.
+#[cfg(feature = "indexer")]
+type OracleRow = ((String, String, u8), (u64, u64), u64);
+
 /// In-memory accumulator the pool's workers feed per article outcome -
 /// NEVER a per-article sqlite write. The job runner installs one per
 /// download, the pool records into it lock-cheap, and the daemon drains
@@ -351,7 +358,7 @@ pub struct OracleSink {
     /// The third count is the subset of `misses` whose refusal SAID the
     /// article was removed (`crate::nntp::takedown_flavoured`); `drain`
     /// spends it as extra miss weight.
-    counts: Mutex<HashMap<(usize, u8), (u64, u64, u64)>>,
+    counts: OracleCounts,
 }
 
 impl OracleSink {
@@ -841,7 +848,7 @@ impl Snapshot {
             "SELECT backbone, family, bucket, hits, misses, hits + misses FROM oracle"
         };
         let mut stmt = db.prepare(cols)?;
-        let rows: Vec<((String, String, u8), (u64, u64), u64)> = stmt
+        let rows: Vec<OracleRow> = stmt
             .query_map([], |r| {
                 Ok((
                     (r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? as u8),

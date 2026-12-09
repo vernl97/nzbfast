@@ -53,6 +53,15 @@ use workers::{
     spawn_rate_ticker, spawn_tail_watchers,
 };
 
+/// The `(slot, paths)` list the prefetch task publishes and the census
+/// reads once a tick. Named because the same shape crosses a dozen
+/// signatures and struct fields.
+pub(crate) type PrefetchedList = std::sync::Mutex<Vec<(usize, Vec<std::path::PathBuf>)>>;
+
+/// Each slot's stitched article list: `(offset, id)` per article plus the
+/// group's total byte count.
+pub(crate) type SlotArticles = Vec<(Vec<(u64, std::sync::Arc<str>)>, u64)>;
+
 /// Queue-row activity token, advanced at section transitions only
 /// (never per article): the daemon's queue payload reads it to say
 /// what the pipeline is doing right now. No hub (CLI) means no one

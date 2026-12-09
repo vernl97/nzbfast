@@ -640,16 +640,30 @@ pub(super) fn spawn_aux_tasks(daemon: &Arc<Daemon>, config: &Path) {
     finish_action::spawn_finish_watcher(daemon);
 }
 
-pub(super) fn announce_ready(
-    daemon: &Arc<Daemon>,
-    settings_path: &Path,
-    bind: &str,
-    port: u16,
-    tls: bool,
-    minted_key: &Option<(String, PathBuf)>,
-    mint_disclosure: &mut MintDisclosure,
-    open: bool,
-) {
+/// Everything readiness needs: the bound listener's identity, the
+/// credential that may have just been minted, and the disclosure sink.
+pub(super) struct AnnounceReady<'a> {
+    pub daemon: &'a Arc<Daemon>,
+    pub settings_path: &'a Path,
+    pub bind: &'a str,
+    pub port: u16,
+    pub tls: bool,
+    pub minted_key: &'a Option<(String, PathBuf)>,
+    pub mint_disclosure: &'a mut MintDisclosure,
+    pub open: bool,
+}
+
+pub(super) fn announce_ready(ctx: AnnounceReady<'_>) {
+    let AnnounceReady {
+        daemon,
+        settings_path,
+        bind,
+        port,
+        tls,
+        minted_key,
+        mint_disclosure,
+        open,
+    } = ctx;
     // HTTP API on a blocking thread. The listener itself was taken at the
     // top of startup (see the bind note beside spool_dir); this is where
     // we start answering on it, and where readiness is announced.

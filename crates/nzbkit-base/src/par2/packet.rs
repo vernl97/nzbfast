@@ -681,11 +681,14 @@ fn find_magic(hay: &[u8]) -> Option<usize> {
 /// parser would refuse.
 pub(crate) const MAX_BLOCK_SIZE: u64 = 256 << 20;
 
+/// Parsed Main packet body: slice size, recovery ids, non-recovery ids.
+pub(crate) type MainPacket = (u64, Vec<[u8; 16]>, Vec<[u8; 16]>);
+
 /// Main packet body: `slice_size u64 | file_count u32 | recovery ids |
 /// non-recovery ids`. Returns the slice size, the recovery-set ids and
 /// the non-recovery ids (M4-21) as two separate lists - see
 /// [`super::Par2Set::nonrecovery`] for why they must never be one.
-pub(crate) fn parse_main(body: &[u8]) -> Option<(u64, Vec<[u8; 16]>, Vec<[u8; 16]>)> {
+pub(crate) fn parse_main(body: &[u8]) -> Option<MainPacket> {
     if body.len() < 12 {
         return None;
     }

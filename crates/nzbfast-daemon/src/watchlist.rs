@@ -1411,16 +1411,16 @@ pub fn watchlist_pass(d: &Arc<Daemon>) {
                     let prev = cur.cloned().unwrap();
                     // The Grab arm's §4b lost-persist join, applied to
                     // the UPGRADE arm - see `adopt_existing_upgrade`.
-                    if adopt_existing_upgrade(
+                    if adopt_existing_upgrade(UpgradeAdoption {
                         d,
                         item,
-                        &mut state,
-                        &key,
-                        prev.rank,
-                        &prev_failed,
-                        &c.stem,
-                        &cats,
-                    ) {
+                        state: &mut state,
+                        key: &key,
+                        prev_rank: prev.rank,
+                        prev_failed: &prev_failed,
+                        stem: &c.stem,
+                        cats: &cats,
+                    }) {
                         dirty = true;
                         continue;
                     }
@@ -1683,6 +1683,18 @@ fn find_existing_copy(
         })
 }
 
+/// The inputs one upgrade-adoption check reads.
+struct UpgradeAdoption<'a> {
+    d: &'a Arc<Daemon>,
+    item: &'a nzbfast_meta::watchlist::WatchItem,
+    state: &'a mut nzbfast_meta::watchlist::WatchState,
+    key: &'a str,
+    prev_rank: u32,
+    prev_failed: &'a [String],
+    stem: &'a str,
+    cats: &'a [nzbkit::categories::CustomCategory],
+}
+
 /// §4b for the UPGRADE arm: a lost UPGRADE persist has the same shape
 /// the Grab arm's join covers - the better copy is already queued or
 /// Completed - and re-grabbing enqueues a second copy (default
@@ -1696,16 +1708,17 @@ fn find_existing_copy(
 ///
 /// True when the found copy was adopted into `key`'s slot (the caller
 /// marks the state dirty and moves on); false means grab as usual.
-fn adopt_existing_upgrade(
-    d: &Arc<Daemon>,
-    item: &nzbfast_meta::watchlist::WatchItem,
-    state: &mut nzbfast_meta::watchlist::WatchState,
-    key: &str,
-    prev_rank: u32,
-    prev_failed: &[String],
-    stem: &str,
-    cats: &[nzbkit::categories::CustomCategory],
-) -> bool {
+fn adopt_existing_upgrade(req: UpgradeAdoption<'_>) -> bool {
+    let UpgradeAdoption {
+        d,
+        item,
+        state,
+        key,
+        prev_rank,
+        prev_failed,
+        stem,
+        cats,
+    } = req;
     use nzbfast_meta::watchlist as wl;
     let Some((h_where, h_name, h_nzo)) = find_existing_copy(d, item, key, stem, cats) else {
         return false;

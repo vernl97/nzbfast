@@ -65,9 +65,11 @@ repository = "https://github.com/nzbfast/nzbfast"
 # The lints are the ROOT workspace's, copied because a detached
 # workspace inherits nothing - not the version, not the lints table, and
 # NOT `[patch.crates-io]`, which is the one this sentence used to leave
-# unsaid and which now has its own copy at the foot of this file. Only
-# the arms that can fire in these two crates are here; the rest are debt
-# entries and house-style waivers about code that is not in this tree.
+# unsaid and which now has its own copy at the foot of this file. The
+# arms below are the ones that can fire in these two crates. No debt
+# waivers are left: the last ones (too_many_arguments, type_complexity,
+# large_enum_variant) were burned down and their lines deleted. What
+# remains is the unsafe ratchet and the two house-style doc waivers.
 # If the root's table changes in a way that matters here, this is the
 # second copy to move, and `undocumented_unsafe_blocks` is the one that
 # must never be dropped: `parfast-ffi` is a C ABI and is nearly all
@@ -82,9 +84,6 @@ unsafe_op_in_unsafe_fn = "deny"
 # never "this is safe". The root workspace's 26 Aug 2026 ratchet, and
 # the reason `parfast-ffi` is readable at all.
 undocumented_unsafe_blocks = "deny"
-too_many_arguments = "allow"
-type_complexity = "allow"
-large_enum_variant = "allow"
 # House style, not debt, exactly as the root says: copy rules ban
 # em-dashes, an aside is a spaced hyphen, and a reflow puts one at the
 # start of a line where markdown reads it as a bullet.

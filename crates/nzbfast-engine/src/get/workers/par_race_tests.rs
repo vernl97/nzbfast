@@ -891,22 +891,31 @@ fn the_bootstrap_volume_on_disk_is_not_counted_on_top_of_its_capture() {
     let pre = std::sync::Mutex::new(Vec::new());
     let n = nzb();
     let mut cache = CensusCache::new();
-    let tails = census_sets(
-        &verifier,
-        &[],
-        &[],
-        &n,
-        &pre,
-        Some(&dir),
-        std::slice::from_ref(&boot),
-        &mut cache,
-    );
+    let tails = census_sets(super::recovery::CensusRequest {
+        verifier: &verifier,
+        slots: &[],
+        slot_file: &[],
+        nzb: &n,
+        prefetched: &pre,
+        dir: Some(&dir),
+        own_volumes: std::slice::from_ref(&boot),
+        cache: &mut cache,
+    });
     assert_eq!(
         tails[0].on_hand, disk_total,
         "every slice counted exactly once: the bootstrap from its capture, the rest off disk"
     );
     let mut cache = CensusCache::new();
-    let unfiltered = census_sets(&verifier, &[], &[], &n, &pre, Some(&dir), &[], &mut cache);
+    let unfiltered = census_sets(super::recovery::CensusRequest {
+        verifier: &verifier,
+        slots: &[],
+        slot_file: &[],
+        nzb: &n,
+        prefetched: &pre,
+        dir: Some(&dir),
+        own_volumes: &[],
+        cache: &mut cache,
+    });
     assert_eq!(
         unfiltered[0].on_hand,
         disk_total + seen,

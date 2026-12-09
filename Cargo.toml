@@ -132,8 +132,6 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 undocumented_unsafe_blocks = "deny"
 too_many_arguments = "allow"
 type_complexity = "allow"
-large_enum_variant = "allow"
-ptr_arg = "allow"
 
 # --- below this line: kept on purpose, not debt ---
 # The two doc lints below are a house-style clash, not debt. Copy rules ban

@@ -497,6 +497,18 @@ async fn disk_par2_fallback(
     )
 }
 
+/// The inputs one materialize pass reads.
+struct MaterializeRequest<'a> {
+    extractor: &'a Arc<nzbkit::extract::Extractor>,
+    slots: &'a [Arc<FileSlot>],
+    slot_file: &'a [usize],
+    servers: &'a [(ServerConfig, nzbkit::pool::PoolConfig)],
+    nzb: &'a Arc<Nzb>,
+    out_dir: &'a Path,
+    buf_pool: &'a Arc<nzbkit::pool::BufPool>,
+    cancel: Option<&'a crate::repair::SideCancel>,
+}
+
 /// 18 Nov 2026 sweep, B081 (the 9 Nov sweep's deferred lead, now
 /// reproduced by the e2e
 /// `corrupt_par2_index_and_a_mid_volume_hole_never_greens_a_holed_payload`):
@@ -535,16 +547,17 @@ async fn disk_par2_fallback(
 /// not: such a slot stays mapped, so the uncovered scan would exempt it
 /// again and the disk pass could raise the job green by adoption - the
 /// original B081 outcome - and the caller fails the job by name instead.
-async fn materialize_holed_in_stream(
-    extractor: &Arc<nzbkit::extract::Extractor>,
-    slots: &[Arc<FileSlot>],
-    slot_file: &[usize],
-    servers: &[(ServerConfig, nzbkit::pool::PoolConfig)],
-    nzb: &Arc<Nzb>,
-    out_dir: &Path,
-    buf_pool: &Arc<nzbkit::pool::BufPool>,
-    cancel: Option<&crate::repair::SideCancel>,
-) -> (usize, Vec<String>) {
+async fn materialize_holed_in_stream(req: MaterializeRequest<'_>) -> (usize, Vec<String>) {
+    let MaterializeRequest {
+        extractor,
+        slots,
+        slot_file,
+        servers,
+        nzb,
+        out_dir,
+        buf_pool,
+        cancel,
+    } = req;
     let mut holed = 0usize;
     let mut unmaterialized: Vec<String> = Vec::new();
     if !dir_has_par2(out_dir).unwrap_or(false) {
@@ -773,6 +786,31 @@ async fn setless_rr_rung(
     crate::lanegate::off_worker(|| {
         crate::rarfix::try_rar_rr_repair_hinted_why(out_dir, password, None, cancel)
     })
+}
+
+/// A holed in-stream slot the disk pass could not put on disk is one no
+/// recovery set can speak for: fail the job by name.
+fn record_unmaterialized(
+    unmaterialized: Vec<String>,
+    uncovered_after_par2: &mut Vec<String>,
+    all_good: &mut bool,
+) {
+    if unmaterialized.is_empty() {
+        return;
+    }
+    *all_good = false;
+    warn!(
+        target: "repair",
+        "✘ {} holed file(s) could not be put on disk for repair, so no \
+         recovery set can speak for them: {}",
+        unmaterialized.len(),
+        unmaterialized.join(", ")
+    );
+    for hint in unmaterialized {
+        if !uncovered_after_par2.contains(&hint) {
+            uncovered_after_par2.push(hint);
+        }
+    }
 }
 
 #[expect(clippy::too_many_arguments)]
@@ -1027,9 +1065,16 @@ pub(super) async fn settle_without_set(
         }
         // B081: put the holed in-stream volumes on disk for the set below;
         // see [`materialize_holed_in_stream`].
-        let (holed, unmaterialized) = materialize_holed_in_stream(
-            extractor, slots, slot_file, servers, nzb, out_dir, buf_pool, cancel,
-        )
+        let (holed, unmaterialized) = materialize_holed_in_stream(MaterializeRequest {
+            extractor,
+            slots,
+            slot_file,
+            servers,
+            nzb,
+            out_dir,
+            buf_pool,
+            cancel,
+        })
         .await;
         (
             all_good,
@@ -1053,21 +1098,7 @@ pub(super) async fn settle_without_set(
         .await;
         // A holed in-stream slot the step above could not put on disk is
         // one no recovery set can speak for: it fails the job by name.
-        if !unmaterialized.is_empty() {
-            all_good = false;
-            warn!(
-                target: "repair",
-                "✘ {} holed file(s) could not be put on disk for repair, so no \
-                 recovery set can speak for them: {}",
-                unmaterialized.len(),
-                unmaterialized.join(", ")
-            );
-            for hint in unmaterialized {
-                if !uncovered_after_par2.contains(&hint) {
-                    uncovered_after_par2.push(hint);
-                }
-            }
-        }
+        record_unmaterialized(unmaterialized, &mut uncovered_after_par2, &mut all_good);
         // The materialized volumes are whole on disk now; unpack them (see
         // [`reextract_after_disk_repair`]). A failed repair leaves
         // `all_good` false for the ladder below.

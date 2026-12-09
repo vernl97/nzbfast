@@ -213,6 +213,17 @@ pub struct LadderLive {
     pub done: bool,
 }
 
+/// A2 playback readiness memo: `nzo_id -> (unix secs, media name, size)`.
+type PlaybackDiskCache = Mutex<std::collections::HashMap<String, (u64, Option<(String, u64)>)>>;
+
+/// N12 owned-title lock cache, tagged with the revisions it was derived
+/// under.
+#[cfg(feature = "indexer")]
+type OwnedKeysCache = Mutex<Option<(u64, u64, Arc<std::collections::HashSet<String>>)>>;
+
+/// One pick candidate: its sort key and the job it named.
+type StartCandidate = ((bool, i32, bool), Arc<Mutex<Job>>);
+
 pub struct Daemon {
     /// Streaming handle into the active download (M11).
     // `pub(crate)`, not `pub`: `StreamHub` is a `pub(crate)` type, so a
@@ -595,7 +606,7 @@ pub struct Daemon {
     /// and the compact mobile poll asks about a page of history every
     /// few seconds; the answer only changes when someone moves the
     /// files. Entries age out (see `DISK_READINESS_TTL_SECS`).
-    pub playback_disk: Mutex<std::collections::HashMap<String, (u64, Option<(String, u64)>)>>,
+    pub playback_disk: PlaybackDiskCache,
     pub next_id: AtomicU64,
     /// Download root. Live-swappable (Settings "Download folder"): a change
     /// applies to the NEXT enqueue without a restart. Read via `crate::naming::out_dir()`.
@@ -1675,7 +1686,7 @@ pub struct Daemon {
     /// method for why the revision pair, and not a TTL, is the dirty
     /// signal here.
     #[cfg(feature = "indexer")]
-    pub owned_keys_cache: Mutex<Option<(u64, u64, Arc<std::collections::HashSet<String>>)>>,
+    pub owned_keys_cache: OwnedKeysCache,
     /// N12: the enabled-backbone list `oracle_ctx` needs, tagged with the
     /// `CfgStamp` of the config file it was read from. See
     /// `enabled_backbones`.
@@ -2286,7 +2297,7 @@ impl Daemon {
         // watchdog-deferred (slow) job only runs when NO other job is
         // runnable, whatever its priority was. Ties keep queue order
         // (strict > with first-wins).
-        let mut best: Option<((bool, i32, bool), Arc<Mutex<Job>>)> = None;
+        let mut best: Option<StartCandidate> = None;
         for j in q.iter() {
             let g = j.lock_ok();
             // A tombstoned job is deleted; nothing may start it again. The

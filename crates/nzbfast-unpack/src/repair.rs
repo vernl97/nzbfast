@@ -544,7 +544,7 @@ mod volpayload;
 // file because the subject is self-contained (a screen, a fetch and a
 // content proof) and because this one is at its ceiling; one caller,
 // [`fetch_and_repair`], at the one moment the module header argues for.
-use volpayload::rescue_payload_posted_as_volume;
+use volpayload::{RescueRequest, rescue_payload_posted_as_volume};
 
 mod sidefetch;
 // The side-fetch driver, its consumer and the two small helpers that
@@ -2252,16 +2252,16 @@ pub async fn fetch_and_repair(
             // back with a correctly smaller `needed`. Nothing here has
             // to re-derive either figure.
             let rescued = cpu
-                .without_permit(rescue_payload_posted_as_volume(
+                .without_permit(rescue_payload_posted_as_volume(RescueRequest {
                     servers,
                     nzb,
                     out_dir,
                     set,
-                    &buf_pool,
+                    buf_pool: &buf_pool,
                     already_fetched,
                     cancel,
-                    rescue_left,
-                ))
+                    left_behind: rescue_left,
+                }))
                 .await;
             if rescued.is_empty() {
                 *shortfall = Some(RepairShortfall::Blocks {

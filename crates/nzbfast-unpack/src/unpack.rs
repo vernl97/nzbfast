@@ -830,7 +830,7 @@ impl OuterSetGuard {
         let named = before
             .iter()
             .filter(|p| looks_like_named_rar(p))
-            .filter_map(Self::key)
+            .filter_map(|p| Self::key(p))
             .collect();
         let obfuscated_dirs = before
             .iter()
@@ -856,7 +856,7 @@ impl OuterSetGuard {
     /// after the set had already delivered its payload (bug sweep
     /// 18 Nov 2026, F10). The same rule the ladder's own grouping uses
     /// (`rarfix::packed_groups`).
-    fn key(p: &PathBuf) -> Option<(PathBuf, String)> {
+    fn key(p: &std::path::Path) -> Option<(PathBuf, String)> {
         let dir = p.parent()?.to_path_buf();
         let name = p.file_name()?.to_string_lossy();
         let lower = name.to_lowercase();
@@ -869,13 +869,13 @@ impl OuterSetGuard {
 
     /// A named RAR volume that shares a directory AND a release stem with
     /// a set this level started with.
-    fn is_rebuilt_named(&self, p: &PathBuf) -> bool {
+    fn is_rebuilt_named(&self, p: &std::path::Path) -> bool {
         looks_like_named_rar(p) && Self::key(p).is_some_and(|k| self.named.contains(&k))
     }
 
     /// [`Self::is_rebuilt_named`], or a magic-only RAR beside a
     /// magic-only set this level started with.
-    fn is_rebuilt_member(&self, p: &PathBuf) -> bool {
+    fn is_rebuilt_member(&self, p: &std::path::Path) -> bool {
         if looks_like_named_rar(p) {
             return self.is_rebuilt_named(p);
         }

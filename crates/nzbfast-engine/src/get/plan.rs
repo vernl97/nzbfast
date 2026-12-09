@@ -29,7 +29,7 @@ pub(super) struct FetchPlan {
     /// 75-90 MiB - for the life of the download.
     pub(super) id_to_slot: Arc<crate::unpack::IdSlots>,
     pub(super) slot_file: Vec<usize>,
-    pub(super) slot_arts: Vec<(Vec<(u64, std::sync::Arc<str>)>, u64)>,
+    pub(super) slot_arts: crate::get::SlotArticles,
     pub(super) ids: Vec<ArticleReq>,
     pub(super) fetch_done: Arc<AtomicU64>,
 }
@@ -135,7 +135,7 @@ pub(super) fn build_fetch_plan(
     let mut slot_file: Vec<usize> = Vec::new();
     // M11: per-slot article ladder (encoded cumulative offset → id) for
     // seek promotion; aligned with `slots` (empty for par2 slots).
-    let mut slot_arts: Vec<(Vec<(u64, std::sync::Arc<str>)>, u64)> = Vec::new();
+    let mut slot_arts: crate::get::SlotArticles = Vec::new();
     let mut par2_ids: Vec<ArticleReq> = Vec::new();
     // Each data file's FIRST segment goes right after the par2 index:
     // the offset-0 article carries the RAR signature + headers, so the

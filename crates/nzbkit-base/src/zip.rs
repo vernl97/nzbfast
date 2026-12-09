@@ -1413,9 +1413,9 @@ pub enum EntryCipher {
     /// against the stored 2-byte verifier.
     Ae {
         /// AES-CTR keystream over the entry's ciphertext range.
-        ctr: crate::zipcrypt::AeCtr,
+        ctr: Box<crate::zipcrypt::AeCtr>,
         /// HMAC-SHA1 over that same ciphertext, finalised at EOF.
-        mac: crate::zipcrypt::AeMac,
+        mac: Box<crate::zipcrypt::AeMac>,
         /// The 10-byte authentication code stored at the end of the
         /// entry, which the finalised `mac` must equal.
         want: [u8; crate::zipcrypt::AE_AUTH_LEN],
@@ -1446,12 +1446,12 @@ impl EntryCipher {
         match self {
             EntryCipher::None => CryptoReader::Plain(src),
             EntryCipher::ZipCrypto(zc) => CryptoReader::Zc(ZipCryptoReader { src, zc }),
-            EntryCipher::Ae { ctr, mac, want } => CryptoReader::Ae(AeReader {
+            EntryCipher::Ae { ctr, mac, want } => CryptoReader::Ae(Box::new(AeReader {
                 src,
-                ctr,
-                mac: Some(mac),
+                ctr: *ctr,
+                mac: Some(*mac),
                 want,
-            }),
+            })),
         }
     }
 }
@@ -1468,7 +1468,7 @@ pub enum CryptoReader<R> {
     Zc(ZipCryptoReader<R>),
     /// WinZip AES decryption, which also fails at EOF when the
     /// accumulated HMAC does not match the stored authentication code.
-    Ae(AeReader<R>),
+    Ae(Box<AeReader<R>>),
 }
 
 impl<R: std::io::Read> std::io::Read for CryptoReader<R> {
@@ -1567,8 +1567,8 @@ pub fn entry_crypto<S: Source>(
                 head,
                 tail: crate::zipcrypt::AE_AUTH_LEN as u64,
                 cipher: EntryCipher::Ae {
-                    ctr,
-                    mac: crate::zipcrypt::AeMac::new(&keys.mac_key),
+                    ctr: Box::new(ctr),
+                    mac: Box::new(crate::zipcrypt::AeMac::new(&keys.mac_key)),
                     want,
                 },
             })

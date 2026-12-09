@@ -465,8 +465,9 @@ pub(super) fn land_duplicate_filedescs(
     // Indexed as well as ordered: the group count is what the POSTER
     // chooses, so a linear scan per descriptor would answer a quadratic
     // CPU cost with another one, in the very function W4-14 is about.
-    let mut groups: Vec<((u64, [u8; 16]), Vec<&nzbkit::par2::Par2File>)> = Vec::new();
-    let mut index: HashMap<(u64, [u8; 16]), usize> = HashMap::new();
+    type SetKey = (u64, [u8; 16]);
+    let mut groups: Vec<(SetKey, Vec<&nzbkit::par2::Par2File>)> = Vec::new();
+    let mut index: HashMap<SetKey, usize> = HashMap::new();
     for name in missing_files.iter() {
         // The damage loop's ownership rule, and the damage loop's own
         // stray guard - called, not copied.

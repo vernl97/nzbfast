@@ -249,7 +249,8 @@ pub fn spawn_live_tuner(daemon: &Arc<Daemon>, config: &std::path::Path) {
         // server row IS what it holds - one per configured account.
         let mut hosts: std::collections::HashMap<String, HostState> = Default::default();
         // (pool identity, per-host cumulative bytes) at epoch start.
-        let mut prev: Option<(Arc<nzbkit::pool::LiveStats>, Vec<(String, u64)>)> = None;
+        type EpochSnapshot = (Arc<nzbkit::pool::LiveStats>, Vec<(String, u64)>);
+        let mut prev: Option<EpochSnapshot> = None;
         // Download-stretch id for the decay quorum: bumped whenever
         // the pool identity changes, so "across >= 2 stretches" means
         // what the design means (one bad evening is one bad evening).

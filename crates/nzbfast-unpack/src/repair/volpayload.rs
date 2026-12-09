@@ -351,6 +351,18 @@ fn publish_if_payload(
     true
 }
 
+/// The inputs one payload-as-volume rescue reads.
+pub(super) struct RescueRequest<'a> {
+    pub servers: &'a [(ServerConfig, nzbkit::pool::PoolConfig)],
+    pub nzb: &'a Nzb,
+    pub out_dir: &'a Path,
+    pub set: &'a nzbkit::par2::Par2Set,
+    pub buf_pool: &'a Arc<nzbkit::pool::BufPool>,
+    pub already_fetched: &'a [usize],
+    pub cancel: Option<&'a SideCancel>,
+    pub left_behind: &'a mut Vec<PathBuf>,
+}
+
 /// Buy the skipped volumes that could BE a file this set declares and is
 /// missing, and put whatever proves to be payload under the name the set
 /// gives it. Returns the names rescued, empty when nothing was.
@@ -376,16 +388,17 @@ fn publish_if_payload(
 /// emptiness is what the caller turns back into today's shortfall
 /// verdict, so an unproductive pass costs the reader nothing but the
 /// wire it says it spent.
-pub(super) async fn rescue_payload_posted_as_volume(
-    servers: &[(ServerConfig, nzbkit::pool::PoolConfig)],
-    nzb: &Nzb,
-    out_dir: &Path,
-    set: &nzbkit::par2::Par2Set,
-    buf_pool: &Arc<nzbkit::pool::BufPool>,
-    already_fetched: &[usize],
-    cancel: Option<&SideCancel>,
-    left_behind: &mut Vec<PathBuf>,
-) -> Vec<String> {
+pub(super) async fn rescue_payload_posted_as_volume(req: RescueRequest<'_>) -> Vec<String> {
+    let RescueRequest {
+        servers,
+        nzb,
+        out_dir,
+        set,
+        buf_pool,
+        already_fetched,
+        cancel,
+        left_behind,
+    } = req;
     let absent = absent_files(out_dir, set);
     let chosen = payload_shaped_volumes(nzb, already_fetched, &absent);
     if chosen.is_empty() {

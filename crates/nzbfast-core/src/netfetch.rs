@@ -171,10 +171,13 @@ pub fn is_private_fetch_ip(ip: std::net::IpAddr) -> bool {
 // scope that arms it is exactly the scope that reads it back - no
 // cross-request table to bound, and no way for a concurrent search
 // against another indexer to leak an address into this one's answer.
+/// One resolver call: the netloc asked for, and the addresses returned.
+type WitnessEntry = (String, Vec<std::net::IpAddr>);
+
 thread_local! {
     /// `Some` only inside [`witness_resolution`]. Each entry is one
     /// resolver call: the netloc asked for, and the addresses returned.
-    static WITNESS: std::cell::RefCell<Option<Vec<(String, Vec<std::net::IpAddr>)>>> =
+    static WITNESS: std::cell::RefCell<Option<Vec<WitnessEntry>>> =
         const { std::cell::RefCell::new(None) };
 }
 

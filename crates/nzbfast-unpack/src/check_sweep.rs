@@ -10,6 +10,21 @@
 use super::*;
 use nzbkit::preflight::{AbortBudget, AbortRule, ProbedSet, SweepPlan};
 
+/// Everything one sweep plan is derived from. Bundled because the
+/// planner is one decision - what to ask - not ten independent knobs.
+pub(super) struct SweepPlanRequest<'a, F> {
+    pub nzb: &'a Nzb,
+    pub fast: bool,
+    pub sample_pct: u8,
+    pub connections: usize,
+    pub window: usize,
+    pub recovery_unknown: bool,
+    pub probed_early: Option<&'a ProbedSet>,
+    pub file_of: &'a [usize],
+    pub seg_of: &'a [usize],
+    pub counts_as_deficit: F,
+}
+
 /// The sweep plan `check` hands to `stat_sweep_with`: the report's
 /// exhaustive one, or the daemon's fast profile with its abort budget
 /// armed from whichever ceiling the NZB's names (or an early probe)
@@ -20,18 +35,19 @@ use nzbkit::preflight::{AbortBudget, AbortRule, ProbedSet, SweepPlan};
 /// The comment block that opens the body is the one that used to sit
 /// over `let plan = ...` in `check`, and every "below" in it still
 /// points at `check`.
-pub(super) fn sweep_plan(
-    nzb: &Nzb,
-    fast: bool,
-    sample_pct: u8,
-    connections: usize,
-    window: usize,
-    recovery_unknown: bool,
-    probed_early: Option<&ProbedSet>,
-    file_of: &[usize],
-    seg_of: &[usize],
-    counts_as_deficit: impl Fn(usize) -> bool,
-) -> SweepPlan {
+pub(super) fn sweep_plan<F: Fn(usize) -> bool>(req: SweepPlanRequest<'_, F>) -> SweepPlan {
+    let SweepPlanRequest {
+        nzb,
+        fast,
+        sample_pct,
+        connections,
+        window,
+        recovery_unknown,
+        probed_early,
+        file_of,
+        seg_of,
+        counts_as_deficit,
+    } = req;
     // `fast` is the daemon's profile, and both of its shortcuts are
     // licensed by `union_missing` needing Missing on EVERY server. The
     // first Have settles an article, so the servers behind it skip it -
@@ -183,24 +199,41 @@ pub(super) fn sweep_plan(
 /// not decide, spend (at most) one BODY on the set's PAR2 Main packet
 /// and let block arithmetic have the last word.
 ///
+/// The post-sweep escalation's inputs and the run state it rewrites.
+pub(super) struct EscalateRequest<'a> {
+    pub servers: &'a [nzbkit::config::ServerConfig],
+    pub nzb: &'a Nzb,
+    pub verdict: &'a mut Verdict,
+    pub probed_early: Option<ProbedSet>,
+    pub probe_tried: &'a [usize],
+    pub absent_files: &'a [usize],
+    pub absent_volumes: usize,
+    pub missing_payload_bytes: u64,
+    pub sample_pct: u8,
+    pub live: &'a [(u64, Option<usize>)],
+    pub damage_files: &'a [usize],
+    pub damage: &'a mut [FileDamage],
+}
+
 /// Hoisted out of [`check`] verbatim on 22 Aug 2026 alongside
 /// [`sweep_plan`]; behaviour unchanged. `verdict` is rewritten in place
 /// exactly where `check` used to assign it, and `damage` is annotated
 /// with the described lengths the same way.
-pub(super) async fn escalate_repairable(
-    servers: &[nzbkit::config::ServerConfig],
-    nzb: &Nzb,
-    verdict: &mut Verdict,
-    probed_early: Option<ProbedSet>,
-    probe_tried: &[usize],
-    absent_files: &[usize],
-    absent_volumes: usize,
-    missing_payload_bytes: u64,
-    sample_pct: u8,
-    live: &[(u64, Option<usize>)],
-    damage_files: &[usize],
-    damage: &mut [FileDamage],
-) {
+pub(super) async fn escalate_repairable(req: EscalateRequest<'_>) {
+    let EscalateRequest {
+        servers,
+        nzb,
+        verdict,
+        probed_early,
+        probe_tried,
+        absent_files,
+        absent_volumes,
+        missing_payload_bytes,
+        sample_pct,
+        live,
+        damage_files,
+        damage,
+    } = req;
     let live_bytes: Vec<u64> = live.iter().map(|&(b, _)| b).collect();
     // The escalation, from any REPAIRABLE a block size could actually
     // move, and `block_size_could_condemn` is the whole gate.

@@ -624,6 +624,9 @@ fn parse_md5(body: &str) -> (Vec<Entry>, bool) {
     (out, clean)
 }
 
+/// A sidecar parser: body in, entries and whether every line parsed.
+type SidecarParser = fn(&str) -> (Vec<Entry>, bool);
+
 /// The entries one candidate file offers, or none if it is not a
 /// sidecar. See the module doc for why the two paths differ: an
 /// extension DECLARES the format and is read leniently, anything else
@@ -690,7 +693,7 @@ fn sidecar_entries(path: &Path, body: &str) -> Vec<Entry> {
     if body.contains('\0') {
         return Vec::new();
     }
-    let parsers: [fn(&str) -> (Vec<Entry>, bool); 2] = [parse_sfv, parse_md5];
+    let parsers: [SidecarParser; 2] = [parse_sfv, parse_md5];
     for parse in parsers {
         let (entries, clean) = parse(body);
         if clean && !entries.is_empty() {

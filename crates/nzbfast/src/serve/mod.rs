@@ -316,16 +316,16 @@ pub async fn serve(config: PathBuf, mut opts: ServeOpts) -> Result<()> {
     tasks::spawn_enrichment_workers(&daemon);
     spawn_aux_tasks(&daemon, &config);
 
-    announce_ready(
-        &daemon,
-        &settings_path,
-        &booted.bind,
-        booted.port,
-        booted.tls_on,
-        &minted_key,
-        &mut mint_disclosure,
-        booted.open,
-    );
+    announce_ready(AnnounceReady {
+        daemon: &daemon,
+        settings_path: &settings_path,
+        bind: &booted.bind,
+        port: booted.port,
+        tls: booted.tls_on,
+        minted_key: &minted_key,
+        mint_disclosure: &mut mint_disclosure,
+        open: booted.open,
+    });
     http::spawn_http_workers(booted.server, daemon.clone(), config.clone());
 
     park_for_embedded_stop().await;

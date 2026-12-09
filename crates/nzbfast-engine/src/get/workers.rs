@@ -2603,7 +2603,7 @@ pub(super) fn spawn_decode_consumers(
 /// destructure at the call site keeps every downstream read on the
 /// inline names, same as the other phase bundles.
 pub(super) struct TailWatchers {
-    pub(super) prefetched: Arc<std::sync::Mutex<Vec<(usize, Vec<PathBuf>)>>>,
+    pub(super) prefetched: Arc<crate::get::PrefetchedList>,
     pub(super) prefetch_stop: Arc<std::sync::atomic::AtomicBool>,
     pub(super) spec_prefetch_task: Option<tokio::task::JoinHandle<()>>,
     pub(super) par_race_task: Option<tokio::task::JoinHandle<()>>,
@@ -2631,8 +2631,7 @@ pub(super) fn spawn_tail_watchers(
     slot_file: &[usize],
     extractor: &Arc<nzbkit::extract::Extractor>,
 ) -> TailWatchers {
-    let prefetched: Arc<std::sync::Mutex<Vec<(usize, Vec<PathBuf>)>>> =
-        Arc::new(std::sync::Mutex::new(Vec::new()));
+    let prefetched: Arc<crate::get::PrefetchedList> = Arc::new(std::sync::Mutex::new(Vec::new()));
     let prefetch_stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
     // §146: the tail give-up's standing order to the spec prefetch, in
     // recovery slices - see the two spawns' parameter docs.
@@ -2680,20 +2679,20 @@ pub(super) fn spawn_tail_watchers(
         nzb,
     );
     // §146 tail give-up (default on): see spawn_tail_giveup.
-    let tail_giveup_task = spawn_tail_giveup(
+    let tail_giveup_task = spawn_tail_giveup(recovery::TailGiveupRequest {
         slots,
         verifier,
         queue_ctl,
-        &prefetch_stop,
-        &prefetched,
+        prefetch_stop: &prefetch_stop,
+        prefetched: &prefetched,
         fetch_done,
         slot_file,
         nzb,
         out_dir,
         extractor,
-        &tail_demand,
-        &ladder_over,
-    );
+        tail_demand: &tail_demand,
+        ladder_over: &ladder_over,
+    });
     TailWatchers {
         prefetched,
         prefetch_stop,

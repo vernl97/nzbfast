@@ -4,6 +4,10 @@
 
 use crate::*;
 
+/// Per slot: `(offset, id)` per article in file order, plus the slot's
+/// total encoded bytes.
+pub type SlotArticles = Vec<(Vec<(u64, Arc<str>)>, u64)>;
+
 // The side-fetch cancel handle lived in `repair::sidefetch` until the
 // crate-split prep (step 1 of
 // research/PLAN-NZBFAST-CRATE-SPLIT-2026-09-01.md). `tail_cancel` below
@@ -1355,7 +1359,7 @@ pub struct SeekCtl {
     /// ids - ~8-15 MB at 100k segments, allocated on every run whether
     /// or not anything ever streamed - and every span read cloned its
     /// slice of it again.
-    pub slot_articles: Vec<(Vec<(u64, Arc<str>)>, u64)>,
+    pub slot_articles: SlotArticles,
     pub ctl: Arc<nzbkit::pool::QueueControl>,
     pub extractor: Arc<nzbkit::extract::Extractor>,
     /// Volume-sorted non-par2 slot indices (NZB metadata, known before a

@@ -336,7 +336,7 @@ impl Drop for IndexReader<'_> {
 /// What [`Daemon::index_read_acquire`] could do for the caller.
 #[cfg(feature = "indexer")]
 enum Reader<'a> {
-    Got(IndexReader<'a>),
+    Got(Box<IndexReader<'a>>),
     /// Every connection is in use and none came free in time. The caller
     /// must NOT fall back to the read-write handle: parking on that mutex
     /// is the exact failure this path exists to prevent.
@@ -1331,11 +1331,11 @@ impl Daemon {
                 return Reader::Unavailable;
             }
             if let Some(conn) = st.idle.pop() {
-                return Reader::Got(IndexReader {
+                return Reader::Got(Box::new(IndexReader {
                     pool: &self.index_read,
                     conn: Some(conn),
                     generation: st.generation,
-                });
+                }));
             }
             if st.live < INDEX_READ_CONNS {
                 // Reserve the slot BEFORE releasing the lock, or every
@@ -1361,11 +1361,11 @@ impl Daemon {
                             self.index_read.handed_back.notify_one();
                             return Reader::Unavailable;
                         }
-                        return Reader::Got(IndexReader {
+                        return Reader::Got(Box::new(IndexReader {
                             pool: &self.index_read,
                             conn: Some(conn),
                             generation,
-                        });
+                        }));
                     }
                     Err(_) => {
                         self.index_read.inner.lock_ok().live -= 1;

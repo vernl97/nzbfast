@@ -261,9 +261,10 @@ pub(crate) fn extract_obfuscated_rar(
     parsed.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
 
     // First/last member metadata drives the continuity linkage.
-    let boundary = |archive: &rars::Archive| -> (Option<(Vec<u8>, bool)>, Option<(Vec<u8>, bool)>) {
-        let mut first: Option<(Vec<u8>, bool)> = None;
-        let mut last: Option<(Vec<u8>, bool)> = None;
+    type BoundaryMember = Option<(Vec<u8>, bool)>;
+    let boundary = |archive: &rars::Archive| -> (BoundaryMember, BoundaryMember) {
+        let mut first: BoundaryMember = None;
+        let mut last: BoundaryMember = None;
         for member in archive.members() {
             let name = member.meta.name_bytes().to_vec();
             if first.is_none() {

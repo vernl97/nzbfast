@@ -1235,16 +1235,16 @@ impl Daemon {
                 }
             }
             let verdict = crate::persist::blocking_db(|| {
-                self.run_pre_queue(
+                self.run_pre_queue(crate::prequeue::PreQueueRequest {
                     nzo_id,
                     origin,
                     stem,
                     pp,
                     category,
-                    *priority,
-                    total_bytes,
-                    &groups,
-                )
+                    priority: *priority,
+                    size: total_bytes,
+                    groups: &groups,
+                })
             });
             if let Some(v) = verdict {
                 if !v.accept {

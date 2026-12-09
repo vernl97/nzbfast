@@ -52,11 +52,14 @@ fn sha256_hex(b: &[u8]) -> String {
     hex(&Sha256::digest(b))
 }
 
+/// One fixture segment: id, encoded bytes, part number.
+type FixtureSegment = (String, u64, u32);
+
 /// One variant directory: `articles/<message-id>.body` (the exact NNTP
 /// BODY bytes), `post.nzb`, and its slice of the manifest.
 struct Variant {
     name: &'static str,
-    files: Vec<(String, Vec<(String, u64, u32)>)>,
+    files: Vec<(String, Vec<FixtureSegment>)>,
     articles: std::collections::HashMap<String, Vec<u8>>,
     manifest: String,
 }

@@ -78,7 +78,7 @@ pub(super) struct Running {
 /// What `start_next` did.
 enum Start {
     /// A pipeline is running for the picked job.
-    Started(Running),
+    Started(Box<Running>),
     /// A job was picked and ended before any pipeline started (the
     /// metadata-only, give-up and pre-flight arms) - pick again.
     Ended,
@@ -151,7 +151,7 @@ pub fn spawn_download_worker(
                 // Nothing running: the ordinary pick, with the guards
                 // sleeping on holds as they always have.
                 if let Start::Started(r) = start_next(&mut st, false, Carry::Alone, None).await {
-                    cur = Some(r);
+                    cur = Some(*r);
                 }
                 continue;
             };
@@ -182,7 +182,7 @@ pub fn spawn_download_worker(
             let spill = spill_size(&st.d);
             let next = loop {
                 match start_next(&mut st, true, Carry::Into(&mut run), spill).await {
-                    Start::Started(r) => break Some(r),
+                    Start::Started(r) => break Some(*r),
                     Start::Ended => continue,
                     Start::Nothing => {
                         // Nothing startable this instant. A job added
@@ -375,7 +375,7 @@ async fn spill_episode(st: &mut Runner, mut head: Running, lane: Running) -> Opt
                 let size = spill_size(&st.d);
                 loop {
                     match start_next(st, true, Carry::KeepDrain, size).await {
-                        Start::Started(r) => break Some(r),
+                        Start::Started(r) => break Some(*r),
                         Start::Ended => continue,
                         Start::Nothing => break None,
                     }
@@ -994,7 +994,7 @@ async fn start_next(st: &mut Runner, quick: bool, carry: Carry<'_>, spill: Optio
             .await
         })
     };
-    Start::Started(Running {
+    Start::Started(Box::new(Running {
         job,
         nzo_id,
         fetch,
@@ -1007,7 +1007,7 @@ async fn start_next(st: &mut Runner, quick: bool, carry: Carry<'_>, spill: Optio
         progress,
         detached: None,
         insurance,
-    })
+    }))
 }
 
 // ---- the three pre-pipeline arms ------------------------------------

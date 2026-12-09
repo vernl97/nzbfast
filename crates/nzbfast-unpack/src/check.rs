@@ -1408,18 +1408,18 @@ pub async fn check(
         (None, Vec::new())
     };
 
-    let plan = sweep_plan(
-        &nzb,
+    let plan = sweep_plan(SweepPlanRequest {
+        nzb: &nzb,
         fast,
         sample_pct,
         connections,
         window,
         recovery_unknown,
-        probed_early.as_ref(),
-        &file_of,
-        &seg_of,
+        probed_early: probed_early.as_ref(),
+        file_of: &file_of,
+        seg_of: &seg_of,
         counts_as_deficit,
-    );
+    });
     let sweep = stat_sweep_with(&cfg_all.servers, &ids, &plan).await;
     // A sweep that skips questions cannot make a per-server availability
     // claim: a server asked 10% of them is not 10% available. So the
@@ -1494,20 +1494,20 @@ pub async fn check(
     // verdict_of.
     let mut verdict = verdict_of(est_missing, recovery, recovery_unknown, live.len(), dropped);
 
-    escalate_repairable(
-        &cfg_all.servers,
-        &nzb,
-        &mut verdict,
+    escalate_repairable(EscalateRequest {
+        servers: &cfg_all.servers,
+        nzb: &nzb,
+        verdict: &mut verdict,
         probed_early,
-        &probe_tried,
-        &absent_files,
-        absent_volumes.len(),
+        probe_tried: &probe_tried,
+        absent_files: &absent_files,
+        absent_volumes: absent_volumes.len(),
         missing_payload_bytes,
         sample_pct,
-        &live,
-        &damage_files,
-        &mut damage,
-    )
+        live: &live,
+        damage_files: &damage_files,
+        damage: &mut damage,
+    })
     .await;
     report_verdict(&verdict, sweep.elapsed);
     Ok(verdict)

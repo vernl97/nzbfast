@@ -82,6 +82,19 @@ pub(crate) fn parse_verdict(stdout: &str) -> Option<PreVerdict> {
     })
 }
 
+/// One add's pre-queue hook inputs: the release identity plus the slot
+/// it would occupy.
+pub(crate) struct PreQueueRequest<'a> {
+    pub nzo_id: &'a str,
+    pub origin: &'a str,
+    pub stem: &'a str,
+    pub pp: Option<i64>,
+    pub category: &'a str,
+    pub priority: i32,
+    pub size: u64,
+    pub groups: &'a [String],
+}
+
 impl Daemon {
     /// Consult the pre-queue script for one add, fail-open. `None` =
     /// no hook configured or the hook was unusable - proceed untouched.
@@ -89,17 +102,17 @@ impl Daemon {
     /// add lock, so a slow script never serializes concurrent adds,
     /// and callers reach here from tokio tasks, so the wait is demoted
     /// via `blocking_db` at the call site.
-    pub(crate) fn run_pre_queue(
-        &self,
-        nzo_id: &str,
-        origin: &str,
-        stem: &str,
-        pp: Option<i64>,
-        category: &str,
-        priority: i32,
-        size: u64,
-        groups: &[String],
-    ) -> Option<PreVerdict> {
+    pub(crate) fn run_pre_queue(&self, req: PreQueueRequest<'_>) -> Option<PreVerdict> {
+        let PreQueueRequest {
+            nzo_id,
+            origin,
+            stem,
+            pp,
+            category,
+            priority,
+            size,
+            groups,
+        } = req;
         let script = self.automation.pre_queue_script.lock_ok().clone()?;
         // A bare name is resolved against the configured scripts folder,
         // exactly like the name a verdict hands back on line 5 and like

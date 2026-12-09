@@ -1055,7 +1055,10 @@ static PERSIST_SEQ: AtomicI64 = AtomicI64::new(0);
 /// reason that has nothing to do with the lock. Measured, on the first
 /// spelling of this seam.
 #[cfg(test)]
-static PERSIST_SEAM: Mutex<Option<Arc<dyn Fn(&Path) + Send + Sync>>> = Mutex::new(None);
+type PersistSeam = Option<Arc<dyn Fn(&Path) + Send + Sync>>;
+
+#[cfg(test)]
+static PERSIST_SEAM: Mutex<PersistSeam> = Mutex::new(None);
 
 #[cfg(test)]
 fn persist_seam(store: &Path) {
@@ -1073,7 +1076,7 @@ fn persist_seam(store: &Path) {
 }
 
 #[cfg(test)]
-fn set_persist_seam(f: Option<Arc<dyn Fn(&Path) + Send + Sync>>) {
+fn set_persist_seam(f: PersistSeam) {
     *PERSIST_SEAM.lock().unwrap_or_else(|p| p.into_inner()) = f;
 }
 

@@ -533,7 +533,7 @@ pub(super) fn install_seek(
     nzb: &nzbkit::nzb::Nzb,
     slots: &[Arc<FileSlot>],
     slot_file: &[usize],
-    slot_arts: &mut Vec<(Vec<(u64, std::sync::Arc<str>)>, u64)>,
+    slot_arts: &mut crate::get::SlotArticles,
     queue_ctl: &Arc<nzbkit::pool::QueueControl>,
     abort_flag: &Arc<std::sync::atomic::AtomicBool>,
     extractor: &Arc<nzbkit::extract::Extractor>,

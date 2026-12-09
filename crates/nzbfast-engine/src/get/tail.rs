@@ -163,21 +163,34 @@ fn warn_locked_no_password() {
     );
 }
 
+/// The demoted-volume run state the unrar ladder reads and rewrites.
+struct DemotedLadder<'a> {
+    ex_report: &'a nzbkit::extract::ExtractReport,
+    out_dir: &'a Path,
+    password: Option<&'a str>,
+    par2_covered: Option<&'a std::collections::HashSet<String>>,
+    all_good: &'a mut bool,
+    reextract_failed: &'a mut Option<String>,
+    locked_no_password: &'a mut bool,
+    not_delivered: &'a mut Vec<String>,
+}
+
 /// The unrar ladder over the DEMOTED volume groups: the three arms
 /// (compressed or passworded-with-a-password, unowned, locked without a
 /// password) and the bomb floor ahead of them. Carved out of
 /// `unpack_tail` when TODO 164 put the leftover judgement on the two
 /// ladder arms; body otherwise verbatim.
-fn demoted_volume_ladder(
-    ex_report: &nzbkit::extract::ExtractReport,
-    out_dir: &Path,
-    password: Option<&str>,
-    par2_covered: Option<&std::collections::HashSet<String>>,
-    all_good: &mut bool,
-    reextract_failed: &mut Option<String>,
-    locked_no_password: &mut bool,
-    not_delivered: &mut Vec<String>,
-) {
+fn demoted_volume_ladder(req: DemotedLadder<'_>) {
+    let DemotedLadder {
+        ex_report,
+        out_dir,
+        password,
+        par2_covered,
+        all_good,
+        reextract_failed,
+        locked_no_password,
+        not_delivered,
+    } = req;
     // The unrar ladder below reasons about RAR VOLUMES, so a top-level 7z
     // chase that demoted is filtered out of it entirely: that demote
     // leaves a materialized .7z, which the post-extraction pass further
@@ -610,16 +623,16 @@ pub(super) fn unpack_tail(
     }
     // The unrar ladder over the demoted volume groups - see
     // [`demoted_volume_ladder`].
-    demoted_volume_ladder(
+    demoted_volume_ladder(DemotedLadder {
         ex_report,
         out_dir,
         password,
         par2_covered,
-        &mut all_good,
-        &mut reextract_failed,
-        &mut locked_no_password,
-        &mut not_delivered,
-    );
+        all_good: &mut all_good,
+        reextract_failed: &mut reextract_failed,
+        locked_no_password: &mut locked_no_password,
+        not_delivered: &mut not_delivered,
+    });
     // The downloaded volume set is done with. Everything below works on
     // what extraction PRODUCED, which this mode has no business eating.
     drop(eat_arm);
@@ -2045,7 +2058,7 @@ pub(super) async fn finish_run(
     elapsed: std::time::Duration,
     bootstrap_vol: Option<usize>,
     resume_vols: &HashMap<usize, PathBuf>,
-    prefetched: &Arc<std::sync::Mutex<Vec<(usize, Vec<PathBuf>)>>>,
+    prefetched: &Arc<crate::get::PrefetchedList>,
     restored: &nzbkit::journal::Restored,
     // §94 A: the restored spans the in-stream replay still owes the
     // extractor - drained by the backstop at the top of this body.

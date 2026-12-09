@@ -333,7 +333,7 @@ pub use forney::{
 enum BackSub {
     /// A⁻¹, row-major: missing[c] = Σ_r inverse[c][r] · S_r.
     Dense(Vec<Vec<u16>>),
-    Forney(ForneyPlan),
+    Forney(Box<ForneyPlan>),
 }
 
 mod slices;

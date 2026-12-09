@@ -28,7 +28,7 @@ pub(super) fn spawn_spec_prefetch(
     slots: &[Arc<FileSlot>],
     out_dir: &Path,
     buf_pool: &Arc<nzbkit::pool::BufPool>,
-    prefetched: &Arc<std::sync::Mutex<Vec<(usize, Vec<PathBuf>)>>>,
+    prefetched: &Arc<crate::get::PrefetchedList>,
     prefetch_stop: &Arc<std::sync::atomic::AtomicBool>,
     // §146: the tail give-up's standing order, in recovery SLICES - the
     // 2x ceiling it needs on hand before it may abandon the walkers.
@@ -592,7 +592,7 @@ pub(super) fn spawn_par_race(
     verifier: &Arc<nzbkit::live::LiveVerifier>,
     queue_ctl: &Arc<nzbkit::pool::QueueControl>,
     prefetch_stop: &Arc<std::sync::atomic::AtomicBool>,
-    prefetched: &Arc<std::sync::Mutex<Vec<(usize, Vec<PathBuf>)>>>,
+    prefetched: &Arc<crate::get::PrefetchedList>,
     fetch_done: &Arc<AtomicU64>,
     decoded_bytes: &Arc<AtomicU64>,
     slot_file: &[usize],
@@ -648,16 +648,16 @@ pub(super) fn spawn_par_race(
                     // live, so there is no job-dir walk here; the tail
                     // give-up, which runs after the wire has gone quiet,
                     // passes `Some(dir)`.
-                    let tails = census_sets(
-                        &verifier2,
-                        &slots2,
-                        &slot_file2,
-                        &nzb2,
-                        &pre,
-                        None,
-                        &[],
-                        &mut cache,
-                    );
+                    let tails = census_sets(CensusRequest {
+                        verifier: &verifier2,
+                        slots: &slots2,
+                        slot_file: &slot_file2,
+                        nzb: &nzb2,
+                        prefetched: &pre,
+                        dir: None,
+                        own_volumes: &[],
+                        cache: &mut cache,
+                    });
                     // The line must be slow enough that repair clearly
                     // wins, and every set must have bought its own 2x
                     // margin: `par_race_verdict` is that whole decision,
@@ -1298,6 +1298,23 @@ thread_local! {
     pub(super) static CENSUS_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// The inputs one census tick reads, bundled so the shared cache and
+/// the two call roads stay one parameter.
+pub(super) struct CensusRequest<'a> {
+    pub verifier: &'a nzbkit::live::LiveVerifier,
+    pub slots: &'a [Arc<FileSlot>],
+    pub slot_file: &'a [usize],
+    pub nzb: &'a Nzb,
+    pub prefetched: &'a crate::get::PrefetchedList,
+    pub dir: Option<&'a Path>,
+    // B078: the on-disk files of the par2-main slots (the index and an
+    // elected bootstrap volume). Their packets were CAPTURED at
+    // activation, so a bootstrap volume's slices are already in
+    // `recovery_blocks_seen`; the dir walk must not count it again.
+    pub own_volumes: &'a [PathBuf],
+    pub cache: &'a mut CensusCache,
+}
+
 /// Every adopted set's [`SetTail`] for one tick: its candidates, its
 /// block size, the damage charged to it, and the recovery slices of its
 /// OWN set id on hand.
@@ -1314,20 +1331,17 @@ thread_local! {
 /// set, a count taken for one set is never served to another, and a
 /// re-activation onto a different set answers 0 rather than crediting
 /// the old one's slices.
-pub(super) fn census_sets(
-    verifier: &nzbkit::live::LiveVerifier,
-    slots: &[Arc<FileSlot>],
-    slot_file: &[usize],
-    nzb: &Nzb,
-    prefetched: &std::sync::Mutex<Vec<(usize, Vec<PathBuf>)>>,
-    dir: Option<&Path>,
-    // B078: the on-disk files of the par2-main slots (the index and an
-    // elected bootstrap volume). Their packets were CAPTURED at
-    // activation, so a bootstrap volume's slices are already in
-    // `recovery_blocks_seen`; the dir walk must not count it again.
-    own_volumes: &[PathBuf],
-    cache: &mut CensusCache,
-) -> Vec<SetTail> {
+pub(super) fn census_sets(req: CensusRequest<'_>) -> Vec<SetTail> {
+    let CensusRequest {
+        verifier,
+        slots,
+        slot_file,
+        nzb,
+        prefetched,
+        dir,
+        own_volumes,
+        cache,
+    } = req;
     let sets = verifier.sets();
     if sets.is_empty() {
         return Vec::new();
@@ -1398,6 +1412,33 @@ pub(super) fn census_sets(
         .collect()
 }
 
+/// The inputs the tail give-up task clones into its loop.
+pub(super) struct TailGiveupRequest<'a> {
+    pub slots: &'a [Arc<FileSlot>],
+    pub verifier: &'a Arc<nzbkit::live::LiveVerifier>,
+    pub queue_ctl: &'a Arc<nzbkit::pool::QueueControl>,
+    pub prefetch_stop: &'a Arc<std::sync::atomic::AtomicBool>,
+    pub prefetched: &'a Arc<crate::get::PrefetchedList>,
+    pub fetch_done: &'a Arc<AtomicU64>,
+    pub slot_file: &'a [usize],
+    pub nzb: &'a Arc<Nzb>,
+    pub out_dir: &'a Path,
+    // The job's writer, asked for each furniture candidate's ON-DISK
+    // name before the metadata tail gives it up (18 Nov sweep F05).
+    pub extractor: &'a Arc<nzbkit::extract::Extractor>,
+    // The standing order to the spec prefetch (see its parameter doc):
+    // set to the 2x block ceiling whenever the census is open but the
+    // margin is short, so the prefetch fetches toward exactly the
+    // coverage that lets the give-up fire.
+    pub tail_demand: &'a Arc<std::sync::atomic::AtomicUsize>,
+    // TRUE once the spec-prefetch ladder can never deliver another
+    // slice (its own two starvation exits set it; the caller sets it
+    // up front when no prefetch task exists at all). The arm below
+    // that reads it is what turns "walking the ladder instead" from a
+    // wait that can outlive the job into a bounded one.
+    pub ladder_over: &'a Arc<std::sync::atomic::AtomicBool>,
+}
+
 // §146 tail give-up (default ON, kill switch NZBFAST_NO_TAIL_GIVEUP=1):
 // the zero-throughput tail in front of repair on a damaged post is 60
 // articles serially buying "no such article" verdicts from every
@@ -1416,31 +1457,21 @@ pub(super) fn census_sets(
 // repair self-proves by re-reading the whole set. Loops rather than
 // firing once - an article that slipped one census (mid-requeue
 // between two locks) is caught by the next tick.
-pub(super) fn spawn_tail_giveup(
-    slots: &[Arc<FileSlot>],
-    verifier: &Arc<nzbkit::live::LiveVerifier>,
-    queue_ctl: &Arc<nzbkit::pool::QueueControl>,
-    prefetch_stop: &Arc<std::sync::atomic::AtomicBool>,
-    prefetched: &Arc<std::sync::Mutex<Vec<(usize, Vec<PathBuf>)>>>,
-    fetch_done: &Arc<AtomicU64>,
-    slot_file: &[usize],
-    nzb: &Arc<Nzb>,
-    out_dir: &Path,
-    // The job's writer, asked for each furniture candidate's ON-DISK
-    // name before the metadata tail gives it up (18 Nov sweep F05).
-    extractor: &Arc<nzbkit::extract::Extractor>,
-    // The standing order to the spec prefetch (see its parameter doc):
-    // set to the 2x block ceiling whenever the census is open but the
-    // margin is short, so the prefetch fetches toward exactly the
-    // coverage that lets the give-up fire.
-    tail_demand: &Arc<std::sync::atomic::AtomicUsize>,
-    // TRUE once the spec-prefetch ladder can never deliver another
-    // slice (its own two starvation exits set it; the caller sets it
-    // up front when no prefetch task exists at all). The arm below
-    // that reads it is what turns "walking the ladder instead" from a
-    // wait that can outlive the job into a bounded one.
-    ladder_over: &Arc<std::sync::atomic::AtomicBool>,
-) -> Option<tokio::task::JoinHandle<()>> {
+pub(super) fn spawn_tail_giveup(req: TailGiveupRequest<'_>) -> Option<tokio::task::JoinHandle<()>> {
+    let TailGiveupRequest {
+        slots,
+        verifier,
+        queue_ctl,
+        prefetch_stop,
+        prefetched,
+        fetch_done,
+        slot_file,
+        nzb,
+        out_dir,
+        extractor,
+        tail_demand,
+        ladder_over,
+    } = req;
     if std::env::var_os("NZBFAST_NO_TAIL_GIVEUP").is_some() {
         return None;
     }
@@ -1596,16 +1627,16 @@ pub(super) fn spawn_tail_giveup(
                 .filter(|(_, s)| s.is_par2_main)
                 .filter_map(|(i, _)| extractor2.slot_path(i))
                 .collect();
-            let tails = census_sets(
-                &verifier2,
-                &slots2,
-                &slot_file2,
-                &nzb2,
-                &pre,
-                Some(&dir),
-                &own_volumes,
-                &mut cache,
-            );
+            let tails = census_sets(CensusRequest {
+                verifier: &verifier2,
+                slots: &slots2,
+                slot_file: &slot_file2,
+                nzb: &nzb2,
+                prefetched: &pre,
+                dir: Some(&dir),
+                own_volumes: &own_volumes,
+                cache: &mut cache,
+            });
             if tails.is_empty() {
                 continue;
             }

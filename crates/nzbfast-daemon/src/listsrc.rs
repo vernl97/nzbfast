@@ -1305,14 +1305,14 @@ mod tests {
     const SRC_5: &str = r#"{"list_sources":[{"id":5,"name":"Plex","kind":"plex",
         "mode":"rss","url":"https://example.invalid/rss"}]}"#;
 
-    fn settings_at(dir: &PathBuf, body: &str) -> PathBuf {
+    fn settings_at(dir: &std::path::Path, body: &str) -> PathBuf {
         let p = dir.join("settings.json");
         std::fs::write(&p, body).unwrap();
         p
     }
 
     /// The §151 spool, written by hand so a test can say what was in it.
-    fn spool_at(dir: &PathBuf, body: &str) {
+    fn spool_at(dir: &std::path::Path, body: &str) {
         std::fs::write(dir.join("list-watchlist.json"), body).unwrap();
     }
 

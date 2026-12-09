@@ -36,6 +36,9 @@ use std::collections::HashSet;
 use crate::mock::Chaos;
 use crate::nzb::{FileKind, classify_subject, classify_subject_detail};
 
+/// One fixture segment: id, encoded bytes, part number.
+type Segment = (String, u64, u32);
+
 /// One posted file as the planner sees it: what it is called, what its
 /// articles are, and how big it is.
 #[derive(Debug, Clone)]
@@ -181,7 +184,7 @@ impl FaultPlan {
     /// `bytes` is the sum of its segments', which is the encoded size -
     /// the same quantity `NzbFile::bytes` reports and `pick_volumes`
     /// plans against.
-    pub fn from_segments(rows: &[(String, Vec<(String, u64, u32)>)]) -> FaultPlan {
+    pub fn from_segments(rows: &[(String, Vec<Segment>)]) -> FaultPlan {
         FaultPlan::new(rows.iter().map(|(name, segs)| PostFile {
             name: name.clone(),
             ids: segs.iter().map(|(id, _, _)| id.clone()).collect(),

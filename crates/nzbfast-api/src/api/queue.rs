@@ -1197,6 +1197,12 @@ pub fn dashboard_payload(
     })
 }
 
+/// `(bytes free, bytes total)` from one statvfs walk.
+type DiskFreeTotal = Option<(u64, u64)>;
+
+/// The last [`cached_disk_stat`] reading: `(path, taken_at, stat)`.
+type DiskStatCache = Mutex<Option<(PathBuf, Instant, DiskFreeTotal)>>;
+
 /// How long one `disk_stat_walk` answer is reused. Long enough that N
 /// dashboard tabs (and the event stream) cost one `statvfs` per window,
 /// short enough that a disk filling up is visible within a poll or two.
@@ -1206,7 +1212,7 @@ const DISK_STAT_TTL: std::time::Duration = std::time::Duration::from_secs(5);
 ///
 /// One entry, not a map: every caller asks about the same out-dir, and a
 /// second path must never be answered from the first one's reading.
-static DISK_STAT_CACHE: Mutex<Option<(PathBuf, Instant, Option<(u64, u64)>)>> = Mutex::new(None);
+static DISK_STAT_CACHE: DiskStatCache = Mutex::new(None);
 
 /// [`disk_stat_walk`] memoised for [`DISK_STAT_TTL`], invalidated at once
 /// when the path changes.
