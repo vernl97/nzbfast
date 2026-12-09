@@ -178,7 +178,7 @@ export function cardByKey(k) {
 }
 
 export function curScope() {
-  const sc = document.getElementById('scope');
+  const sc = /** @type {HTMLSelectElement} */ (document.getElementById('scope'));
   return sc ? sc.value : 'mine';
 }
 
@@ -197,7 +197,9 @@ export function naturalDesc(s) {
 }
 
 export function curSort() {
-  return st.view === 'releases' ? document.getElementById('lsort').value : st.sortBy;
+  return st.view === 'releases'
+    ? /** @type {HTMLSelectElement} */ (document.getElementById('lsort')).value
+    : st.sortBy;
 }
 
 export function curDesc() {
@@ -213,7 +215,8 @@ export function effTile() {
 }
 
 export function relKey(k) {
-  return `${k}|${document.getElementById('onlyComplete').checked ? 1 : 0}|${st.grpSel}`;
+  const onlyComplete = /** @type {HTMLInputElement} */ (document.getElementById('onlyComplete'));
+  return `${k}|${onlyComplete.checked ? 1 : 0}|${st.grpSel}`;
 }
 
 export function relCacheKeep(k) {
@@ -230,7 +233,12 @@ export function capMap(m, cap, keep) {
 }
 
 export const WALL_FILTERS = [
-  { n: 'q', set: true, view: true, on: () => !!(document.getElementById('q') && document.getElementById('q').value.trim()) },
+  {
+    n: 'q', set: true, view: true, on: () => {
+      const q = /** @type {HTMLInputElement} */ (document.getElementById('q'));
+      return !!(q && q.value.trim());
+    },
+  },
   { n: 'tab', set: true, view: false, on: () => !!st.tab },
   { n: 'genreSel', set: true, view: true, on: () => !!st.genreSel },
   { n: 'resSel', set: true, view: true, on: () => !!st.resSel },

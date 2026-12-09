@@ -1,20 +1,33 @@
 // Dashboard module: ladder.js (split from the oversized dashboard modules)
 // Source modules: ladder-sounds.js
 import { el as domEl, mountMarkup } from '../shared/dom.js';
-import { EVENT_CLASS, EVENT_STYLE, fmtBytes, pctOfPeak, resHist, tick } from './charts.js';
-import { PERIOD, actArgs, api, busy, css, esc, fmtRate, gbpsToMbps, key, linkPeak, num, pfHist, poolEvents, sampleT, speedHist, t, tErr, tn, visFit } from './core.js';
+import { EVENT_CLASS, EVENT_STYLE, fmtBytes, pctOfPeak, resHist } from './charts.js';
+import { PERIOD, actArgs, api, busy, css, esc, fmtRate, gbpsToMbps, linkPeak, num, pfHist, poolEvents, sampleT, speedHist, t, tErr, tn, visFit } from './core.js';
 import { LOCALE } from './env.js';
 import { speedPos } from './layout.js';
 import { _set_ladderState, drawLadderChart, ladderPhaseText, lineReading, startLadderLive, stopLadderLive } from './modals.js';
-import { apiPost, escA, loadSettings, noteServerConfig, setCfg, srvNowIndex, srvNowRecord } from './settings.js';
-import { loadSetup } from './setup.js';
-import { say, toast } from './upload.js';
+import { apiPost, escA, loadSettings, srvNowRecord } from './settings.js';
+import { toast } from './upload.js';
+
+// The daemon names one of three subsystems as the benchmark's limit. The
+// catalogue keys are built from that name, so each known name has to be a
+// literal t() call (the extraction tool cannot see a concatenated key);
+// anything else falls back to the daemon's own word.
+/** @type {Record<string, () => string>} */
+const BENCH_BN = {
+  network: () => t('bench.bn.network','network'),
+  compute: () => t('bench.bn.compute','compute'),
+  disk: () => t('bench.bn.disk','disk'),
+};
+
+/** @param {string} k @param {string} fallback @returns {string} */
+function benchBn(k, fallback){ const f=BENCH_BN[k]; return f?f():fallback; }
 
 
 
 // M18 connection tuning: ladder one server through rising socket counts.
 export async function runLadder(btn){ await busy(btn,t('busy.testing','Testing…'), async()=>{
-  const lsel=document.getElementById('ladderSrv');
+  const lsel=/** @type {HTMLSelectElement} */(document.getElementById('ladderSrv'));
   // B181: the result is applied to this server by what it IS, so a
   // reorder or delete between the test and the apply cannot land the
   // recommendation on whichever server moved into this slot.
@@ -34,7 +47,7 @@ export async function runLadder(btn){ await busy(btn,t('busy.testing','Testing�
   const bs=now.s||{};
   if((bs.block_account||bs.block_bytes) &&
      !confirm(t('ladder.blockconfirm','{host} is an account you paid for up front, so this test will spend data you bought. The test downloads real articles for up to a few minutes. Run it anyway?',{host:bs.host||''}))) return;
-  const fixed=parseInt(document.getElementById('ladderN').value)||0;
+  const fixed=parseInt(/** @type {HTMLInputElement} */(document.getElementById('ladderN')).value)||0;
   const o=document.getElementById('ladderOut'), tbl=document.getElementById('ladderTbl');
   o.textContent=fixed?t('ladder.fixed','Testing exactly {n} connections…',{n:fixed}):t('ladder.running','Downloading test articles at each connection count…');
   // Watch it happen rather than staring at a button. The request below
@@ -127,7 +140,7 @@ export async function applyConns(key,n,btn,hint){ await busy(btn,t('busy.applyin
 }); }
 
 export async function sortServersBySpeed(btn){ await busy(btn,t('busy.sorting','Sorting…'), async()=>{
-  const all=window._ladderAll||[];
+  const all=/** @type {Window & {_ladderAll?: Array<{idx:number,key:string,peak:number}>}} */(window)._ladderAll||[];
   if(all.length<2){ toast(t('toast.testfirst','Run Test all first.'), true); return; }
   // B181: map each tested server to where it sits NOW. The indexes the
   // test ran at go stale with the first reorder, so a second click sent
@@ -148,6 +161,7 @@ export async function sortServersBySpeed(btn){ await busy(btn,t('busy.sorting','
 // whole pool together at the current Connections setting.
 
 export async function runLadderAll(btn){ await busy(btn,t('busy.testing','Testing…'), async()=>{
+  const win=/** @type {Window & {_ladderAll?: Array<{idx:number,key:string,peak:number}>}} */(window);
   // B182: the list as it is now, not as the <select> was filled at page
   // load - after an add or delete those labels named the wrong servers
   // and a new one was never tested.
@@ -167,7 +181,7 @@ export async function runLadderAll(btn){ await busy(btn,t('busy.testing','Testin
     hosts.map((h,i)=>`<tr id="lad${i}"><td>${esc(h)}</td><td class="dim" colspan="3">${WAIT}</td></tr>`).join('')+
     `<tr class="u-fw-600" id="ladPool"><td>${ALL}</td><td class="dim" colspan="3">${WAIT}</td></tr>`);
   let peakBest=0, peakHost='';
-  window._ladderAll=[];
+  win._ladderAll=[];
   for(let i=0;i<hosts.length;i++){
     o.textContent=t('ladder.progress','Testing {i}/{n}: {host}…',{i:i+1,n:hosts.length,host:hosts[i]});
     // Test all watches too. Wiring only the single Test left the button
@@ -183,12 +197,12 @@ export async function runLadderAll(btn){ await busy(btn,t('busy.testing','Testin
     // into every row that follows. Rows already filled stay as they are.
     if(j.downloading){ mountMarkup(o, `<span>${esc(t('set.srv.carry.busy','Not tested: a download is running. This test opens its own connections, so running it now would take capacity from the job. Unpacking and repair count as running too - try again when nothing is left in the queue.'))}</span>`); return; }
     const row=document.getElementById('lad'+i);
-    if(j.error){ mountMarkup(row, `<td>${esc(hosts[i])}</td><td class="bad" colspan="3">${esc(j.no_real_articles?t('ladder.noarticles.short','no downloaded articles to measure with yet'):tErr(j.error))}</td>`); window._ladderAll.push({idx:i,key:keys[i],peak:0}); continue; }
+    if(j.error){ mountMarkup(row, `<td>${esc(hosts[i])}</td><td class="bad" colspan="3">${esc(j.no_real_articles?t('ladder.noarticles.short','no downloaded articles to measure with yet'):tErr(j.error))}</td>`); win._ladderAll.push({idx:i,key:keys[i],peak:0}); continue; }
     // The test runs by index, so a list changed mid-sweep would measure
     // a different server under this row's name: stop rather than file it.
-    if(srvHostDiffers(j.host,hosts[i])){ mountMarkup(o, `<span class="bad">${esc(t('srv.listchanged','The server list has changed since this was shown. Check it and try again.'))}</span>`); window._ladderAll=[]; return; }
+    if(srvHostDiffers(j.host,hosts[i])){ mountMarkup(o, `<span class="bad">${esc(t('srv.listchanged','The server list has changed since this was shown. Check it and try again.'))}</span>`); win._ladderAll=[]; return; }
     const peak=j.peak_gbps*1000/8;
-    window._ladderAll.push({idx:i,key:keys[i],peak});
+    win._ladderAll.push({idx:i,key:keys[i],peak});
     if(peak>peakBest){ peakBest=peak; peakHost=hosts[i]; }
     mountMarkup(row, `<td>${esc(hosts[i])}</td><td class="mono">${j.recommended}
         <button class="ghost mini" data-act="apply-conns" data-args="${actArgs(keys[i],j.recommended,i)}" title="${escA(t('ladder.applyone.title',"Save this as {host}'s connection limit",{host:hosts[i]}))}">${t('ladder.applyone','apply')}</button></td>
@@ -198,8 +212,8 @@ export async function runLadderAll(btn){ await busy(btn,t('busy.testing','Testin
   // Scale the bars against the best single server.
   hosts.forEach((h,i)=>{
     const row=document.getElementById('lad'+i);
-    const mbps=(window._ladderAll.find(e=>e.idx===i)||{}).peak||0;
-    const bar=row.querySelector('.bar i'); if(bar&&peakBest>0) bar.style.width=Math.round(100*mbps/peakBest)+'%';
+    const mbps=(win._ladderAll.find(e=>e.idx===i)||{}).peak||0;
+    const bar=/** @type {HTMLElement|null} */(row.querySelector('.bar i')); if(bar&&peakBest>0) bar.style.width=Math.round(100*mbps/peakBest)+'%';
   });
   o.textContent=t('ladder.pooling','Now bursting ALL providers together (8 s)…');
   const p=await api('pooltest');
@@ -257,7 +271,7 @@ export function srvHostDiffers(got,want){ return !!got&&String(got).toLowerCase(
 // reload; the selection follows its server, not its slot.
 
 export function paintLadderServers(list){
-  const sel=document.getElementById('ladderSrv'); if(!sel) return;
+  const sel=/** @type {HTMLSelectElement} */(document.getElementById('ladderSrv')); if(!sel) return;
   const o=sel.options[sel.selectedIndex], was=o?o.dataset.key:'';
   mountMarkup(sel, (list||[]).map((s,i)=>`<option value="${i}" data-key="${escA(srvKey(s))}">${esc(s.host)}</option>`).join(''));
   const k=[...sel.options].findIndex(x=>x.dataset.key===was);
@@ -309,7 +323,7 @@ export async function runBench(btn){ await busy(btn,t('busy.running','Running…
   const mx=Math.max(...rows.map(r=>r[2]),0.01);
   mountMarkup(o, `
     <div data-s="font-size:var(--fs-xl);font-weight:700;line-height:1.2">${g(j.expected_gbps)}
-      <span class="dim" data-s="font-size:var(--fs-md);font-weight:400">${t('bench.expected','expected max download, limited by')} <span class="warn">${esc(t('bench.bn.'+j.bottleneck,j.bottleneck))}</span></span></div>
+      <span class="dim" data-s="font-size:var(--fs-md);font-weight:400">${t('bench.expected','expected max download, limited by')} <span class="warn">${esc(benchBn(j.bottleneck,j.bottleneck))}</span></span></div>
     <div data-s="margin:8px 0 8px">${rows.map(([k,key,v])=>{
       const lim=key===j.bottleneck;
       const w=Math.max(100*v/mx,2.5);
@@ -332,7 +346,7 @@ export async function runBench(btn){ await busy(btn,t('busy.running','Running…
 export async function loadBenchHist(){
   try{
     const j=await api('bench_history');
-    const sel=document.getElementById('benchSched');
+    const sel=/** @type {HTMLSelectElement} */(document.getElementById('benchSched'));
     if(sel && document.activeElement!==sel) sel.value=String(j.interval||0);
     const h=(j.history||[]).slice(-10).reverse();
     const el=document.getElementById('benchHist');
@@ -349,7 +363,7 @@ export async function loadBenchHist(){
     const last=h[0];
     const lastLine=blurb&&blurb.dataset.ran?'':`<div class="benchlast">${last.error
       ? `<span class="bad">${esc(tErr(last.error))}</span>`
-      : `<b>${fmtRate(gbpsToMbps(last.expected_gbps))}</b> <span class="dim">${t('bench.expected','expected max download, limited by')}</span> <span class="warn">${esc(t('bench.bn.'+last.bottleneck,last.bottleneck||''))}</span>`
+      : `<b>${fmtRate(gbpsToMbps(last.expected_gbps))}</b> <span class="dim">${t('bench.expected','expected max download, limited by')}</span> <span class="warn">${esc(benchBn(last.bottleneck,last.bottleneck||''))}</span>`
     }<span class="dim"> · ${esc(whenOf(last))}</span></div>`;
     mountMarkup(el, lastLine+`<details class="benchmore"><summary>${t('bench.history','History')} <span class="dim">· ${esc(tn('bench.history.count',h.length,'{n} run','{n} runs'))}</span></summary><table><tbody>`+h.map(e=>{
         const when=whenOf(e);
@@ -362,7 +376,7 @@ export async function loadBenchHist(){
         // "different method" marker.
         const cn=e.network_conns?` (${t('bench.hist.conns','{n} conn',{n:e.network_conns})})`:'';
         return `<tr><td class="dim mono">${when} ${src}</td>
-          <td class="mono"><b>${fmtRate(gbpsToMbps(e.expected_gbps))}</b> <span class="warn">${e.bottleneck?'· '+esc(t('bench.bottleneck','bottleneck')+': '+t('bench.bn.'+e.bottleneck,e.bottleneck)):''}</span></td>
+          <td class="mono"><b>${fmtRate(gbpsToMbps(e.expected_gbps))}</b> <span class="warn">${e.bottleneck?'· '+esc(t('bench.bottleneck','bottleneck')+': '+benchBn(e.bottleneck,e.bottleneck)):''}</span></td>
           <td class="dim mono" title="${esc(e.network_host||'')}">net ${fmtRate(gbpsToMbps(e.network_gbps))}${esc(cn)} · cpu ${fmtRate(gbpsToMbps(e.compute_gbps))} · disk ${fmtRate(gbpsToMbps(e.disk_gbps))}</td></tr>`;
       }).join('')+'</tbody></table></details>');
   }catch(e){}

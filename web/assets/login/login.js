@@ -36,11 +36,11 @@ export function errText(code) {
   }
 }
 
-const f = document.getElementById('f');
+const f = /** @type {HTMLFormElement|null} */ (document.getElementById('f'));
 const e = document.getElementById('e');
-const go = document.getElementById('go');
-const u = document.getElementById('u');
-const p = document.getElementById('p');
+const go = /** @type {HTMLButtonElement|null} */ (document.getElementById('go'));
+const u = /** @type {HTMLInputElement|null} */ (document.getElementById('u'));
+const p = /** @type {HTMLInputElement|null} */ (document.getElementById('p'));
 
 if (f && e && go && u && p) {
   f.addEventListener('submit', async ev => {

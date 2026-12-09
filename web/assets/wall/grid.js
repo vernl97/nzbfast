@@ -172,7 +172,7 @@ export function render() {
   const wall = document.getElementById('wall');
   document.getElementById('count').textContent =
     st.wtotal ? tn('wall.count', st.wtotal, '{n} title', '{n} titles') : '';
-  document.getElementById('matchedOnly').checked = st.matchedOnly;
+  /** @type {HTMLInputElement} */ (document.getElementById('matchedOnly')).checked = st.matchedOnly;
   st.lastKind = null;
   if (!list.length) {
     let emptyBox;
@@ -395,7 +395,7 @@ export async function renderStrips() {
 
 export async function renderPeopleBar() {
   const bar = document.getElementById('peoplebar');
-  const q = document.getElementById('q').value.trim();
+  const q = /** @type {HTMLInputElement} */ (document.getElementById('q')).value.trim();
   if (q.length < 2) { bar.className = ''; bar.replaceChildren(); return; }
   const seq = ++st.peopleSeq;
   const j = await api('people_search', `&q=${encodeURIComponent(q)}`).catch(() => ({}));
@@ -476,7 +476,7 @@ export async function wallFetch(reset) {
   st.wloading = true;
   showSkeleton(seq);
   try {
-    const q = document.getElementById('q').value.trim();
+    const q = /** @type {HTMLInputElement} */ (document.getElementById('q')).value.trim();
     const offset = reset ? 0 : st.cards.length;
     const qs =
       `&cat=${encodeURIComponent(st.tab || 'all')}&q=${encodeURIComponent(q)}` +
@@ -558,9 +558,9 @@ export function maybeMore() {
 
 export function navPillName() {
   if (IDX_ON) return;
-  const pill = document.querySelector('.nav a[href="/wall"]');
+  const pill = /** @type {HTMLElement} */ (document.querySelector('.nav a[href="/wall"]'));
   if (!pill || !(IDX_COUNT || SPOT_ON)) return;
-  const lbl = pill.querySelector('[data-i18n="hdr.wall"],[data-i18n="hdr.find"]');
+  const lbl = /** @type {HTMLElement} */ (pill.querySelector('[data-i18n="hdr.wall"],[data-i18n="hdr.find"]'));
   if (lbl) {
     lbl.textContent = t('hdr.find', 'find');
     lbl.dataset.i18n = 'hdr.find';
@@ -571,7 +571,7 @@ export function navPillName() {
 
 export function idxOffPage() {
   if (IDX_ON || SPOT_ON) return;
-  const q = document.getElementById('q');
+  const q = /** @type {HTMLInputElement} */ (document.getElementById('q'));
   if (q) q.placeholder = phq(t('wall.q.ph.ext', 'Search your indexers…  ( / )'));
   if (!IDX_COUNT) {
     document.body.classList.add('nosearch');
@@ -586,7 +586,7 @@ export function idxOffPage() {
 
 export function showUnmatched() {
   st.matchedOnly = false;
-  document.getElementById('matchedOnly').checked = false;
+  /** @type {HTMLInputElement} */ (document.getElementById('matchedOnly')).checked = false;
   localStorage.nzbfastWallMatched = 'off';
   viewBadge();
   wallFetch(true);

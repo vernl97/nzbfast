@@ -1,12 +1,19 @@
 // Dashboard module: diagnostics.js (split from the oversized dashboard modules)
 // Source modules: servers-diag.js
-import { note } from '../shared/sound.js';
-import { fmtBytes, fmtClock, fmtEta, live, pollIdxStats, tick } from './charts.js';
-import { api, busy, esc, key, mustOk, num, setHtml, t, tErr, tn } from './core.js';
+import { fmtBytes, fmtClock, fmtEta, pollIdxStats, tick } from './charts.js';
+import { api, busy, esc, mustOk, num, setHtml, t, tErr, tn } from './core.js';
 import { IDX_ON, LOCALE } from './env.js';
-import { lane } from './queue.js';
 import { escA, setCfg } from './settings.js';
-import { announce, say, toast } from './upload.js';
+import { toast } from './upload.js';
+
+// The page's form controls are looked up by id and read through the
+// element type their markup assigns. `||{}` keeps the old "missing id
+// reads as an unticked/unset control" behaviour at every call site.
+/** @param {string} id @returns {HTMLInputElement} */
+function inputEl(id){ return /** @type {HTMLInputElement} */(document.getElementById(id)||{}); }
+
+/** @param {string} id @returns {HTMLSelectElement} */
+function selectEl(id){ return /** @type {HTMLSelectElement} */(document.getElementById(id)||{}); }
 
 export async function refreshAllMeta(btn){ await busy(btn,t('busy.clearing','Clearing…'), async()=>{
   const j=await api('wall_refresh','&value=all');
@@ -41,12 +48,12 @@ export async function wipeIndex(btn){
 // rather than hidden, so the reason the card looks inert is visible.
 
 export function predbToggles(){
-  const on=(document.getElementById('s_predb_enabled')||{}).checked;
-  document.querySelectorAll('.predb-sub input').forEach(el=>{ el.disabled=!on; });
+  const on=inputEl('s_predb_enabled').checked;
+  /** @type {NodeListOf<HTMLInputElement>} */(document.querySelectorAll('.predb-sub input')).forEach(el=>{ el.disabled=!on; });
   // Correlation gates its own children, NOT on the feed switch: the
   // imported history matches fine with the live connection off.
-  const corr=(document.getElementById('s_predb_corr_enabled')||{}).checked;
-  document.querySelectorAll('.corr-sub input,.corr-sub select,.corr-sub button').forEach(el=>{ el.disabled=!corr; });
+  const corr=inputEl('s_predb_corr_enabled').checked;
+  /** @type {NodeListOf<HTMLInputElement|HTMLSelectElement|HTMLButtonElement>} */(document.querySelectorAll('.corr-sub input,.corr-sub select,.corr-sub button')).forEach(el=>{ el.disabled=!corr; });
 }
 
 // A feed that has quietly stopped working looks exactly like one with
@@ -140,9 +147,9 @@ export async function refreshPredbCorr(){
       ? t('predb.seed.running','importing: {msg}',{msg:esc(s.seed_status||'…')})
       : (s.seed_status?esc(s.seed_status):'');
     setHtml('predbSeedState', [line,seed].filter(Boolean).join('<br>'));
-    const btn=document.getElementById('predbSeedBtn');
+    const btn=/** @type {HTMLButtonElement|null} */(document.getElementById('predbSeedBtn'));
     if(btn) btn.disabled=s.seed_running===true
-      || !(document.getElementById('s_predb_corr_enabled')||{}).checked;
+      || !inputEl('s_predb_corr_enabled').checked;
   }catch(e){}
 }
 
@@ -231,7 +238,7 @@ export const SB_CAT_BOXES=[['movies','s_sb_c_movies'],['tv','s_sb_c_tv'],
 // is the same thing said the safe way.
 
 export function saveScoreboardCats(src){
-  const on=SB_CAT_BOXES.filter(([,id])=>(document.getElementById(id)||{}).checked);
+  const on=SB_CAT_BOXES.filter(([,id])=>inputEl(id).checked);
   if(!on.length){
     if(src) src.checked=true;
     toast(t('toast.sbcatone','Keep at least one category ticked, or turn the scoreboard off.'), true);
@@ -248,25 +255,25 @@ export function saveScoreboardCats(src){
 
 export function sbCatCost(){
   const el=document.getElementById('sbCatCost'); if(!el) return;
-  const n=SB_CAT_BOXES.filter(([,id])=>(document.getElementById(id)||{}).checked).length;
+  const n=SB_CAT_BOXES.filter(([,id])=>inputEl(id).checked).length;
   const parts=[tn('sb.perday',n,'{n} request a day','{n} requests a day')];
   // The spot-check spends metered NZB downloads on top of the searches,
   // so a cost line that left it out would be understating the day.
-  if((document.getElementById('s_scoreboard_calibrate')||{}).checked)
+  if(inputEl('s_scoreboard_calibrate').checked)
     parts.push(t('sb.perday.cal','plus up to {n} downloads for the spot-check',{n:5}));
   setHtml(el, parts.join(', '));
 }
 
 export function sbToggles(){
-  const on=(document.getElementById('s_scoreboard_enabled')||{}).checked;
-  document.querySelectorAll('.sb-sub input,.sb-sub select').forEach(el=>{ el.disabled=!on; });
+  const on=inputEl('s_scoreboard_enabled').checked;
+  /** @type {NodeListOf<HTMLInputElement|HTMLSelectElement>} */(document.querySelectorAll('.sb-sub input,.sb-sub select')).forEach(el=>{ el.disabled=!on; });
   sbCatCost();
   // With an account picked from the list, the manual address and key
   // boxes are not in use - greyed so nobody edits a field that does
   // nothing, exactly like the whole block when the switch is off.
-  const src=(document.getElementById('s_scoreboard_source')||{}).value;
+  const src=selectEl('s_scoreboard_source').value;
   if(on&&src) ['s_scoreboard_url','s_scoreboard_key'].forEach(id=>{
-    const el=document.getElementById(id); if(el) el.disabled=true;
+    const el=/** @type {HTMLInputElement|null} */(document.getElementById(id)); if(el) el.disabled=true;
   });
 }
 
@@ -402,8 +409,8 @@ export async function clearSearchLog(btn){
 // that ships off, so nothing is ever removed until someone asks for it.
 
 export function evictToggles(){
-  const on=(document.getElementById('s_index_evict')||{}).checked;
-  document.querySelectorAll('.evict-sub input,.evict-sub select,.evict-sub button')
+  const on=inputEl('s_index_evict').checked;
+  /** @type {NodeListOf<HTMLInputElement|HTMLSelectElement|HTMLButtonElement>} */(document.querySelectorAll('.evict-sub input,.evict-sub select,.evict-sub button'))
     .forEach(el=>{ el.disabled=!on; });
 }
 
@@ -421,7 +428,7 @@ export const EVICT_KIND_BOXES=[['movie','s_evict_k_movie'],['tv','s_evict_k_tv']
 
 export function saveEvictKinds(src){
   const boxes=EVICT_KIND_BOXES;
-  const on=boxes.filter(([,id])=>(document.getElementById(id)||{}).checked);
+  const on=boxes.filter(([,id])=>inputEl(id).checked);
   if(!on.length){
     if(src) src.checked=true;
     toast(t('toast.kindsone','Keep at least one kind ticked, or turn the delete switch off.'), true);
@@ -453,6 +460,9 @@ export function dbCapText(v){
 // would deny the disk space actually in use. So show the file, and name
 // the gap whenever there is one.
 
+// One retry chain for the cold-stats readout, shared by every caller.
+let dbColdT=0;
+
 export async function refreshDbState(){
   if(!IDX_ON) return;   // the Database card is hidden with the indexer off
   const el=document.getElementById('dbState'); if(!el) return;
@@ -464,8 +474,8 @@ export async function refreshDbState(){
     const cold=!!s.stats_cold;
     // Debounced: several sites call this on card open, and each cold
     // answer must extend one retry chain, not start its own.
-    clearTimeout(refreshDbState.coldT);
-    if(cold) refreshDbState.coldT=setTimeout(refreshDbState, 2000);
+    clearTimeout(dbColdT);
+    if(cold) dbColdT=setTimeout(refreshDbState, 2000);
     const used=cold?NaN:+s.db_bytes;
     const live=cold?NaN:+s.live_bytes;
     const cap=dbCapText(dbCapOf(s));
@@ -542,7 +552,7 @@ export function shrinkShortfall(j){
 // the index to grow into it.
 
 export async function evictNow(btn){
-  const cap=(document.getElementById('s_index_max_bytes')||{}).value.trim();
+  const cap=inputEl('s_index_max_bytes').value.trim();
   if(!cap||cap==='0'){ toast(t('toast.needcap','Set a size limit first.'), true); return; }
   if(!confirm(t('confirm.evictnow','Delete indexed releases now, until the index is under {size}?\n\nThey are gone from the index: only a later scan can find them again. This cannot be undone.',{size:cap}))) return;
   await busy(btn,t('busy.deleting','Deleting…'), async()=>{
@@ -565,7 +575,7 @@ export async function evictNow(btn){
 // not promise otherwise.
 
 export async function shrinkIndex(btn){
-  const to=(document.getElementById('s_shrink_to')||{}).value.trim();
+  const to=inputEl('s_shrink_to').value.trim();
   if(!to||to==='0'){ toast(t('toast.needsize','Type a size to shrink to, e.g. 10G.'), true); return; }
   if(!confirm(t('confirm.shrink','Delete indexed releases until the index is under {size}?\n\nThey are gone from the index: only a later scan can find them again. This cannot be undone.',{size:to}))) return;
   await busy(btn,t('busy.shrinking','Shrinking…'), async()=>{
@@ -587,8 +597,8 @@ export async function shrinkIndex(btn){
 // the controls above it, not an event.
 
 export async function previewEvict(btn){
-  const to=(document.getElementById('s_shrink_to')||{}).value.trim();
-  const cap=(document.getElementById('s_index_max_bytes')||{}).value.trim();
+  const to=inputEl('s_shrink_to').value.trim();
+  const cap=inputEl('s_index_max_bytes').value.trim();
   if(!to&&(!cap||cap==='0')){ toast(t('toast.needcappv','Set a size limit, or type a size in the Shrink box, to preview against.'), true); return; }
   const out=document.getElementById('evictPreviewOut');
   await busy(btn,t('busy.counting','Counting…'), async()=>{
@@ -642,7 +652,7 @@ export let HEAL={};
 // else at all.
 
 export async function healCheck(btn){
-  const dir=(document.getElementById('healDir')||{}).value.trim();
+  const dir=inputEl('healDir').value.trim();
   if(!dir){ toast(t('toast.needdir','Type or pick a folder to check.'), true); return; }
   await busy(btn,t('busy.checking','Checking…'), async()=>{
     const j=await api('heal_offer',`&value=${encodeURIComponent(dir)}`);

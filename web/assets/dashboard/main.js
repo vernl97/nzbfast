@@ -18,12 +18,14 @@ import { init_boot } from './boot.js';
 import { installSync } from './layout.js';
 
 // Hydrate [data-hide] markers into CSSOM display:none before first render
-document.querySelectorAll('[data-hide]').forEach(node => {
+/** @type {NodeListOf<HTMLElement>} */
+const hiddenNodes = document.querySelectorAll('[data-hide]');
+hiddenNodes.forEach(node => {
   node.style.display = 'none';
   node.removeAttribute('data-hide');
 });
 initSoundHooks();
-window.installSync = installSync;
+Object.assign(window, { installSync });
 init_events();
 init_env();
 init_core();

@@ -1,11 +1,10 @@
 // Dashboard module: modals (auto-modularized from web/dashboard.html)
 import { appendMarkup, mountMarkup } from '../shared/dom.js';
-import { note } from '../shared/sound.js';
 import { _set_kbdFocusId, hBulkDelete, hSel, kbdFocusId, qBulkDelete, qSel, selAnchor, selAnnounce, selIds, updateSelBar } from './queue-actions.js';
 import { refreshWatchStatus } from './watchlist.js';
 import { svgIc } from './appearance.js';
-import { fit, fmtEta, live, pollIdxStats, tick } from './charts.js';
-import { PC, actArgs, api, busy, css, esc, fmtRate, gbpsToMbps, key, keyCancel, lastQ, mustOk, num, paused, reportRefusal, rowHost, rowOrder, setHtml, t, tErr, tn, togglePause, unit } from './core.js';
+import { fit, fmtEta, pollIdxStats, tick } from './charts.js';
+import { PC, actArgs, api, busy, css, esc, fmtRate, gbpsToMbps, keyCancel, lastQ, mustOk, num, paused, reportRefusal, rowHost, rowOrder, setHtml, t, tErr, tn, togglePause, unit } from './core.js';
 import { LOCALE } from './env.js';
 import { inSettings } from './ladder.js';
 import { adCancel, announce, nzbModalClose, toast, updVersion } from './upload.js';
@@ -13,8 +12,9 @@ import { LAYOUT_MODE, cardLabel, denseFull, dismissLayoutTip, layoutPrefs, moveC
 import { pvClose } from './preview.js';
 import { escA, loadSettings, setCfg } from './settings.js';
        // row j/k parked on - refocused after a re-render
+/** @returns {HTMLTableRowElement[]} */
 export function shortcutRows(){
-  return [...document.querySelectorAll('#queue tbody tr.qrow, #hist tbody tr.item')];
+  return /** @type {HTMLTableRowElement[]} */ ([...document.querySelectorAll('#queue tbody tr.qrow, #hist tbody tr.item')]);
 }
 
 // A 1 Hz tbody re-render replaces the row the keyboard was standing on;
@@ -28,16 +28,16 @@ export function restoreKbdFocus(){
 
 export function kbdMove(dir){
   const rows=shortcutRows(); if(!rows.length) return;
-  const cur=document.activeElement&&document.activeElement.closest
-    ? document.activeElement.closest('#queue tbody tr.qrow, #hist tbody tr.item'):null;
+  const cur=/** @type {HTMLTableRowElement|null} */ (document.activeElement&&document.activeElement.closest
+    ? document.activeElement.closest('#queue tbody tr.qrow, #hist tbody tr.item'):null);
   let i=rows.indexOf(cur);
   i = i<0 ? (dir>0?0:rows.length-1) : Math.min(rows.length-1,Math.max(0,i+dir));
   rows[i].focus(); _set_kbdFocusId(rows[i].dataset.id);
 }
 
 export function kbdToggleSel(){
-  const cur=document.activeElement&&document.activeElement.closest
-    ? document.activeElement.closest('#queue tbody tr.qrow, #hist tbody tr.item'):null;
+  const cur=/** @type {HTMLElement|null} */ (document.activeElement&&document.activeElement.closest
+    ? document.activeElement.closest('#queue tbody tr.qrow, #hist tbody tr.item'):null);
   if(!cur) return;
   const list=cur.classList.contains('qrow')?'q':'h';
   const s=selIds(list), id=cur.dataset.id, on=!s.has(id);
@@ -148,19 +148,19 @@ export async function fsGo(path){
     // Keep whatever navigation the daemon could still offer, and show the
     // reason in the list pane instead of only a transient toast.
     fsCtx.path=(j&&j.path)||fsCtx.path; fsCtx.parent=(j&&j.parent)||null;
-    document.getElementById('fspath').value=(j&&j.path)||path||'';
-    document.getElementById('fsup').disabled=!(j&&j.parent);
+    /** @type {HTMLInputElement} */ (document.getElementById('fspath')).value=(j&&j.path)||path||'';
+    /** @type {HTMLButtonElement} */ (document.getElementById('fsup')).disabled=!(j&&j.parent);
     // The shown folder does not exist - "Choose this folder" would save a
     // path downloads can never write to. Navigation re-enables it.
-    document.getElementById('fschoose').disabled=true;
+    /** @type {HTMLButtonElement} */ (document.getElementById('fschoose')).disabled=true;
     const w=document.getElementById('fswrite'); w.textContent=''; w.className='';
     mountMarkup(document.getElementById('fslist'), `<div class="warn u-p-12px">${esc(tErr(j&&j.error)||t('toast.dirfail','Could not open that folder.'))}</div>`);
     return;
   }
   fsCtx.path=j.path; fsCtx.parent=j.parent;
-  document.getElementById('fspath').value=j.path;
-  document.getElementById('fsup').disabled=!j.parent;
-  document.getElementById('fschoose').disabled=false;
+  /** @type {HTMLInputElement} */ (document.getElementById('fspath')).value=j.path;
+  /** @type {HTMLButtonElement} */ (document.getElementById('fsup')).disabled=!j.parent;
+  /** @type {HTMLButtonElement} */ (document.getElementById('fschoose')).disabled=false;
   // The daemon fell back to a readable folder because the one we asked for
   // is gone (an unmounted drive, a stale config) - say so once.
   if(j.note) toast(j.note);
@@ -240,6 +240,26 @@ export const GB_CATS=['all','_new','movies','tv','music','books','comics','games
 export const GB_CAT_EN={all:'All',movies:'Movies',tv:'TV',music:'Music',books:'Books',comics:'Comics',
   games:'Games',software:'Software',anime:'Anime',sports:'Sports & motors',adult:'Adult',other:'Other'};
 
+// Literal full-key t() calls, one per category, read at render time. The
+// keys used to be assembled (`grp.cat.`+c), which i18n's extractor cannot
+// see; keeping the English defaults here in step with GB_CAT_EN means a
+// chip renders the same words whether the catalogue has the locale or not.
+const GB_CAT_LABEL={
+  all:()=>t('grp.cat.all','All'),
+  _new:()=>t('grp.chip.new','Newly added'),
+  movies:()=>t('grp.cat.movies','Movies'),
+  tv:()=>t('grp.cat.tv','TV'),
+  music:()=>t('grp.cat.music','Music'),
+  books:()=>t('grp.cat.books','Books'),
+  comics:()=>t('grp.cat.comics','Comics'),
+  games:()=>t('grp.cat.games','Games'),
+  software:()=>t('grp.cat.software','Software'),
+  anime:()=>t('grp.cat.anime','Anime'),
+  sports:()=>t('grp.cat.sports','Sports & motors'),
+  adult:()=>t('grp.cat.adult','Adult'),
+  other:()=>t('grp.cat.other','Other'),
+};
+
 // '_new' is a filter chip, not a server category: first_seen within 30
 // days (daily refetches diff the server's list, so newly created groups
 // surface here and via the remembered-search notices below).
@@ -248,7 +268,7 @@ export let gbSt={cat:'all',offset:0,total:0,timer:null,poll:null,
   // column headers so the two never disagree.
   sortKey:'posts',dir:'desc',detPoll:null};
 
-export function gbCatLabel(c){ return c==='_new'?t('grp.chip.new','Newly added'):t('grp.cat.'+c, GB_CAT_EN[c]||c); }
+export function gbCatLabel(c){ const f=GB_CAT_LABEL[c]; return f?f():(GB_CAT_EN[c]||c); }
 
 // Remembered searches (browser-local): every text you search here is
 // kept (deduped, capped) and re-checked against the newly-added set on
@@ -280,7 +300,7 @@ export async function gbNotices(){
 }
 
 export function gbJump(q){
-  document.getElementById('gbq').value=q;
+  /** @type {HTMLInputElement} */ (document.getElementById('gbq')).value=q;
   gbCat('_new');
 }
 
@@ -298,7 +318,7 @@ export function gbClose(){ document.getElementById('gbov').classList.remove('on'
   clearTimeout(gbSt.poll); gbSt.poll=null; }
 
 export function gbCat(c){ gbSt.cat=c;
-  document.querySelectorAll('.gbcat').forEach(b=>b.classList.toggle('on',b.dataset.c===c));
+  /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.gbcat')]).forEach(b=>b.classList.toggle('on',b.dataset.c===c));
   gbLoad(0); }
 
 export function gbTyped(){ clearTimeout(gbSt.timer); gbSt.timer=setTimeout(()=>gbLoad(0),250); }
@@ -310,7 +330,8 @@ export const gbFmt=n=>new Intl.NumberFormat(gbLang(),
 
 export const gbNum=n=>new Intl.NumberFormat(gbLang()).format(n);
 
-export function gbSubs(){ return ((document.getElementById('s_index_groups')||{}).value||'')
+export function gbSubs(){ const el=/** @type {HTMLInputElement|null} */ (document.getElementById('s_index_groups'));
+  return ((el&&el.value)||'')
   .split(',').map(s=>s.trim()).filter(Boolean); }
 
 export function gbAgo(secs){
@@ -411,7 +432,7 @@ export function gbSortBy(s){
   if(gbSt.sortKey===s) gbSt.dir=gbSt.dir==='desc'?'asc':'desc';
   else { gbSt.sortKey=s; gbSt.dir='desc'; }
   // Keep the select in step when the click maps onto one of its options.
-  const sel=document.getElementById('gbsort');
+  const sel=/** @type {HTMLSelectElement} */ (document.getElementById('gbsort'));
   const want=s==='posts'?(gbSt.dir==='desc'?'posts':'posts_asc'):s;
   if([...sel.options].some(o=>o.value===want)) sel.value=want;
   gbLoad(0);
@@ -506,9 +527,9 @@ export async function gbResample(name,btn){
 // the bulk-add act on exactly the same set (a mismatch there would add
 // groups the user never saw).
 export function gbQS(){
-  const q=document.getElementById('gbq').value.trim();
-  const ck=id=>(document.getElementById(id)||{}).checked;
-  const val=id=>((document.getElementById(id)||{}).value||'');
+  const q=/** @type {HTMLInputElement} */ (document.getElementById('gbq')).value.trim();
+  const ck=id=>/** @type {HTMLInputElement|null} */ (document.getElementById(id))?.checked;
+  const val=id=>{ const e=/** @type {HTMLInputElement|null} */ (document.getElementById(id)); return (e&&e.value)||''; };
   const cat=(gbSt.cat==='all'||gbSt.cat==='_new')?'':gbSt.cat;
   return `&q=${encodeURIComponent(q)}${gbSt.cat==='_new'?'&new=1':''}&cat=${cat}`
     +(ck('gbBin')?'&bin=1':'')+(ck('gbBig')?'&minposts=1000':'')+(ck('gbMine')?'&sub=1':'')
@@ -519,8 +540,8 @@ export function gbQS(){
 export async function gbLoad(offset){
   clearTimeout(gbSt.poll); gbSt.poll=null;
   gbSt.offset=offset;
-  const q=document.getElementById('gbq').value.trim();
-  const sv=document.getElementById('gbsort').value;
+  const q=/** @type {HTMLInputElement} */ (document.getElementById('gbq')).value.trim();
+  const sv=/** @type {HTMLSelectElement} */ (document.getElementById('gbsort')).value;
   // The select carries direction inside its value for the two orderings
   // that read better as a pair ("most posts" / "fewest posts"); the rest
   // take their direction from the column header state.
@@ -553,7 +574,9 @@ export async function gbLoad(offset){
     ? `<div data-s="padding:8px;text-align:center"><button class="ghost" data-act="group-load-more" data-args="${actArgs(offset+(j.groups||[]).length)}">${t('grp.more','Show more')}</button></div>`:'';
   // The content and "still active" filters can only see groups we have
   // profiled, so a short list needs explaining or it reads as a bug.
-  const filtered=(document.getElementById('gbKind')||{}).value||(document.getElementById('gbLive')||{}).checked;
+  const kindEl=/** @type {HTMLSelectElement|null} */ (document.getElementById('gbKind'));
+  const liveEl=/** @type {HTMLInputElement|null} */ (document.getElementById('gbLive'));
+  const filtered=(kindEl&&kindEl.value)||(liveEl&&liveEl.checked);
   const none=filtered
     ? `<div class="dim u-p-18px">${t('grp.none.unprofiled',
         'No matches among the {n} groups profiled so far. These filters only see groups whose posts we have looked at, and more are profiled in the background while the app is idle.',
@@ -577,7 +600,7 @@ export async function gbToggle(btn){
   let subs=gbSubs();
   const adding=!subs.includes(name);
   subs=adding?subs.concat([name]):subs.filter(g=>g!==name);
-  const el=document.getElementById('s_index_groups');
+  const el=/** @type {HTMLInputElement|null} */ (document.getElementById('s_index_groups'));
   if(el) el.value=subs.join(', ');
   if(await setCfg('index_groups',subs.join(', '))){
     btn.classList.toggle('ghost',!adding);
@@ -604,7 +627,7 @@ export async function gbAddMatching(btn){
   // nothing trustworthy to put back and no undo is offered - writing a
   // guessed-at empty string over someone's scan list would be the
   // irreversible silent action this whole exercise exists to avoid.
-  const el=document.getElementById('s_index_groups');
+  const el=/** @type {HTMLInputElement|null} */ (document.getElementById('s_index_groups'));
   const before=el?gbSubs().join(', '):null;
   await busy(btn,t('busy.saving','Saving…'), async()=>{
     const j=await api('groups_add_matching',gbQS());
@@ -615,7 +638,7 @@ export async function gbAddMatching(btn){
     const undo=(before===null||!j.added) ? null : {
       label:t('toast.undo','Undo'),
       fn:async()=>{
-        const e2=document.getElementById('s_index_groups');
+        const e2=/** @type {HTMLInputElement|null} */ (document.getElementById('s_index_groups'));
         if(e2) e2.value=before;
         // setCfg reloads Settings and toasts "Saved." itself; this line
         // lands after it and is the one the user needs to read.
@@ -760,7 +783,7 @@ export function askText(opt){
       d.className='askline'; d.textContent=line;
       box.appendChild(d);
     }
-    const inp=document.getElementById('askin');
+    const inp=/** @type {HTMLInputElement} */ (document.getElementById('askin'));
     inp.type=opt.password?'password':'text';
     inp.value=opt.value||'';
     const dl=document.getElementById('askopts');
@@ -786,12 +809,12 @@ export function askSettle(v){
   // Blanked on the way out, for the archive-password caller: a secret
   // left in the DOM outlives the dialog it was typed into, and the next
   // question would open showing it.
-  document.getElementById('askin').value='';
+  /** @type {HTMLInputElement} */ (document.getElementById('askin')).value='';
   c.resolve(v);
   return true;
 }
 
-export function askOk(){ askSettle(document.getElementById('askin').value); }
+export function askOk(){ askSettle(/** @type {HTMLInputElement} */ (document.getElementById('askin')).value); }
 
 export function askCancel(){ return askSettle(null); }
 
@@ -908,9 +931,9 @@ export function menuKey(e){
   // :not([disabled]) - the card menu greys out Move up on the first card
   // and Move down on the last, and focus() on a disabled button does
   // nothing at all, so walking onto one is a dead arrow key.
-  const items=[...m.querySelectorAll('button:not([disabled])')];
+  const items=/** @type {HTMLButtonElement[]} */ ([...m.querySelectorAll('button:not([disabled])')]);
   if(!items.length) return;
-  const i=items.indexOf(document.activeElement);
+  const i=items.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
     e.preventDefault();
     const n=e.key==='ArrowDown' ? (i+1)%items.length : (i<=0?items.length-1:i-1);
@@ -995,7 +1018,7 @@ export function histMenu(e, id, failed){
   placeMenu(m, e, btn);
   // Only take focus when the keyboard opened it - a right-click should
   // not move the caret out from under a mouse user.
-  if(btn){ menuOpener=btn; m.querySelector('button:not([disabled])').focus(); }
+  if(btn){ menuOpener=btn; /** @type {HTMLElement} */ (m.querySelector('button:not([disabled])')).focus(); }
   return false;
 }
 
@@ -1039,7 +1062,7 @@ export function qRowMenu(e, id, canForce, canUp, canDown, isActive){
   m.addEventListener('keydown', menuKey);
   const btn=e.detail===0 ? (e.target.closest&&e.target.closest('button')) : null;
   placeMenu(m, e, btn);
-  if(btn){ menuOpener=btn; m.querySelector('button:not([disabled])')?.focus(); }
+  if(btn){ menuOpener=btn; /** @type {HTMLElement|null} */ (m.querySelector('button:not([disabled])'))?.focus(); }
   return false;
 }
 
@@ -1061,7 +1084,7 @@ export function qPrioMenu(e, id){
   m.style.left=Math.max(8,Math.min(x, vw-m.offsetWidth-8))+'px';
   m.style.top=Math.max(8,Math.min(y, vh-m.offsetHeight-8))+'px';
   if(e.detail===0 || menuOpener){
-    (m.querySelector('[aria-checked="true"]') || m.querySelector('button:not([disabled])'))?.focus();
+    /** @type {HTMLElement|null} */ (m.querySelector('[aria-checked="true"]') || m.querySelector('button:not([disabled])'))?.focus();
   }
 }
 
@@ -1159,7 +1182,7 @@ export function cardMenu(e, id, anchor){
   // Focus only on the keyboard path, and only onto something that can
   // take it back afterwards: a right-click must not move the caret out
   // from under a mouse user, and a heading is not focusable.
-  if(anchor){ menuOpener=anchor; m.querySelector('button:not([disabled])').focus(); }
+  if(anchor){ menuOpener=anchor; /** @type {HTMLElement} */ (m.querySelector('button:not([disabled])')).focus(); }
   return false;
 }
 
@@ -1185,8 +1208,9 @@ export function cardMove(id, dir){
 //     arrow handler to reach even once focused.
 // Checked at menu-build time AND at action time, from one place, so the
 // item offered and the action taken can never disagree.
+/** @returns {HTMLElement|null} */
 export function cardGrip(id){
-  const g=document.querySelector('.cardgrip[data-card="'+id+'"]');
+  const g=/** @type {HTMLElement|null} */ (document.querySelector('.cardgrip[data-card="'+id+'"]'));
   return (g && g.dataset.wired && g.offsetParent) ? g : null;
 }
 
@@ -1226,7 +1250,7 @@ export const LOG_INDEX_TAGS=new Set(['index','indexer','scan','probe7z','spots',
 export let logLines=[], logCapturing=true;
 
 export function logFiltered(){
-  const v=(document.getElementById('logView')||{}).value||'all';
+  const v=/** @type {HTMLSelectElement|null} */ (document.getElementById('logView'))?.value||'all';
   if(v==='all') return logLines;
   return logLines.filter(l=>{
     // First bracketed token = the tag (the prefix precedes any brackets
@@ -1257,7 +1281,7 @@ export async function refreshLog(btn){
   const j=await api('log','&value=400');
   logLines=j.lines||[]; logCapturing=j.capturing!==false;
   renderLog(!!btn);
-  document.getElementById('logBox').open=true;
+  /** @type {HTMLDetailsElement} */ (document.getElementById('logBox')).open=true;
 }
 
 // Export what the view SHOWS. The point of the filter is that a user can
@@ -1268,7 +1292,7 @@ export async function exportLog(){
   if(!logLines.length) await refreshLog();
   const ls=logFiltered();
   if(!ls.length){ renderLog(); return; }
-  const v=(document.getElementById('logView')||{}).value||'all';
+  const v=/** @type {HTMLSelectElement|null} */ (document.getElementById('logView'))?.value||'all';
   const stamp=new Date().toISOString().slice(0,19).replace(/[T:]/g,'-');
   const url=URL.createObjectURL(new Blob([ls.join('\n')+'\n'],{type:'text/plain'}));
   const a=document.createElement('a');
@@ -1371,15 +1395,26 @@ export function renderBlocks(blocks){
 // daemon's label is the fallback for a bucket this map has not learned
 // about yet, which is the only thing an eighth bucket could safely do.
 //
-// The keys are computed (`pq.age.b`+key), so they cannot be scraped
-// from here: they are declared in web/i18n/extract.js's dynamic-key
-// family block, beside shape.* and unit.*, which is the documented
-// route for exactly this shape.
+// Literal full-key t() calls at render time, one per daemon bucket. The
+// keys used to be assembled (`pq.age.b`+key), which the i18n extractor
+// cannot scrape; the English defaults stay AGE_EN's values so a bucket
+// reads the same whether the catalogue has the locale or not.
 export const AGE_EN={'0':'0-1d','1':'1-7d','2':'7-30d','3':'30-90d','4':'90-365d','5':'1-3y','6':'3y+'};
+
+const AGE_LABEL={
+  '0':()=>t('pq.age.b0','0-1d'),
+  '1':()=>t('pq.age.b1','1-7d'),
+  '2':()=>t('pq.age.b2','7-30d'),
+  '3':()=>t('pq.age.b3','30-90d'),
+  '4':()=>t('pq.age.b4','90-365d'),
+  '5':()=>t('pq.age.b5','1-3y'),
+  '6':()=>t('pq.age.b6','3y+'),
+};
 
 export function ageLabel(key, fallback){
   if(key==='?') return t('pq.age.unknown','undated');
-  return AGE_EN[key]?t('pq.age.b'+key, AGE_EN[key]):(fallback||key);
+  const f=AGE_LABEL[key];
+  return f?f():(fallback||key);
 }
 
 // The fault the alert line is showing now, so × can remember exactly it.
@@ -1409,7 +1444,7 @@ export function dismissSysNote(btn, key, val){
 export function openQualityDetails(){
   const d=document.getElementById('qualCard');
   if(!d) return;
-  d.open=true;
+  /** @type {HTMLDetailsElement} */ (d).open=true;
   d.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 
@@ -1688,10 +1723,10 @@ export function startLadderLive(){
   if(pt) pt.textContent=t('ladder.ph.first','opening the first connections…');
   const pe=document.getElementById('lphaseEl');
   if(pe) pe.textContent='';
-  const cv=document.getElementById('ladderChart');
+  const cv=/** @type {HTMLCanvasElement|null} */ (document.getElementById('ladderChart'));
   if(cv){ const c=cv.getContext('2d'); c.clearRect(0,0,cv.width,cv.height); }
   document.getElementById('ladderLive').style.display='';
-  const cb=document.getElementById('ladderCancel');
+  const cb=/** @type {HTMLButtonElement|null} */ (document.getElementById('ladderCancel'));
   if(cb){ cb.style.display=''; cb.disabled=false; cb.textContent=t('ladder.cancel','Cancel'); }
   ladderPoll=setInterval(pollLadderLive, 900);
   pollLadderLive();
@@ -1902,7 +1937,7 @@ addEventListener('focus', ()=>{ kbdQuietUntil=Date.now()+KBD_COOLOFF_MS; });
 
 addEventListener('keydown', e=>{
   if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey) return;
-  const el=e.target;
+  const el=/** @type {HTMLElement|null} */ (e.target);
   // Never inside a field or on a control: Space belongs to the button
   // under focus, letters belong to the text being typed.
   if(el&&(el.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName))) return;

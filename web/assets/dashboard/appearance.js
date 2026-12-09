@@ -3,10 +3,10 @@ import { authHeaders } from '../shared/auth.js';
 import { applySafeCssDecl, mountMarkup } from '../shared/dom.js';
 import { drawerFooter } from './queue-actions.js';
 import { slotLabel } from './watchlist.js';
-import { fmtBytes, fmtEta, fmtMB, fmtSize, live } from './charts.js';
+import { fmtBytes, fmtEta, fmtMB, fmtSize } from './charts.js';
 import { actArgs, api, applyMotion, busy, clearCssCache, css, esc, fetchFail, isTail, jobBase, key, lastStats, refreshPalette, rowKeys, setHtml, t, tErr, tStatus } from './core.js';
 import { renderQueue, whyslowBlock } from './indexer-logs.js';
-import { previewMode, say, toast } from './upload.js';
+import { previewMode, toast } from './upload.js';
 import { applyDensity, layoutPrefs, redrawCanvases, renderCardMgr, speedPos } from './layout.js';
 import { modalOpen } from './modals.js';
 import { altOfferBlock, altSwitchBlock } from './history.js';
@@ -152,7 +152,8 @@ export function setTheme(v){
 // the manuals); this is the one call site on this page's side, wrapped so
 // an older cached tokens block cannot throw here.
 export function syncThemeColor(){
-  try{ if(window.nzbfastSyncThemeColor) window.nzbfastSyncThemeColor(); }catch(_){}
+  const w=/** @type {Window & {nzbfastSyncThemeColor?: () => void}} */(window);
+  try{ if(w.nzbfastSyncThemeColor) w.nzbfastSyncThemeColor(); }catch(_){}
 }
 
 // "Auto" follows the OS through a prefers-color-scheme media query, which
@@ -175,7 +176,7 @@ export function setAccent(v){
     r.style.setProperty('--user-acc',v); r.setAttribute('data-accent','1');
     localStorage.setItem('nzbfastAccent',v);
   }
-  const el=document.getElementById('s_accent');
+  const el=/** @type {HTMLInputElement} */(document.getElementById('s_accent'));
   if(el&&v) el.value=v;
   // The accent can be one of the identity tokens' source, so the charts'
   // palette moves with it too.
@@ -192,7 +193,7 @@ export function setFontScale(v){
   else document.documentElement.style.setProperty('--ui-zoom',(n/100).toFixed(2));
   if(n===100) localStorage.removeItem('nzbfastFontScale');
   else localStorage.setItem('nzbfastFontScale',(n/100).toFixed(2));
-  const s=document.getElementById('s_fontscale'); if(s) s.value=n;
+  const s=/** @type {HTMLInputElement} */(document.getElementById('s_fontscale')); if(s) s.value=String(n);
   const p=document.getElementById('fontPct'); if(p) p.textContent=n+'%';
 }
 
@@ -294,14 +295,17 @@ export function paletteSwatch(){
 // Reflect what is stored, so the card always shows the truth.
 export function loadLookControls(){
   const g=id=>document.getElementById(id);
-  if(g('s_density')) g('s_density').value=localStorage.nzbfastDensity==='spacious'?'spacious':'comfortable';
-  if(g('s_speedpos')) g('s_speedpos').value=speedPos();
-  if(g('s_fillgaps')) g('s_fillgaps').checked=layoutPrefs().balance===true;
+  const den=/** @type {HTMLSelectElement} */(g('s_density'));
+  if(den) den.value=localStorage.nzbfastDensity==='spacious'?'spacious':'comfortable';
+  const sp=/** @type {HTMLSelectElement} */(g('s_speedpos'));
+  if(sp) sp.value=speedPos();
+  const fg=/** @type {HTMLInputElement} */(g('s_fillgaps'));
+  if(fg) fg.checked=layoutPrefs().balance===true;
   for(const [key,attr] of Object.entries(LOOK_ATTRS)){
-    const el=g('s_'+attr); if(el) el.value=localStorage.getItem('nzbfast'+key)||'';
+    const el=/** @type {HTMLSelectElement} */(g('s_'+attr)); if(el) el.value=localStorage.getItem('nzbfast'+key)||'';
   }
   for(const k of Object.keys(LOOK_COLORS)){
-    const el=g('s_'+k); if(!el) continue;
+    const el=/** @type {HTMLInputElement} */(g('s_'+k)); if(!el) continue;
     const v=localStorage.getItem('nzbfast'+k);
     // A colour input cannot show "unset", so an untouched one shows what
     // the theme is currently using - which is what it would set anyway.
@@ -409,12 +413,12 @@ export function updateContrastReport(){
 // Reflect the stored values into the controls when Settings first opens.
 export function initAppearanceControls(){
   const th=localStorage.getItem('nzbfastTheme')||'auto';
-  const t1=document.getElementById('s_theme'); if(t1) t1.value=th;
+  const t1=/** @type {HTMLSelectElement} */(document.getElementById('s_theme')); if(t1) t1.value=th;
   const acc=localStorage.getItem('nzbfastAccent');
-  const ai=document.getElementById('s_accent');
+  const ai=/** @type {HTMLInputElement} */(document.getElementById('s_accent'));
   if(ai) ai.value=(acc&&/^#[0-9a-f]{6}$/i.test(acc))?acc:(cssColor('--acc')||'#4da3ff');
   const f=Math.round((parseFloat(localStorage.getItem('nzbfastFontScale'))||1)*100);
-  const fs=document.getElementById('s_fontscale'); if(fs) fs.value=f;
+  const fs=/** @type {HTMLInputElement} */(document.getElementById('s_fontscale')); if(fs) fs.value=String(f);
   const fp=document.getElementById('fontPct'); if(fp) fp.textContent=f+'%';
   updateContrastReport();
   // Opening Settings is the manager's cue to redraw: a card may have

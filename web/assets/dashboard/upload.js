@@ -3,14 +3,24 @@
 import { authHeaders, sessionLapsed } from '../shared/auth.js';
 import { el as domEl, mountMarkup, setChildren } from '../shared/dom.js';
 import { ACT, actSnd, getSndOn, note, popupErr, saveSndPrefs, setSndOn, sndPrefs } from '../shared/sound.js';
-import { _set_dashEHave, _set_dashESeq, emaHist, live, tick } from './charts.js';
-import { MOTION_OFF, _set_urlKey, adoptKey, api, authFail, busy, ensureKey, esc, gb, key, lastMbps, lastQ, num, paused, signInIfAsked, t, tErr, tn, urlKey } from './core.js';
-import { ALTHUNT, altSwitch, firstClause, toggleHistRow } from './history.js';
-import { askCtx, askText, modalClose, modalOpen } from './modals.js';
+import { _set_dashEHave, _set_dashESeq, emaHist, tick } from './charts.js';
+import { MOTION_OFF, _set_urlKey, adoptKey, api, authFail, ensureKey, esc, key, lastMbps, lastQ, num, paused, signInIfAsked, t, tErr, tn, urlKey } from './core.js';
+import { firstClause, toggleHistRow } from './history.js';
+import { askCtx, modalClose, modalOpen } from './modals.js';
 import { m3uHandoff } from './preview.js';
 import { _set_selCats, selCats, unlockJob } from './queue-actions.js';
-import { catFileCheck } from './settings-lists.js';
 import { apiPost, escA, setView, showSettings, syncDependentRows } from './settings.js';
+
+// getElementById is an HTMLElement to the type checker, while these call
+// sites read form fields. Narrow at the boundary once, so a read that
+// needs `.checked` or `.value` is the control it claims to be, and the
+// runtime contract (the element exists) is unchanged.
+
+/** @typedef {HTMLInputElement|HTMLSelectElement} FormField */
+/** @param {string} id @returns {FormField} */
+function fieldEl(id){ return /** @type {FormField} */(document.getElementById(id)); }
+/** @param {string} id @returns {HTMLInputElement} */
+function uploadInputEl(id){ return /** @type {HTMLInputElement} */(document.getElementById(id)); }
 
 export let notifyOn=localStorage.nzbfastNotify==='on';
 
@@ -515,6 +525,28 @@ export const SND={
   refuse:   {label:'Error or refused action', play:()=>ACT.refuse()},
 };
 
+// Settings-card labels, keyed by the same event names. Each key is a
+// literal here so the i18n extractor sees a real catalogue key, and each
+// value is a function so t() runs at RENDER time - the catalogue lands
+// after this module is evaluated, and the SND registry's English is only
+// the fallback.
+
+/** @type {Record<keyof typeof SND, () => string>} */
+const SND_EV_LABEL={
+  click:()=>t('snd.ev.click','Button press'),
+  added:()=>t('snd.ev.added','Download added'),
+  watchlist:()=>t('snd.ev.watchlist','Watchlist grab'),
+  complete:()=>t('snd.ev.complete','Download complete'),
+  alldone:()=>t('snd.ev.alldone','Queue finished'),
+  failed:()=>t('snd.ev.failed','Download failed'),
+  password:()=>t('snd.ev.password','Password needed'),
+  pause:()=>t('snd.ev.pause','Paused / resumed'),
+  conn:()=>t('snd.ev.conn','Connection lost / restored'),
+  update:()=>t('snd.ev.update','Update available'),
+  warn:()=>t('snd.ev.warn','Warning'),
+  refuse:()=>t('snd.ev.refuse','Error or refused action'),
+};
+
 // Release names are dot-glued for machines - space them out for a voice.
 
 export function sayName(s){
@@ -608,7 +640,7 @@ export function paintSndBtn(){
 
 export function setSounds(on){
   setSndOn(on); localStorage.nzbfastSounds=getSndOn()?'on':'off';
-  const cb=document.getElementById('ui_sounds'); if(cb) cb.checked=getSndOn();
+  const cb=uploadInputEl('ui_sounds'); if(cb) cb.checked=getSndOn();
   paintSndBtn();
   if(getSndOn()) actSnd('on');
   if(typeof syncDependentRows==='function') syncDependentRows();
@@ -633,14 +665,14 @@ export function previewSnd(k){
 }
 
 export function renderSndEvents(){
-  // Labels translate at render time (snd.ev.<key>) - the SND registry is
+  // Labels translate at render time (SND_EV_LABEL) - the SND registry is
   // built before the catalogue arrives, so the English there is only the
   // t() fallback; the i18n loader re-calls this once the catalogue lands.
   setChildren(document.getElementById('sndEvents'), Object.entries(SND).map(([k,v])=>
     domEl('div',{className:'sndev'},
       domEl('label',null,
         domEl('input',{type:'checkbox',checked:sndPrefs.ev[k]!==false,on:{change:e=>{ sndPrefs.ev[k]=e.currentTarget.checked; saveSndPrefs(); }}}),
-        t('snd.ev.'+k, v.label)),
+        SND_EV_LABEL[k] ? SND_EV_LABEL[k]() : v.label),
       domEl('button',{className:'ghost mini','data-noblip':'',title:t('snd.preview.title','Play this sound'),'aria-label':t('snd.preview.title','Play this sound'),on:{click:()=>previewSnd(k)}},'▶'),
       v.say?domEl('label',{className:'mic',title:t('snd.ev.mic.title','also announce this event by voice (needs Voice announcements on)')},
         domEl('input',{type:'checkbox',checked:sndPrefs.sv[k]!==false,on:{change:e=>{ sndPrefs.sv[k]=e.currentTarget.checked; saveSndPrefs(); }}}),
@@ -686,7 +718,7 @@ export function setSpeedMode(v){
   sndPrefs.speedMode=v;
   if(v==='ticks'&&!(sndPrefs.tickMB>0)){
     sndPrefs.tickMB=niceTickMB();
-    document.getElementById('ui_tickmb').value=sndPrefs.tickMB;
+    uploadInputEl('ui_tickmb').value=String(sndPrefs.tickMB);
   }
   saveSndPrefs(); sndSpdUI();
 }
@@ -1104,7 +1136,7 @@ export function adJoin(dir,name){
 export function adDest(){
   const el=document.getElementById('addest');
   if(!el) return;
-  const path=adDestPath(document.getElementById('adcat').value);
+  const path=adDestPath(fieldEl('adcat').value);
   // No download folder configured yet is a real state on a fresh
   // install: say nothing rather than pointing at an empty string.
   mountMarkup(el, path
@@ -1129,8 +1161,8 @@ export function adAsk(nzbs){
       ['1',t('prio.high','High')],['0',t('prio.normal','Normal')],['-1',t('prio.low','Low')],
       ['-2',t('set.disk.cats.prio.paused','add paused')]]
     .map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join(''));
-  document.getElementById('adpw').value='';
-  document.getElementById('adskip').checked=false;
+  uploadInputEl('adpw').value='';
+  uploadInputEl('adskip').checked=false;
   document.getElementById('adtitle').textContent=
     nzbs.length>1 ? tn('add.title.n',nzbs.length,'Where should this download go?',
                        'Where should these {n} downloads go?')
@@ -1235,7 +1267,7 @@ export function adChkText(v){
 // without disturbing a choice the user has already made in it.
 
 export function adAskRefill(want){
-  const cat=document.getElementById('adcat');
+  const cat=fieldEl('adcat');
   const cur=cat.value||want;
   mountMarkup(cat, `<option value="">${esc(t('drawer.nocat','none'))}</option>`
     +(selCats||[]).map(c=>`<option value="${escA(c)}"${c===cur?' selected':''}>${esc(c)}</option>`).join(''));
@@ -1252,16 +1284,16 @@ export function adFinish(val){
 export function adCancel(){ adFinish(null); }
 
 export function adOk(){
-  const cat=document.getElementById('adcat').value;
-  const prio=document.getElementById('adprio').value;
-  const pw=document.getElementById('adpw').value;
+  const cat=fieldEl('adcat').value;
+  const prio=fieldEl('adprio').value;
+  const pw=uploadInputEl('adpw').value;
   localStorage.nzbfastAddCat=cat;
   // "Stop asking" is per-browser, like the drop-zone layout, and the
   // Settings row that turns it back on is kept in step here so the two
   // can never disagree.
-  if(document.getElementById('adskip').checked){
+  if(uploadInputEl('adskip').checked){
     localStorage.nzbfastAddAsk='0';
-    const sw=document.getElementById('ui_addask');
+    const sw=uploadInputEl('ui_addask');
     if(sw) sw.checked=false;
     toast(t('toast.addask.off','Downloads will go to their usual folder from now on. Settings › Interface turns the question back on.'));
   }
@@ -1497,7 +1529,10 @@ export async function _expandDropped(files){
   return out;
 }
 
-export const _pick=document.getElementById('nzbpick');
+const pickNode=document.getElementById('nzbpick');
+
+/** @type {HTMLInputElement|null} */
+export const _pick=pickNode instanceof HTMLInputElement ? pickNode : null;
 
 
 // ---- Installed-app extras ------------------------------------------
@@ -1514,11 +1549,28 @@ export const _pick=document.getElementById('nzbpick');
 // getTitlebarAreaRect() is in the same coordinate space as
 // getBoundingClientRect(), so the difference is the honest answer.
 
+/**
+ * @typedef {object} WcoGeometry
+ * @property {number} x
+ * @property {number} y
+ * @property {number} width
+ * @property {number} height
+ */
+
+/**
+ * @typedef {object} WindowControlsOverlay
+ * @property {() => WcoGeometry} getTitlebarAreaRect
+ * @property {(type: string, fn: () => void) => void} addEventListener
+ */
+
+/** @returns {{windowControlsOverlay?: WindowControlsOverlay}} */
+function wcoNav(){ return /** @type {{windowControlsOverlay?: WindowControlsOverlay}} */(navigator); }
+
 export const WCO_MQ=matchMedia('(display-mode: window-controls-overlay)');
 
 export function wcoSync(){
   if(!WCO_MQ.matches) return;
-  const r=navigator.windowControlsOverlay?.getTitlebarAreaRect?.();
+  const r=wcoNav().windowControlsOverlay?.getTitlebarAreaRect?.();
   const wrap=document.querySelector('.wrap');
   // A zero-width rect is what Chromium reports while the overlay is off;
   // trusting it would pin the header's right margin to the full width.
@@ -1606,7 +1658,7 @@ export async function addNzbUrl(url){
 export function nzbModalOpen(){
   const ov=document.getElementById('nzbov'), box=document.getElementById('nzbmodal'), inp=document.getElementById('addLink');
   if(!ov||!box) return;
-  if(inp) inp.value='';
+  if(inp instanceof HTMLInputElement) inp.value='';
   ov.classList.add('on');
   modalOpen(box, inp);
 }
@@ -1615,7 +1667,7 @@ export function nzbModalClose(){
   const ov=document.getElementById('nzbov'), box=document.getElementById('nzbmodal'), inp=document.getElementById('addLink');
   if(ov) ov.classList.remove('on');
   if(box) modalClose(box);
-  if(inp) inp.value='';
+  if(inp instanceof HTMLInputElement) inp.value='';
 }
 
 export function nzbModalPick(){
@@ -1625,8 +1677,8 @@ export function nzbModalPick(){
 
 export function nzbModalSubmit(){
   const inp=document.getElementById('addLink');
-  const v=(inp&&inp.value||'').trim();
-  if(!v){ if(inp) inp.focus(); return; }
+  const v=(inp instanceof HTMLInputElement ? inp.value : '').trim();
+  if(!v){ inp?.focus(); return; }
   if(isNzblnk(v)){ nzbModalClose(); addNzblnk(v); }
   else if(isHttpUrl(v)){ nzbModalClose(); addNzbUrl(v); }
   else{
@@ -1677,14 +1729,15 @@ addEventListener('drop', e=>{
 });
 
 if(_pick) _pick.addEventListener('change', async ()=>{
-  if(_pick.files.length){ const f=await _expandDropped([..._pick.files]); if(f.length) uploadNzbs(f); }
-  _pick.value='';
+  const pick=_pick;
+  if(pick.files.length){ const f=await _expandDropped([...pick.files]); if(f.length) uploadNzbs(f); }
+  pick.value='';
 });
 
 addEventListener('click', e=>{
-  if(!e.target) return;
-  if(e.target.closest?.('#addNzbBtn')) nzbModalOpen();
-  else if(e.target.classList?.contains('idlepick')) _pick.click();
+  if(!(e.target instanceof Element)) return;
+  if(e.target.closest('#addNzbBtn')) nzbModalOpen();
+  else if(e.target.classList.contains('idlepick')) _pick?.click();
 });
 
 wcoSync();
@@ -1694,7 +1747,7 @@ WCO_MQ.addEventListener('change', wcoSync);
 // Fires on every window resize and whenever the overlay is toggled - the
 // controls keep their size, so their share of the strip changes with the
 // width and the measurement above has to be redone.
-navigator.windowControlsOverlay?.addEventListener?.('geometrychange', wcoSync);
+wcoNav().windowControlsOverlay?.addEventListener?.('geometrychange', wcoSync);
 
 // A resize that does not change the overlay geometry still moves the
 // centred .wrap under it, so re-measure on the window too.
@@ -1706,8 +1759,30 @@ addEventListener('resize', wcoSync);
 // navigating to them. They go through the SAME uploadNzbs() the file
 // picker and the drop target use, so the API key, the expired-key retry,
 // the "ask where this goes" panel and every toast come along for free.
-if('launchQueue' in window && typeof LaunchParams!=='undefined' && 'files' in LaunchParams.prototype){
-  launchQueue.setConsumer(async params=>{
+/**
+ * @typedef {object} LaunchFileHandle
+ * @property {() => Promise<File>} getFile
+ */
+
+/**
+ * @typedef {object} LaunchParamsLike
+ * @property {LaunchFileHandle[]} [files]
+ */
+
+/**
+ * @typedef {object} LaunchQueueLike
+ * @property {(consumer: (params: LaunchParamsLike) => void|Promise<void>) => void} setConsumer
+ */
+
+/**
+ * @typedef {object} LaunchParamsConstructor
+ * @property {{files?: unknown}} prototype
+ */
+
+const launchApi=/** @type {{launchQueue?: LaunchQueueLike, LaunchParams?: LaunchParamsConstructor}} */(window);
+
+if(launchApi.launchQueue && launchApi.LaunchParams && 'files' in launchApi.LaunchParams.prototype){
+  launchApi.launchQueue.setConsumer(async params=>{
     if(!params||!params.files||!params.files.length) return;
     const files=[];
     for(const h of params.files){
@@ -1722,8 +1797,10 @@ if('launchQueue' in window && typeof LaunchParams!=='undefined' && 'files' in La
 // Paste anywhere that is not a field the user is typing into.
 addEventListener('paste', e=>{
   const el=e.target;
-  if(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName||''))) return;
-  const text=(e.clipboardData||window.clipboardData)?.getData('text')||'';
+  if(el instanceof Element && ((el instanceof HTMLElement && el.isContentEditable)
+    || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName||''))) return;
+  const fallbackClip=/** @type {{clipboardData?: DataTransfer}} */(window).clipboardData;
+  const text=(e.clipboardData||fallbackClip)?.getData('text')||'';
   if(!isNzblnk(text)) return;
   e.preventDefault();
   addNzblnk(text);

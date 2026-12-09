@@ -5,6 +5,15 @@ let _sndOn = typeof localStorage !== 'undefined' ? localStorage.nzbfastSounds !=
 let AC = null;
 let sndMaster = null;
 
+/**
+ * Legacy Safari exposes only the prefixed AudioContext constructor.
+ * @typedef {Window & typeof globalThis & {webkitAudioContext: typeof AudioContext}} SoundWindow
+ */
+/**
+ * Any allowlisted press target may expose `disabled` (button, input, select).
+ * @typedef {HTMLElement & {disabled?: boolean}} SoundTarget
+ */
+
 export const sndPrefs = (() => {
   try {
     return (typeof localStorage !== 'undefined' && JSON.parse(localStorage.nzbfastSnd)) || {};
@@ -27,7 +36,8 @@ export function saveSndPrefs() {
 }
 
 export function actx() {
-  AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  AC = AC || new (window.AudioContext
+    || /** @type {SoundWindow} */ (window).webkitAudioContext)();
   if (AC.state === 'suspended') AC.resume();
   if (!sndMaster) {
     sndMaster = AC.createGain();
@@ -148,8 +158,9 @@ export function initSoundHooks() {
   hooksInstalled = true;
 
   addEventListener('pointerdown', e => {
-    const target = e.target && typeof e.target.closest === 'function'
-      ? e.target.closest(SND_PRESS_SEL.join(','))
+    const el = e.target;
+    const target = el instanceof Element
+      ? /** @type {SoundTarget|null} */ (el.closest(SND_PRESS_SEL.join(',')))
       : null;
     if (!target || target.disabled) return;
     if (!target.hasAttribute('data-noblip')) clickBlip(sndKindFor(target));
@@ -164,10 +175,10 @@ export function initSoundHooks() {
   }
 
   addEventListener('change', e => {
-    const target = e.target;
-    if (!target || !target.tagName) return;
-    const tag = target.tagName.toLowerCase();
-    const type = (target.type || '').toLowerCase();
+    const el = e.target;
+    if (!(el instanceof Element)) return;
+    const tag = el.tagName.toLowerCase();
+    const type = (/** @type {HTMLInputElement} */ (el).type || '').toLowerCase();
     if (type === 'checkbox' || type === 'radio' || type === 'file') return;
     if (tag === 'select' || tag === 'textarea' || (tag === 'input' &&
       ['text', 'number', 'password', 'email', 'search', 'url', 'tel', 'range', 'color', 'date'].indexOf(type) >= 0)) {

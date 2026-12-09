@@ -2,7 +2,7 @@
 import { mountMarkup, reconcileRows } from '../shared/dom.js';
 import { paintPauseHint, pauseCostGB, qSel, selActive, selCheckHtml, updateSelBar } from './queue-actions.js';
 import { JF_FOLD, drawerHtml, originGlyph, svgIc } from './appearance.js';
-import { QUEUE_PAGE, fmtEta, fmtMB, jobEta, live, pollIdxStats, qCount, qMatched, qSearch, qTableSlots, qTruncated, tick } from './charts.js';
+import { QUEUE_PAGE, fmtEta, fmtMB, jobEta, pollIdxStats, qCount, qMatched, qSearch, qTableSlots, qTruncated, tick } from './charts.js';
 import { actArgs, api, busy, esc, fmtRate, gb, isTail, lastMbps, lastQ, lastStats, mustOk, num, openDrawer, paused, qDragging, setHtml, t, tErr, tStatus, tn, unit } from './core.js';
 import { IDX_ON, LOCALE } from './env.js';
 import { inSettings, srvList } from './ladder.js';
@@ -103,7 +103,7 @@ export function setBrowseArt(on){
 }
 
 export async function doSearch(btn){ await busy(btn,t('busy.searching','Searching…'), async()=>{
-  const q=document.getElementById('q').value;
+  const q=/** @type {HTMLInputElement} */ (document.getElementById('q')).value;
   const j=await api('index_search',`&q=${encodeURIComponent(q)}`);
   // A busy index is not an empty answer: keep whatever is on screen,
   // toast the transient state, and let the next search try again.
@@ -113,7 +113,7 @@ export async function doSearch(btn){ await busy(btn,t('busy.searching','Searchin
 }); }
 
 export function renderSearch(){
-  const qf=document.getElementById('qfilter').value;
+  const qf=/** @type {HTMLInputElement} */ (document.getElementById('qfilter')).value;
   const list=qf?searchResults.filter(r=>(r.quality||'').includes(qf)):searchResults;
   mountMarkup(document.querySelector('#idx tbody'), list.map(r=>{
     // Software and unparsed rows have nothing stable to watch. A user
@@ -1311,7 +1311,7 @@ export function init_indexer_logs(){
 {
   // This script block sits below the card's markup, so the checkbox is
   // already there to be synced to the stored preference.
-  const b=document.getElementById('browseArt');
+  const b=/** @type {HTMLInputElement|null} */ (document.getElementById('browseArt'));
   if(b) b.checked=browseArt;
 }
 }

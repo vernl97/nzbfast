@@ -5,17 +5,38 @@ import { signOut } from '../shared/signout.js';
 import { getSndOn } from '../shared/sound.js';
 import { deleteKeptRow, histUpgradedRow } from './queue-actions.js';
 import { watchFailRow } from './watchlist.js';
-import { IDX_PAUSED, LIMIT_PCTS, MOTION_OFF, NMAX, PC, PERIOD, _set_IDX_PAUSED, _set_UNIT_BITS, _set_idxQuick, _set_jobBase, _set_lastMbps, _set_lastQ, _set_lastStats, _set_lineHint, _set_linkPeak, _set_linkPeakSrc, _set_offline, _set_openDrawer, _set_paused, actArgs, api, authFail, busy, css, esc, finishChip, finishNotice, fmtRate, idxQuick, isTail, jobBase, key, keyHandoff, keyPrompt, lastQ, lineHint, linkPeak, linkPeakSrc, manualUrl, num, offline, openApiNotice, openDrawer, openHelp, paintNet, paintPauseBtn, pauseFor, pauseNow, paused, pfHist, poolEvents, portLockNotice, provHist, rowKeys, sampleT, setHtml, speedHist, syncLimitPresets, t, tStatus, tn, toggleOffline, togglePause, unit, visFit } from './core.js';
+import { IDX_PAUSED, LIMIT_PCTS, MOTION_OFF, NMAX, PC, PERIOD, _set_IDX_PAUSED, _set_UNIT_BITS, _set_idxQuick, _set_jobBase, _set_lastMbps, _set_lastQ, _set_lastStats, _set_lineHint, _set_linkPeak, _set_linkPeakSrc, _set_offline, _set_openDrawer, _set_paused, actArgs, api, authFail, css, esc, finishChip, finishNotice, fmtRate, idxQuick, isTail, jobBase, key, keyHandoff, keyPrompt, lastQ, lineHint, linkPeak, linkPeakSrc, manualUrl, num, offline, openApiNotice, openDrawer, openHelp, paintNet, paintPauseBtn, pauseFor, pauseNow, paused, pfHist, poolEvents, portLockNotice, provHist, rowKeys, sampleT, setHtml, speedHist, syncLimitPresets, t, tStatus, tn, toggleOffline, togglePause, unit, visFit } from './core.js';
 import { IDX_ON, LOCALE } from './env.js';
 import { renderIdxStatus, renderQueue, setIdxPaused } from './indexer-logs.js';
 import { _set_eatVolMode, _set_previewMode, _set_pwPromptMode, _set_updAttnFor, _set_updVersion, _set_wasOffline, handleLifeEvents, pwAskDrain, pwAskQueue, pwLiveAsked, pwPromptMode, say, sayShort, snd, speedSounds, toggleSounds, updAttnFor, wasOffline } from './upload.js';
 import { displayTitle, histExpanded, histRows, isSysCardId, openCardMgr, redrawCanvases, setDashTab, speedPos, syncHeroActive, uiCompact } from './layout.js';
 import { _set_menuOpener, closeMenu, cuOpen, fuOpen, menuKey, placeMenu } from './modals.js';
 import { histFilter, histRowSpace, histSpaceHtml, lastHistSlots, renderHistory } from './history.js';
-import { SHAPE_EN, forceChip, mediaLabel, mediaWhy, pipeline } from './queue.js';
+import { forceChip, mediaLabel, mediaWhy, pipeline } from './queue.js';
 import { _set_chartFrac, _set_lastSample, _set_speedSuffix, _set_targetSpeed, chartFrac, renderPrefetchNow, renderSpeedNumber } from './servers.js';
 import { checkWelcome, goSetting, watchPresetState } from './setup.js';
 import { escA, goDash, renderTuneHint, setCfg, setView } from './settings.js';
+
+// Literal-key shape labels. One t() call per token, with its English
+// fallback written beside it, so extract.js can see every catalogue key.
+// Building the key as `'shape.'+tok` made the whole family invisible to
+// extraction and left these labels English in all 27 locales.
+const SHAPE_LABEL={
+  'rar5':()=>t('shape.rar5','RAR5'),
+  'rar4':()=>t('shape.rar4','RAR4'),
+  '7z':()=>t('shape.7z','7z'),
+  'zip':()=>t('shape.zip','zip'),
+  'store':()=>t('shape.store','stored'),
+  'compressed':()=>t('shape.compressed','compressed'),
+  'mixed':()=>t('shape.mixed','mixed'),
+  'encrypted':()=>t('shape.encrypted','encrypted'),
+  'one-pass':()=>t('shape.one-pass','one-pass'),
+  'unlock-at-end':()=>t('shape.unlock-at-end','unlocked at the end'),
+  'on-disk':()=>t('shape.on-disk','unpacked after download'),
+  'mixed-pass':()=>t('shape.mixed-pass','partly on disk'),
+  'inner-7z':()=>t('shape.inner-7z','7z inside'),
+  'inner-rar':()=>t('shape.inner-rar','RAR inside'),
+};
 
 export async function pollIdxStats(){
   // With the indexer switched off both consumers have nothing to say
@@ -80,7 +101,7 @@ export async function toggleIdxPaused(){
 
 export function relabelLimitOptions(){
   document.querySelectorAll('#limitSel option').forEach(o=>{
-    const bps=+o.value;
+    const bps=+(/** @type {HTMLOptionElement} */(o)).value;
     if(bps>0) o.textContent=fmtRate(bps/1e6);   // bytes/sec → MB/s → display
   });
 }
@@ -273,10 +294,10 @@ export function drawArea(cv, data, color, frac=0, floorMax=0){
   const target=Math.max(...data.slice(s0),safeFloor,0.001);
   let max=target;
   if(!MOTION_OFF){
-    const d0=cv._dispMax;
+    const d0=/** @type {{_dispMax?:number}} */(cv)._dispMax;
     if(!Number.isFinite(d0) || target>=d0) max=target;
     else { max=d0+(target-d0)*0.06; if((max-target)/target<0.002) max=target; }
-    cv._dispMax=max;
+    /** @type {{_dispMax?:number}} */(cv)._dispMax=max;
   }
   const step=w/(vis-1);
   const x=i=>w-((n-1-i)+frac)*step, y=v=>h-botPad-(v/max)*(h-topPad-botPad);
@@ -362,7 +383,7 @@ export function drawSpeed(frac=0){
     // Earned by height: a real y-axis behind the trace. Anchored, the
     // gridlines sit at fixed fractions of the PEAK, so they hold still
     // while the line moves - the axis is the link, not the window.
-    const max=peak?peak:(cv._dispMax||Math.max(...speedHist.slice(s0),0.001));
+    const max=peak?peak:(/** @type {{_dispMax?:number}} */(cv)._dispMax||Math.max(...speedHist.slice(s0),0.001));
     ctx.strokeStyle=css('--line'); ctx.lineWidth=1; ctx.fillStyle=css('--dim');
     [.25,.5,.75].forEach(f=>{
       const gy=y(max*f);
@@ -1217,6 +1238,10 @@ export function busyGoCard(id){
 // Shared by both chip menus and the queue pill's: same #ctxmenu element,
 // same closeMenu lifetime, same arrow-key walk. `rows` is a list of
 // [key, English, js] with nulls for separators.
+/**
+ * @param {string} label
+ * @param {Array<Array<unknown>|null>} rows
+ */
 export function openPillMenu(e,label,rows){
   e.preventDefault(); e.stopPropagation(); closeMenu();
   const m=document.createElement('div'); m.id='ctxmenu';
@@ -1230,8 +1255,11 @@ export function openPillMenu(e,label,rows){
   // arrow walk (that walk is `:not([disabled])` for exactly this).
   setChildren(m, rows.map(r=>{
     if(!r) return domEl('hr');
-    if(!r[2]) return domEl('button',{type:'button',disabled:true},r[0]?t(r[0],r[1]):r[1]);
-    return domEl('button',{type:'button',role:'menuitem',on:{click:()=>{ closeMenu(); if(typeof r[2]==='function') r[2](); }}},r[0]?t(r[0],r[1]):r[1]);
+    const key=/** @type {string|null} */(r[0]);
+    const label=/** @type {string} */(r[1]);
+    const act=r[2];
+    if(!act) return domEl('button',{type:'button',disabled:true},key?t(key,label):label);
+    return domEl('button',{type:'button',role:'menuitem',on:{click:()=>{ closeMenu(); if(typeof act==='function') act(); }}},key?t(key,label):label);
   }));
   document.body.appendChild(m);
   m.addEventListener('keydown', menuKey);
@@ -1239,7 +1267,7 @@ export function openPillMenu(e,label,rows){
   placeMenu(m, e, btn);
   // Keyboard-opened menus take focus; a mouse click leaves the pointer
   // in charge. Same rule as histMenu.
-  if(btn && e.detail===0){ _set_menuOpener(btn); const f=m.querySelector('button:not([disabled])'); if(f) f.focus(); }
+  if(btn && e.detail===0){ _set_menuOpener(btn); const f=/** @type {HTMLElement|null} */(m.querySelector('button:not([disabled])')); if(f) f.focus(); }
   return false;
 }
 
@@ -1270,6 +1298,7 @@ export function moreMenu(e){
 
 // Phones: the nav collapses into this menu, same destinations and order.
 export function navMenu(e){
+  /** @type {Array<Array<unknown>>} */
   const rows=[['dash.tab.downloads','Downloads',()=>goDash('overview')],['dash.tab.system','Usage & System',()=>goDash('system')]];
   const w=document.getElementById('navWall');
   if(w && w.style.display!=='none'){
@@ -1280,7 +1309,7 @@ export function navMenu(e){
   const so=document.getElementById('navSignout');
   if(so && so.style.display!=='none') rows.push(['hdr.signout','Sign out',()=>signOut()]);
   const r=openPillMenu(e,t('hdr.navmenu','Menu'),rows);
-  document.querySelectorAll('#ctxmenu button').forEach(b=>b.style.textTransform='capitalize');
+  document.querySelectorAll('#ctxmenu button').forEach(b=>(/** @type {HTMLElement} */(b)).style.textTransform='capitalize');
   return r;
 }
 
@@ -1354,7 +1383,7 @@ export function busyMoreMenu(e){
 // sentinel's place behind it.
 export function headerWrapped(){
   const h=document.querySelector('header');
-  const l=h && [...h.children].reverse().find(el=>el.offsetParent!==null);
+  const l=h && [...h.children].reverse().find(el=>(/** @type {HTMLElement} */(el)).offsetParent!==null);
   if(!h||!l) return false;
   return Math.round(l.getBoundingClientRect().y) > Math.round(h.firstElementChild.getBoundingClientRect().y);
 }
@@ -1436,6 +1465,27 @@ export function sseAppend(buf, value){
   return buf+v+(seam?'\r':'');
 }
 
+// Split every complete \n\n-terminated frame off the stream buffer.
+// Returns the `data:` payload strings (in order) and the unparsed
+// remainder the caller keeps for the next chunk. Non-data frames are
+// consumed but yield no payload; payloads are not JSON-parsed here, so a
+// malformed frame is still returned for the caller to log and skip.
+/**
+ * @param {string} buf
+ * @returns {{frames:string[], rest:string}}
+ */
+export function sseFrames(buf){
+  let rest=String(buf||'');
+  const frames=[];
+  let end;
+  while((end=rest.indexOf('\n\n'))>=0){
+    const frame=rest.slice(0,end);
+    rest=rest.slice(end+2);
+    if(frame.startsWith('data: ')) frames.push(frame.slice(6));
+  }
+  return {frames,rest};
+}
+
 // Does this response owe the next attempt a backoff? A stream answer
 // does not; anything else (401/403, 5xx, a proxy login page) does.
 export function sseRefused(res){
@@ -1451,10 +1501,63 @@ export function _set_live(__v){ return (live = __v); }
 export function _set_liveRetryAt(__v){ return (liveRetryAt = __v); }
 
 
+/**
+ * @typedef {{ctl:AbortController, win:string, got:number,
+ *   opened:number, seen:number}} LiveStream
+ * @typedef {{live:LiveStream|null, liveOk:boolean, hidden:boolean,
+ *   keyPrompt:unknown, keyHandoff:unknown, now:number, retryAt:number,
+ *   hasAbort:boolean}} LiveEligibility
+ * @typedef {{qwin:string, win:string, qAppliedWin:string|null,
+ *   histAppliedWin:string|null, dashQRev:number,
+ *   dashHRev:number}} PollCursorState
+ */
+
+// May a new dashboard stream start? Pure over the gates liveStart used to
+// read inline: no stream already up, the last poll succeeded, the tab is
+// visible, key entry is not asking/handing off, the retry delay has
+// expired, and the browser can abort the fetch.
+/**
+ * @param {LiveEligibility} s
+ * @returns {boolean}
+ */
+export function liveEligible(s){
+  return !s.live && s.liveOk && !s.hidden && !s.keyPrompt && !s.keyHandoff
+    && s.now>=s.retryAt && s.hasAbort;
+}
+
+// How long to hold off the next stream after stopping this one. A stream
+// that heard no data frame at all and stayed open past 3 s is a
+// buffering proxy: wait a minute rather than reconnect on the poll's
+// cadence. Everything else reconnects with no extra delay.
+/**
+ * @param {LiveStream|null} stream
+ * @param {number} now
+ * @returns {number}
+ */
+export function liveStopDelay(stream, now){
+  return stream && !stream.got && now-stream.opened>3000 ? 60000 : 0;
+}
+
+// The revision cursors to send for this poll/stream. A saved revision is
+// only meaningful for the window it was fetched for: when the wanted
+// window moved (filter, search, page size), send 0 and refetch.
+/**
+ * @param {PollCursorState} s
+ * @returns {{qrev:number, hrev:number}}
+ */
+export function pollCursor(s){
+  return {
+    qrev: s.qwin===s.qAppliedWin ? s.dashQRev : 0,
+    hrev: s.win===s.histAppliedWin ? s.dashHRev : 0,
+  };
+}
+
+
 export function liveStop(){
   if(!live) return;
   // Heard nothing at all: a buffering proxy.
-  if(!live.got && Date.now()-live.opened>3000) liveRetryAt=Date.now()+60000;
+  const delay=liveStopDelay(live, Date.now());
+  if(delay) liveRetryAt=Date.now()+delay;
   live.ctl.abort();
   live=null;
 }
@@ -1466,14 +1569,15 @@ export function liveFresh(){
 }
 
 export async function liveStart(){
-  if(live || !liveOk || document.hidden || keyPrompt || keyHandoff
-     || Date.now()<liveRetryAt || !window.AbortController) return;
+  if(!liveEligible({live, liveOk, hidden:document.hidden, keyPrompt, keyHandoff,
+    now:Date.now(), retryAt:liveRetryAt, hasAbort:!!window.AbortController})) return;
   const win=histWindowExtra(), qwin=queueWindowExtra();
+  const cur=pollCursor({qwin, win, qAppliedWin, histAppliedWin, dashQRev, dashHRev});
   const me={ctl:new AbortController(), win:qwin+win, got:0,
             opened:Date.now(), seen:Date.now()};
   live=me;
-  const extra=`&stream=1&queue_rev=${qwin===qAppliedWin?dashQRev:0}`
-    +`&history_rev=${win===histAppliedWin?dashHRev:0}`
+  const extra=`&stream=1&queue_rev=${cur.qrev}`
+    +`&history_rev=${cur.hrev}`
     +(dashEHave?`&events=${dashESeq}`:'')+qwin+win;
   try{
     const res=await fetch(`/api?mode=dashboard${extra}`,
@@ -1486,11 +1590,10 @@ export async function liveStart(){
         if(done) break;
         buf=sseAppend(buf,value);
         if(buf.length>4*1024*1024) break;
-        let end;
-        while(live===me && (end=buf.indexOf('\n\n'))>=0){
-          const frame=buf.slice(0,end);
-          buf=buf.slice(end+2);
-          if(!frame.startsWith('data: ')) continue;
+        const {frames,rest}=sseFrames(buf);
+        buf=rest;
+        for(const payloadText of frames){
+          if(live!==me) break;
           me.got++;
           me.seen=Date.now();
           if(me.win!==liveWindow()){ liveStop(); break; }
@@ -1498,7 +1601,7 @@ export async function liveStart(){
           // not the daemon going away: log it and keep the stream up, or
           // one bad frame silently turns into "unreachable" forever.
           let payload;
-          try{ payload=JSON.parse(frame.slice(6)); }
+          try{ payload=JSON.parse(payloadText); }
           catch(err){ console.error('[sse]', err); continue; }
           resetLiveBackoff();
           try{ tick(payload, qwin, win); }
@@ -1535,8 +1638,7 @@ export async function tick(pushed, pushedQWin, pushedWin){
     // an idle refresh costs the same however large history grows.
     const win=pushed?pushedWin:histWindowExtra();
     const qwin=pushed?pushedQWin:queueWindowExtra();
-    const hrevSent=(win===histAppliedWin)?dashHRev:0;
-    const qrevSent=(qwin===qAppliedWin)?dashQRev:0;
+    const {qrev:qrevSent, hrev:hrevSent}=pollCursor({qwin, win, qAppliedWin, histAppliedWin, dashQRev, dashHRev});
     // The events param is OMITTED on the very first poll: that primes
     // the cursor server-side (no replay of old toasts). From then on
     // the adopted cursor - zero included - is always sent, so a
@@ -1633,7 +1735,7 @@ export async function tick(pushed, pushedQWin, pushedWin){
     // Reflect the daemon's limit state unless the user has the menu open.
     // A custom limit (e.g. set via the settings page or API) gets its own
     // option instead of a silently blank select.
-    const ls=document.getElementById('limitSel');
+    const ls=/** @type {HTMLSelectElement|null} */(document.getElementById('limitSel'));
     if(document.activeElement!==ls){
       // Inside the same guard as the value sync: rebuilding a select's
       // options while its menu is open is how a pick gets eaten.
@@ -1649,7 +1751,7 @@ export async function tick(pushed, pushedQWin, pushedWin){
         if(p) want='pct:'+p;
       }
       if(![...ls.options].some(o=>o.value===want)){
-        let c=document.getElementById('limitCustom');
+        let c=/** @type {HTMLOptionElement|null} */(document.getElementById('limitCustom'));
         if(!c){ c=document.createElement('option'); c.id='limitCustom'; ls.appendChild(c); }
         c.value=want; c.textContent=fmtRate((q.speedlimit_abs||0)/1e6)+' '+t('hdr.limit.custom','(custom)');
       }
@@ -1729,7 +1831,6 @@ export async function tick(pushed, pushedQWin, pushedWin){
     // Both come off the header, not out of the rows: the queue is paged
     // now, and a sum over the page is not a fact about the queue. The
     // daemon accumulates both on the walk that visits every job.
-    const totLeft=parseFloat(q.mbleft)||0;
     // Bytes the current rate will actually work through. A paused item -
     // and a duplicate held at Duplicate priority is paused - contributes
     // size but never time, so counting it inflated the header ETA past
@@ -1793,7 +1894,7 @@ export async function tick(pushed, pushedQWin, pushedWin){
            const why=act.media?mediaWhy(act.media):[];
            const facts=[act.media?mediaLabel(act.media):'',
              String(act.archive_shape||'').split(/\s+/).filter(Boolean).slice(0,8)
-               .map(k=>k in SHAPE_EN?t('shape.'+k,SHAPE_EN[k]):k).join(' · ')]
+               .map(k=>Object.prototype.hasOwnProperty.call(SHAPE_LABEL,k)?SHAPE_LABEL[k]():k).join(' · ')]
              .filter(Boolean).join('   ·   ');
            if(!facts) return '';
            // The one thing the chip carried that a plain line does not:
@@ -1839,7 +1940,7 @@ export async function tick(pushed, pushedQWin, pushedWin){
     // re-render just those spans from the fresh diskspace1 so the
     // number moves - and the Retry button appears - without the user
     // reopening the drawer.
-    for(const el of document.querySelectorAll('[data-dspace]')){
+    for(const el of /** @type {NodeListOf<HTMLElement>} */(document.querySelectorAll('[data-dspace]'))){
       // The drawer that rendered this span cached the row's full record
       // (summaries no longer carry the space fields).
       const hs=histFull[el.dataset.dspace];
@@ -1848,7 +1949,7 @@ export async function tick(pushed, pushedQWin, pushedWin){
     // ...and the row-level twins, off the summary the list rendered
     // from - the list only re-renders when the history revision moves,
     // and free space moves without it.
-    for(const el of document.querySelectorAll('[data-rspace]')){
+    for(const el of /** @type {NodeListOf<HTMLElement>} */(document.querySelectorAll('[data-rspace]'))){
       const hs=(lastHistSlots||[]).find(x=>x.nzo_id===el.dataset.rspace);
       if(hs) setHtml(el, histRowSpace(hs));
     }
@@ -1946,8 +2047,9 @@ pollIdxStats();
 // The fit changes with the window, and the chip set may not - re-fold
 // on resize (debounced; the poll would otherwise never revisit it).
 addEventListener('resize',()=>{
-  clearTimeout(window.__busyFoldT);
-  window.__busyFoldT=setTimeout(foldBusyChips,150);
+  const w=/** @type {Window & {__busyFoldT?:number}} */(window);
+  clearTimeout(w.__busyFoldT);
+  w.__busyFoldT=setTimeout(foldBusyChips,150);
 });
 
 // ...and once the page is actually on screen, if the fold above had to

@@ -1,8 +1,8 @@
 // Dashboard module: layout (auto-modularized from web/dashboard.html)
 import { mountMarkup, setChildren, svgIcon } from '../shared/dom.js';
-import { _set_dashHRev, _set_histLimitOverride, activePollAbort, activePollAt, drawHistogram, drawRes, drawSpeed, drawStacked, drawVerifyHealth, fit, fmtBytes, liveFresh, liveStop, openPillMenu, tick, ticking } from './charts.js';
-import { IN_APP_WRAPPER, MOTION_OFF, N, PERIOD, esc, fmtRate, key, keyPrompt, num, rowOrder, setHtml, speedHist, t, tn } from './core.js';
-import { grab, renderQueue } from './indexer-logs.js';
+import { _set_dashHRev, _set_histLimitOverride, activePollAbort, activePollAt, drawHistogram, drawRes, drawSpeed, drawStacked, drawVerifyHealth, fmtBytes, liveFresh, liveStop, openPillMenu, tick, ticking } from './charts.js';
+import { IN_APP_WRAPPER, MOTION_OFF, PERIOD, esc, fmtRate, keyPrompt, num, rowOrder, setHtml, speedHist, t, tn } from './core.js';
+import { renderQueue } from './indexer-logs.js';
 import { inSettings, loadBenchHist } from './ladder.js';
 import { announce, toast } from './upload.js';
 import { cardMenu, drawLadderChart, ladderChartHover, ladderState, redrawUsage, refreshUsage } from './modals.js';
@@ -10,6 +10,8 @@ import { renderHistory } from './history.js';
 import { _set_chartFrac, _set_lastSysArgs, _set_redrawQ, _set_shownSpeed, chartFrac, drawAllCharts, lastFreeHtml, lastSample, lastSysArgs, redrawQ, renderSpeedNumber, shownSpeed, targetSpeed } from './servers.js';
 import { checkWelcome, renderPresetState, showAllCards } from './setup.js';
 import { goDash, navWrite, setCards, setGoGroup, setView, showSettings, srvMax, syncNavPills } from './settings.js';
+
+/** @typedef {{ prompt: () => void, userChoice: Promise<{ outcome: string }> }} NzbInstallEvent */
 
 // A REPAINT, not a re-evaluation. The draw functions each decide whether
 // their chart should be on screen at all - drawHistogram hides itself
@@ -246,7 +248,7 @@ export function applySpeedPos(){
   if(ls && !inBar) ls.title=t('hdr.limit.title','Speed limit');
   syncHeroActive();
   if(lastSysArgs) updateSysSummary(...lastSysArgs);
-  const sel=document.getElementById('s_speedpos');
+  const sel=/** @type {HTMLSelectElement|null} */ (document.getElementById('s_speedpos'));
   if(sel) sel.value=inBar?'bar':'card';
   const btn=document.getElementById('layoutSpeedBtn');
   if(btn){
@@ -457,7 +459,7 @@ export function renderLayoutTip(){
   // does it asynchronously, so until it has answered once there is no
   // honest way to know - it calls back here when it has.
   const b=document.body.classList;
-  if(!checkWelcome.settled || b.contains('firstrun') || b.contains('nojobs')) return;
+  if(!/** @type {{settled?: boolean}} */ (checkWelcome).settled || b.contains('firstrun') || b.contains('nojobs')) return;
   const open=document.getElementById('layoutOpen');
   if(!open || open.offsetParent===null) return;
   // The door's label is read off the door, not translated a second time
@@ -557,20 +559,20 @@ export function inStandalone(){
   return ['standalone', 'minimal-ui', 'window-controls-overlay', 'fullscreen']
       .some(m => matchMedia('(display-mode: ' + m + ')').matches)
     // iOS Safari never reported display-mode until 16.4 and still sets this.
-    || navigator.standalone === true;
+    || /** @type {{standalone?: boolean}} */ (navigator).standalone === true;
 }
 
 export function installSync(){
   const row = document.getElementById('rowInstall');
   if(!row) return;
-  const btn = document.getElementById('btnInstall');
+  const btn = /** @type {HTMLButtonElement} */ (document.getElementById('btnInstall'));
   const hint = document.getElementById('installHint');
   // IN_APP_WRAPPER, not a second sniff of our own: the mac wrapper's window
   // already IS the thing this row offers, and its engine is Safari's, so
   // without that test the Safari arm below would tell somebody looking at
   // the native window to open a File menu it does not have.
   if(inStandalone() || IN_APP_WRAPPER){ row.style.display = 'none'; return; }
-  if(window.__nzbInstallEvent){
+  if(/** @type {{__nzbInstallEvent?: NzbInstallEvent|null}} */ (window).__nzbInstallEvent){
     row.style.display = ''; btn.style.display = ''; btn.disabled = false;
     hint.textContent = '';
     return;
@@ -594,12 +596,12 @@ export function installSync(){
 }
 
 export async function doInstall(btn){
-  const ev = window.__nzbInstallEvent;
+  const ev = /** @type {{__nzbInstallEvent?: NzbInstallEvent|null}} */ (window).__nzbInstallEvent;
   if(!ev){ installSync(); return; }
   btn.disabled = true;
   // Single use, accepted or dismissed: a second prompt() on the same event
   // throws. Chromium fires a fresh one on a later visit if it was dismissed.
-  window.__nzbInstallEvent = null;
+  /** @type {{__nzbInstallEvent?: NzbInstallEvent|null}} */ (window).__nzbInstallEvent = null;
   try{
     ev.prompt();
     const r = await ev.userChoice;
@@ -859,7 +861,7 @@ export function scheduleDensePack(){
 
 export function applyDenseMasonry(){
   const dash=document.getElementById('dashview');
-  const kids=[...dash.children];
+  const kids=/** @type {HTMLElement[]} */ ([...dash.children]);
   const clearPlace=()=>{ kids.forEach(c=>{ c.style.gridRowStart=''; c.style.gridColumnStart=''; });
     dash.style.gridTemplateColumns=''; };
   if(!document.body.classList.contains('dense')){
@@ -945,6 +947,7 @@ export function applyDensity(){
   redrawCanvases();
 }
 
+/** @returns {HTMLElement[]} */
 export function movableCards(){
   // Everything but the welcome banner and the throughput hero: the hero
   // stays the headline, pinned above the tiles, so it never enters the
@@ -952,7 +955,7 @@ export function movableCards(){
   // manageableCards, applyDensity and applyCardArrangement, each of
   // which folds it in by id - so "not movable" is exactly what this
   // exclusion means, and no more.
-  return [...document.querySelectorAll('#dashview>.card')]
+  return /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#dashview>.card')])
     .filter(c=>c.id && c.id!=='welcomeCard' && c.id!=='heroCard');
 }
 
@@ -1119,7 +1122,7 @@ export function renderHiddenBar(){
 // height and moves the list; the second lands where it really is.
 export function openCardMgr(){
   if(!inSettings) showSettings();
-  const c=setCards().find(x=>x.dataset.sk==='interface');
+  const c=/** @type {HTMLElement[]} */ (setCards()).find(x=>x.dataset.sk==='interface');
   if(c) setGoGroup(c.dataset.sg, true);
   const go=()=>{
     const row=document.getElementById('rowCardMgr'); if(!row) return null;
@@ -1130,7 +1133,7 @@ export function openCardMgr(){
   requestAnimationFrame(()=>{ go(); requestAnimationFrame(()=>{
     const row=go(); if(!row) return;
     row.classList.remove('clickflash'); void row.offsetWidth; row.classList.add('clickflash');
-    const first=document.querySelector('#cardMgr input,#cardMgr button:not([disabled])');
+    const first=/** @type {HTMLElement|null} */ (document.querySelector('#cardMgr input,#cardMgr button:not([disabled])'));
     if(first) first.focus({preventScroll:true});
   }); });
   return false;
@@ -1189,7 +1192,7 @@ export function renderCardMgr(){
   // one press. Moving a card to an end DISABLES the arrow that moved it,
   // which is exactly when focus would be lost: fall back to the arrow
   // pointing the other way, the convention a disabled end-stop needs.
-  const a=document.activeElement;
+  const a=/** @type {HTMLElement|null} */ (document.activeElement);
   const keep=(a&&host.contains(a)&&a.dataset.cm)?{cm:a.dataset.cm,k:a.dataset.k}:null;
   const p=layoutPrefs(), cards=manageableCards();
   // moveCard walks the VISIBLE cards only (stepping past something
@@ -1223,7 +1226,7 @@ export function renderCardMgr(){
     return row;
   }));
   if(!keep) return;
-  const pick=k=>host.querySelector('[data-cm="'+keep.cm+'"][data-k="'+k+'"]');
+  const pick=k=>/** @type {HTMLButtonElement|HTMLInputElement|null} */ (host.querySelector('[data-cm="'+keep.cm+'"][data-k="'+k+'"]'));
   let el=pick(keep.k);
   if(!el || el.disabled){
     const alt=keep.k==='up'?'down':keep.k==='down'?'up':null;
@@ -1263,7 +1266,7 @@ export function armDrag(c){
 // could not find it. Persistence is unchanged: the ResizeObserver above
 // watches the wrapper and does not care what changed its height.
 export function addChartGrips(){
-  for(const w of document.querySelectorAll('.chartwrap')){
+  for(const w of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.chartwrap'))){
     const hostCard=w.closest('.card');
     if(hostCard && hostCard.querySelector(':scope > .cardgrip')) continue;
     if(w.querySelector(':scope > .chgrip')) continue;
@@ -1415,11 +1418,11 @@ export function applyChipColor(media, shape){
   // Called with no arguments straight from the checkboxes, which are the
   // truth the user just set.
   if(media===undefined){
-    const m=document.getElementById('s_media_chip_color');
+    const m=/** @type {HTMLInputElement|null} */ (document.getElementById('s_media_chip_color'));
     if(m) MEDIA_CHIP_COLOR=m.checked;
   }
   if(shape===undefined){
-    const s=document.getElementById('s_shape_chip_color');
+    const s=/** @type {HTMLInputElement|null} */ (document.getElementById('s_shape_chip_color'));
     if(s) SHAPE_CHIP_COLOR=s.checked;
   }
   document.body.classList.toggle('chipcolor-media', MEDIA_CHIP_COLOR);
@@ -1457,11 +1460,11 @@ export function applyCardCap(cardId, p){
 }
 
 export function applyAllCardCaps(p){
-  document.querySelectorAll('.cardgrip[data-card]').forEach(g=>applyCardCap(g.dataset.card, p));
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.cardgrip[data-card]')).forEach(g=>applyCardCap(g.dataset.card, p));
 }
 
 export function addCardGrips(){
-  document.querySelectorAll('.cardgrip[data-card]').forEach(g=>{
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.cardgrip[data-card]')).forEach(g=>{
     if(g.dataset.wired) return;
     const c=document.getElementById(g.dataset.card);
     if(!c) return;
@@ -1624,7 +1627,7 @@ export function colOrder(id, n){
 export function colReal(row){ return [...row.cells].filter(c=>!c.classList.contains('selcol')); }
 
 export function colTable(id){
-  const tb=document.getElementById(id);
+  const tb=/** @type {HTMLTableElement|null} */ (document.getElementById(id));
   const hr=tb&&tb.tHead&&tb.tHead.rows[0];
   if(!hr) return null;
   const cells=colReal(hr);
@@ -1647,7 +1650,7 @@ export function applyCols(id, wOver){
   // Widths ride a colgroup in VISUAL order. fixed layout starts only
   // once a width exists: until then the table keeps the auto layout it
   // shipped with, untouched.
-  let cg=s.tb.querySelector(':scope>colgroup.usercols');
+  let cg=/** @type {HTMLElement|null} */ (s.tb.querySelector(':scope>colgroup.usercols'));
   if(Object.keys(w).length && !stacked){
     if(!cg){ cg=document.createElement('colgroup'); cg.className='usercols'; s.tb.insertBefore(cg, s.tb.firstChild); }
     // The lead cells get a <col> each so the model's columns line up,
@@ -1655,7 +1658,7 @@ export function applyCols(id, wOver){
     // fixed layout from the header cell, exactly as it does today.
     while(cg.children.length>s.n+s.lead) cg.lastChild.remove();
     while(cg.children.length<s.n+s.lead) cg.appendChild(document.createElement('col'));
-    ord.forEach((ci,vi)=>{ cg.children[vi+s.lead].style.width = (ci!==0&&w[ci]) ? Math.round(w[ci])+'px' : ''; });
+    ord.forEach((ci,vi)=>{ /** @type {HTMLElement} */ (cg.children[vi+s.lead]).style.width = (ci!==0&&w[ci]) ? Math.round(w[ci])+'px' : ''; });
     s.tb.style.tableLayout='fixed';
     // §186 A stored width is the user's and it wins over the stylesheet
     // - but the flexible first column may not vanish behind it. Widths
@@ -1681,7 +1684,7 @@ export function colApplyRows(id){
   const ord=colOrder(id, s.n);
   const ident=ord.every((ci,i)=>ci===i);
   const key=(COL_STACKED.matches||ident)?'':ord.join(',');
-  for(const tr of s.tb.tBodies[0].rows){
+  for(const tr of /** @type {HTMLCollectionOf<HTMLTableRowElement & {__cord?: string, __c0?: HTMLTableCellElement[]}>} */ (s.tb.tBodies[0].rows)){
     if(tr.__cord===key) continue;
     if(!tr.__c0){
       if(!key) { tr.__cord=key; continue; }        // natural order already
@@ -1964,7 +1967,7 @@ export function initLayout(){
     heroC.insertBefore(htools, heroC.firstChild);
     heroC.addEventListener('contextmenu', e=>{
       if(speedPos()!=='card') return;
-      if(e.target.closest('button,a,input,select')) return;
+      if(/** @type {Element|null} */ (e.target)?.closest('button,a,input,select')) return;
       openPillMenu(e, t('hero.throughput','Throughput'), [
         [null, t('hero.throughput','Throughput'), ''],
         [null, 'Show in menu bar', ()=>setSpeedPos('bar')],
@@ -2042,7 +2045,7 @@ export function initLayout(){
   dash.addEventListener('dragover', e=>{
     if(!dragCard) return;
     e.preventDefault(); e.dataTransfer.dropEffect='move';
-    const over=e.target.closest('#dashview>.card');
+    const over=/** @type {Element|null} */ (e.target)?.closest('#dashview>.card');
     if(!over || over===dragCard || !byId[over.id]) return;
     const r=over.getBoundingClientRect();
     dash.insertBefore(dragCard, e.clientY < r.top+r.height/2 ? over : over.nextSibling);

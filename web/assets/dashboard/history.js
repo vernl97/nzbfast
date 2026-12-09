@@ -1,20 +1,18 @@
 // Dashboard module: history.js (split from the oversized dashboard modules)
 // Source modules: queue-history.js
 import { applySafeCssDecl, mountMarkup, reconcileRows } from '../shared/dom.js';
-import { note } from '../shared/sound.js';
 import { originGlyph, originIconHtml, originLabel, svgIc } from './appearance.js';
-import { _set_dashHRev, _set_histLimitOverride, _set_histSearch, fmtEta, fmtSize, histFull, histLimitOverride, histSearch, lastHist, live, tick } from './charts.js';
-import { actArgs, api, busy, esc, fmtRate, key, lastQ, mustOk, num, setHtml, t, tErr, tStatus, tn } from './core.js';
+import { _set_dashHRev, _set_histLimitOverride, _set_histSearch, fmtEta, fmtSize, histFull, histLimitOverride, histSearch, lastHist, tick } from './charts.js';
+import { actArgs, api, busy, esc, fmtRate, lastQ, mustOk, setHtml, t, tErr, tStatus, tn } from './core.js';
 import { LOCALE } from './env.js';
 import { renderQueue, whyPhrase } from './indexer-logs.js';
 import { applyAllCardCaps, colPrefs, displayTitle, histExpanded, histRows, setHistExpanded } from './layout.js';
 import { restoreKbdFocus } from './modals.js';
-import { PROBE, probeHtml } from './preview.js';
-import { clearHistDone, clearHistFailed, dlNzb, hSel, histClearSearch, retryJob, selActive, selCheckHtml, unlockJob, updateSelBar } from './queue-actions.js';
-import { catBadge, identName, identSource, lane, mediaBadge, mediaWarnBlock, pipeline, shapeBadge } from './queue.js';
+import { probeHtml } from './preview.js';
+import { hSel, retryJob, selActive, selCheckHtml, updateSelBar } from './queue-actions.js';
+import { catBadge, identName, identSource, mediaBadge, mediaWarnBlock, shapeBadge } from './queue.js';
 import { escA } from './settings.js';
-import { goSetting } from './setup.js';
-import { eatVolMode, previewMode, say, snd, toast } from './upload.js';
+import { eatVolMode, previewMode, toast } from './upload.js';
 
 
 
@@ -672,7 +670,7 @@ export let histActNeed=0;
                                 // last measured widest
 
 export function fitHistActs(samples){
-  const tb=document.getElementById('hist');
+  const tb=/** @type {HTMLTableElement|null} */(document.getElementById('hist'));
   const cell=tb&&tb.querySelector('tbody td.hacts');
   // Nothing rendered, or the card is not on screen to be measured
   // against (a hidden card measures 0 and would pin an absurd width).
@@ -680,7 +678,7 @@ export function fitHistActs(samples){
   // A width the user dragged for themselves outranks any measurement:
   // applyCols writes it into a colgroup that wins over the th anyway,
   // so setting one here would only make the two disagree.
-  const actsTh=tb.querySelector('thead th.hacts');
+  const actsTh=/** @type {HTMLElement|null} */(tb.querySelector('thead th.hacts'));
   const actsCi=actsTh && actsTh.dataset.ci!=null ? +actsTh.dataset.ci : 3;
   if(colPrefs('hist').w[actsCi]!=null){ document.documentElement.style.removeProperty('--actcolw'); return; }
   const cs=getComputedStyle(cell);
@@ -711,7 +709,6 @@ export function fitHistActs(samples){
   for(const th of tb.tHead.rows[0].cells)
     if(th.classList.contains('selcol')) lead+=th.getBoundingClientRect().width;
   const sizeTh=tb.querySelector('thead th.hprogcol');
-  const metaTh=null;
   const room=tb.clientWidth-lead-(sizeTh?sizeTh.getBoundingClientRect().width:0)-NAME_FLOOR;
   const want=Math.ceil(need+parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight));
   // Take the width only where taking it BUYS the single line. Where it
@@ -738,7 +735,7 @@ export function histTitles(){
   // The name's native tooltip is the fallback for the pointers that
   // never get the hover card below; where the card runs it carries the
   // whole name already, and two tooltips for one name is one too many.
-  for(const n of tb.querySelectorAll('tbody .nmtxt')){
+  for(const n of /** @type {NodeListOf<HTMLElement>} */(tb.querySelectorAll('tbody .nmtxt'))){
     const full=n.dataset.full||n.textContent.trim();
     if(HOVER_FINE.matches||(n.scrollWidth<=n.clientWidth+1&&n.textContent.trim()===full)) n.removeAttribute('title');
     else n.title=full;
@@ -752,7 +749,7 @@ export function histTitles(){
   // the card runs it is also redundant: the card's foot already says the
   // row opens. The rest of what it taught is on the card header's `?`.
   // Coarse pointers get no card, so there it stays as the fallback.
-  for(const tr of tb.querySelectorAll('tbody tr.item')){
+  for(const tr of /** @type {NodeListOf<HTMLElement>} */(tb.querySelectorAll('tbody tr.item'))){
     if(HOVER_FINE.matches) tr.removeAttribute('title');
     else tr.title=t('hist.row.title3','Click the row for details. Every action is on the row itself: ⋯ opens the rest. Double-click plays, right-click opens the same menu.');
   }
@@ -844,26 +841,30 @@ export function histHoverShow(tr){
 }
 
 export function histHoverInit(){
-  const tb=document.querySelector('#hist tbody');
+  const tb=/** @type {HTMLElement|null} */(document.querySelector('#hist tbody'));
   if(!tb||tb.dataset.hov) return;
   tb.dataset.hov='1';                              // the tbody outlives every render
-  tb.addEventListener('mousemove',e=>{ hovX=e.clientX; hovY=e.clientY; });
+  tb.addEventListener('mousemove',e=>{
+    const me=/** @type {MouseEvent} */(e);
+    hovX=me.clientX; hovY=me.clientY;
+  });
   tb.addEventListener('mouseover',e=>{
     if(!HOVER_FINE.matches) return;
-    const td=e.target.closest&&e.target.closest('td.hname');
-    const tr=td&&td.closest('tr.item');
+    const me=/** @type {MouseEvent} */(e), tgt=/** @type {Element} */(me.target);
+    const td=tgt.closest&&tgt.closest('td.hname');
+    const tr=/** @type {HTMLElement|null} */(td&&td.closest('tr.item'));
     if(!tr) return histHoverHide();
     // Anything carrying a tooltip of its own keeps it: the media chip
     // and the shape badge say more about themselves than this could.
-    for(let n=e.target; n&&n!==td; n=n.parentElement)
+    for(let n=tgt; n&&n!==td; n=n.parentElement)
       if(n.hasAttribute&&n.hasAttribute('title')) return histHoverHide();
     if(tr.dataset.id===hovId) return;              // already armed or shown
     histHoverHide();
-    hovId=tr.dataset.id; hovX=e.clientX; hovY=e.clientY;
+    hovId=tr.dataset.id; hovX=me.clientX; hovY=me.clientY;
     hovTimer=setTimeout(()=>histHoverShow(tr),420);
   });
   tb.addEventListener('mouseout',e=>{
-    const to=e.relatedTarget;
+    const to=/** @type {Element|null} */(/** @type {MouseEvent} */(e).relatedTarget);
     if(!to||!to.closest||!to.closest('td.hname')) histHoverHide();
   });
   // Anything that moves the page out from under the card closes it.
@@ -1345,7 +1346,7 @@ export async function toggleHistRow(tr){
   // its own keyed row, so a tick rebuilds it only when its words change - and
   // an open <details> inside it survives every tick that does not.
   histDrawerHtml.set(tr.dataset.id, inner);
-  const d=document.createElement('tr');
+  const d=/** @type {HTMLTableRowElement & {__rkHtml?: string}} */(document.createElement('tr'));
   d.className='drawer';
   d.dataset.rk='hd:'+tr.dataset.id;
   d.__rkHtml=`<tr class="drawer">${inner}</tr>`;

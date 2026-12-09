@@ -7,6 +7,10 @@
 // Deliberately tiny and defensive - it runs before anything else exists,
 // so it cannot call helpers, and a corrupt localStorage value must not
 // stop the page loading.
+/**
+ * Classic-script global this file installs for the page modules.
+ * @typedef {Window & typeof globalThis & {nzbfastSyncThemeColor: () => void}} NzbThemeWindow
+ */
 (function(){
   try{
     var r=document.documentElement;
@@ -30,7 +34,7 @@
     // and its 0.8-1.4 range so an existing setting starts working rather
     // than resetting.
     var f=parseFloat(localStorage.getItem('nzbfastFontScale'));
-    if(f>=0.8&&f<=1.4) r.style.setProperty('--ui-zoom',f);
+    if(f>=0.8&&f<=1.4) r.style.setProperty('--ui-zoom',String(f));
     // §Stage6 appearance layers. Same reasoning as the theme: applied
     // before first paint, so nobody watches the page change shape after
     // it has already drawn. Each value is checked against a fixed list,
@@ -77,7 +81,7 @@
 // The colours are literals for the same reason the tags are: this runs
 // before the <style> below has been parsed, so there is no computed --bg
 // to read yet. They ARE the palette's --bg - move them when it moves.
-window.nzbfastSyncThemeColor = function(){
+/** @type {NzbThemeWindow} */ (window).nzbfastSyncThemeColor = function(){
   var THEME_BG = {light:'#eef0f5', dark:'#0e1014', contrast:'#000000'};
   var tags = document.querySelectorAll('meta[name="theme-color"]');
   if(!tags.length) return;
@@ -91,9 +95,9 @@ window.nzbfastSyncThemeColor = function(){
   }catch(e){/* private mode: fall through to the theme */}
   if(!c) c = THEME_BG[document.documentElement.getAttribute('data-theme')] || null;
   for(var i=0;i<tags.length;i++){
-    var t = tags[i];
+    var t = /** @type {HTMLMetaElement} */ (tags[i]);
     if(c){ if(t.dataset.auto===undefined) t.dataset.auto = t.content; t.content = c; }
     else if(t.dataset.auto!==undefined){ t.content = t.dataset.auto; delete t.dataset.auto; }
   }
 };
-window.nzbfastSyncThemeColor();
+/** @type {NzbThemeWindow} */ (window).nzbfastSyncThemeColor();

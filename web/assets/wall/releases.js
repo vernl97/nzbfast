@@ -58,9 +58,9 @@ export function toggleViewMenu(want) {
 
 export function viewBadge() {
   const n = [
-    document.getElementById('catGroup').checked,
-    !document.getElementById('matchedOnly').checked,
-    st.view === 'releases' && !document.getElementById('onlyComplete').checked,
+    /** @type {HTMLInputElement} */ (document.getElementById('catGroup')).checked,
+    !/** @type {HTMLInputElement} */ (document.getElementById('matchedOnly')).checked,
+    st.view === 'releases' && !/** @type {HTMLInputElement} */ (document.getElementById('onlyComplete')).checked,
     st.density !== 'm',
   ].filter(Boolean).length;
   const b = document.getElementById('viewBtn');
@@ -109,8 +109,11 @@ export function applyZoom() {
   if (z) w.style.setProperty('--tile', z + 'px');
   else w.style.removeProperty('--tile');
   w.classList.toggle('small', effTile() < 120);
-  document.getElementById('zoom').value = effTile();
-  document.querySelectorAll('#densctl button').forEach(b => press(b, !st.zoomPx && b.dataset.d === st.density));
+  /** @type {HTMLInputElement} */ (document.getElementById('zoom')).value = String(effTile());
+  document.querySelectorAll('#densctl button').forEach(b => {
+    const btn = /** @type {HTMLElement} */ (b);
+    press(btn, !st.zoomPx && btn.dataset.d === st.density);
+  });
   const grid = st.view === 'wall';
   document.getElementById('zoomwrap').style.display = grid ? '' : 'none';
   document.getElementById('densctl').style.display = grid ? '' : 'none';
@@ -145,11 +148,17 @@ export function setSortDir(flip) {
 }
 
 export function syncTabs() {
-  document.querySelectorAll('#tabs button').forEach(x => press(x, x.dataset.k === st.tab));
+  document.querySelectorAll('#tabs button').forEach(x => {
+    const btn = /** @type {HTMLElement} */ (x);
+    press(btn, btn.dataset.k === st.tab);
+  });
 }
 
 export function syncViews() {
-  document.querySelectorAll('#views button').forEach(b => press(b, b.dataset.v === st.view));
+  document.querySelectorAll('#views button').forEach(b => {
+    const btn = /** @type {HTMLElement} */ (b);
+    press(btn, btn.dataset.v === st.view);
+  });
 }
 
 export function setView(v) {
@@ -167,7 +176,9 @@ export function setView(v) {
   renderDir();
   document.getElementById('matchedOnly').parentElement.style.display = rel ? 'none' : '';
   document.getElementById('catGroup').parentElement.style.display = rel ? 'none' : '';
-  document.querySelectorAll('.listonly').forEach(node => { node.style.display = rel ? '' : 'none'; });
+  document.querySelectorAll('.listonly').forEach(node => {
+    /** @type {HTMLElement} */ (node).style.display = rel ? '' : 'none';
+  });
   spotCtl();
   viewBadge();
   renderChips();
@@ -215,8 +226,8 @@ export function healthCellNode(r) {
 }
 
 export function grpCtl() {
-  const box = document.getElementById('grpTitle');
-  const lab = document.getElementById('grptog');
+  const box = /** @type {HTMLInputElement} */ (document.getElementById('grpTitle'));
+  const lab = /** @type {HTMLElement} */ (document.getElementById('grptog'));
   if (!box || !lab) return;
   const ok = curScope() === 'mine';
   box.disabled = !ok;
@@ -316,9 +327,10 @@ export function grpRowNode(c) {
 }
 
 export function emptyRowNode() {
-  const scope = (document.getElementById('scope') || { value: 'mine' }).value;
+  const scopeEl = /** @type {HTMLSelectElement} */ (document.getElementById('scope'));
+  const scope = scopeEl ? scopeEl.value : 'mine';
   const parts = [t('wall.nomatch', 'No matches.')];
-  if (scope !== 'spots' && document.getElementById('onlyComplete').checked) {
+  if (scope !== 'spots' && /** @type {HTMLInputElement} */ (document.getElementById('onlyComplete')).checked) {
     parts.push(
       ' ',
       t('wall.empty.inc', 'Incomplete releases are hidden.'),
@@ -369,7 +381,7 @@ export function renderGroups() {
 export async function toggleExp(k) {
   if (st.gexp.has(k)) { st.gexp.delete(k); renderGroups(); return; }
   st.gexp.add(k);
-  const complete = document.getElementById('onlyComplete').checked ? 1 : 0;
+  const complete = /** @type {HTMLInputElement} */ (document.getElementById('onlyComplete')).checked ? 1 : 0;
   const ck = relKey(k);
   if (!st.relCache.has(ck)) {
     try {
@@ -393,9 +405,9 @@ export async function toggleExp(k) {
 
 export async function groupFetch(seq) {
   try {
-    const q = document.getElementById('q').value.trim();
-    const sort = GRP_SORT[document.getElementById('lsort').value] || 'latest';
-    const complete = document.getElementById('onlyComplete').checked ? 1 : 0;
+    const q = /** @type {HTMLInputElement} */ (document.getElementById('q')).value.trim();
+    const sort = GRP_SORT[/** @type {HTMLSelectElement} */ (document.getElementById('lsort')).value] || 'latest';
+    const complete = /** @type {HTMLInputElement} */ (document.getElementById('onlyComplete')).checked ? 1 : 0;
     const j = await api(
       'wall2',
       `&cat=${encodeURIComponent(st.tab || 'all')}&q=${encodeURIComponent(q)}` +
@@ -421,9 +433,9 @@ export async function browseFetch(opts) {
   const seq = ++st.lseq;
   if (!bg) st.lfgPending++;
   try {
-    const q = document.getElementById('q').value.trim();
-    const sort = document.getElementById('lsort').value;
-    const complete = document.getElementById('onlyComplete').checked ? 1 : 0;
+    const q = /** @type {HTMLInputElement} */ (document.getElementById('q')).value.trim();
+    const sort = /** @type {HTMLSelectElement} */ (document.getElementById('lsort')).value;
+    const complete = /** @type {HTMLInputElement} */ (document.getElementById('onlyComplete')).checked ? 1 : 0;
     const dir = curDesc() ? 'desc' : 'asc';
     const scope = curScope();
     if (scope === 'spots') { dropExt(); return spotFetch(seq, q); }
@@ -566,7 +578,7 @@ export function nameBadgesNode(r) {
 
 export function actCellNode(r) {
   const infoTitle = t('wall.info.title', 'Show details and every release of this title');
-  const canDl = r.complete || !document.getElementById('onlyComplete').checked;
+  const canDl = r.complete || !/** @type {HTMLInputElement} */ (document.getElementById('onlyComplete')).checked;
   return el('td', { className: 'w-act-cell' },
     el('button', {
       className: 'act ghost',
@@ -622,7 +634,7 @@ export function toggleXsrc(gi) {
   if (open) st.xexp.delete(gi);
   else st.xexp.add(gi);
   document.querySelectorAll(`#lbody tr[data-xsrc="${gi}"]`).forEach(tr => {
-    tr.style.display = open ? 'none' : '';
+    /** @type {HTMLElement} */ (tr).style.display = open ? 'none' : '';
   });
   document.querySelectorAll(`#lbody [data-xexp="${gi}"]`).forEach(b => {
     b.setAttribute('aria-expanded', open ? 'false' : 'true');
@@ -714,14 +726,16 @@ export function extRowNodes(x, gi) {
 export function spotCtl() {
   const opt = document.getElementById('scopeSpots');
   if (opt && !SPOT_ON) opt.remove();
-  const sc = document.getElementById('scope');
+  const sc = /** @type {HTMLSelectElement} */ (document.getElementById('scope'));
   const on = SPOT_ON && sc && sc.value === 'spots' &&
     document.getElementById('list').style.display !== 'none';
-  document.querySelectorAll('.spotonly').forEach(node => { node.style.display = on ? '' : 'none'; });
+  document.querySelectorAll('.spotonly').forEach(node => {
+    /** @type {HTMLElement} */ (node).style.display = on ? '' : 'none';
+  });
 }
 
 export async function spotFetch(seq, q) {
-  const adult = document.getElementById('spotAdult').checked ? 1 : 0;
+  const adult = /** @type {HTMLInputElement} */ (document.getElementById('spotAdult')).checked ? 1 : 0;
   const kindMap = { movie: '0', tv: '0', music: '1', other: '' };
   const cat = kindMap[st.tab] != null ? kindMap[st.tab] : '';
   const j = await api(
@@ -774,15 +788,15 @@ export function pageFoot() {
   const last = Math.min((st.lpage + 1) * LPAGE, st.ltotal);
   document.getElementById('lrange').textContent =
     st.ltotal ? `${st.ltotal ? st.lpage * LPAGE + 1 : 0}–${last} / ${st.ltotal}` : '';
-  document.getElementById('lprev').disabled = st.lpage === 0;
-  document.getElementById('lnext').disabled = last >= st.ltotal;
+  /** @type {HTMLButtonElement} */ (document.getElementById('lprev')).disabled = st.lpage === 0;
+  /** @type {HTMLButtonElement} */ (document.getElementById('lnext')).disabled = last >= st.ltotal;
   const c = document.getElementById('count').textContent.trim();
   const r = document.getElementById('lrange').textContent.trim();
   sayResult(st.ltotal ? [c, r].filter(Boolean).join(' · ') : t('wall.nomatch', 'No matches.'));
 }
 
 export function extSorted() {
-  const s = document.getElementById('lsort').value;
+  const s = /** @type {HTMLSelectElement} */ (document.getElementById('lsort')).value;
   const key =
     s === 'name' ? x => (x.title || '').toLowerCase() :
     s === 'kind' ? x => (x.kind || '').toLowerCase() :
@@ -823,13 +837,14 @@ export function renderList(rows) {
 }
 
 export function markSortHeads() {
-  let cur = document.getElementById('lsort').value;
+  let cur = /** @type {HTMLSelectElement} */ (document.getElementById('lsort')).value;
   if (grpOn() && !GRP_REAL.has(cur)) cur = 'posted';
   document.querySelectorAll('#ltable th.sortable').forEach(th => {
-    const on = th.dataset.lsort === cur || (th.dataset.lsort === 'posted' && cur === 'seen');
-    th.classList.toggle('on', on);
-    th.classList.toggle('asc', !curDesc());
-    th.setAttribute('aria-sort', on ? (curDesc() ? 'descending' : 'ascending') : 'none');
+    const head = /** @type {HTMLElement} */ (th);
+    const on = head.dataset.lsort === cur || (head.dataset.lsort === 'posted' && cur === 'seen');
+    head.classList.toggle('on', on);
+    head.classList.toggle('asc', !curDesc());
+    head.setAttribute('aria-sort', on ? (curDesc() ? 'descending' : 'ascending') : 'none');
   });
 }
 
@@ -838,10 +853,11 @@ export function updateSelBar() {
   document.getElementById('selbar').style.display = n ? 'flex' : 'none';
   document.getElementById('selcount').textContent =
     n ? tn('wall.sel.n', n, '{n} selected', '{n} selected') : '';
-  const boxes = [...document.querySelectorAll('#lbody [data-sel]')];
+  const boxes = [...document.querySelectorAll('#lbody [data-sel]')]
+    .map(c => /** @type {HTMLInputElement} */ (c));
   const all = boxes.length > 0 && boxes.every(c => st.lsel.has(+c.dataset.sel));
   const some = boxes.some(c => st.lsel.has(+c.dataset.sel));
-  const h = document.getElementById('selAll');
+  const h = /** @type {HTMLInputElement} */ (document.getElementById('selAll'));
   h.checked = all;
   h.indeterminate = !all && some;
   if (n !== st.selSaid) {

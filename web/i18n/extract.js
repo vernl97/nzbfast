@@ -13,8 +13,12 @@
 // is ever wanted, give it a `data-i18n` home first.
 //  - t('k','default') / t2('k','default') in JS (t2 is an alias)
 //  - tn('base',n,'one','many') → base.one / base.many
-// Plus hand-maintained lists: dynamic-key families (status.*, err.*,
-// bench.bn.*) whose keys are computed at runtime.
+// Plus hand-maintained lists for the dynamic-key families that are still
+// computed at runtime (status.*, err.*, set.g.*, hist.*, and the table-driven
+// chip.*, drawer.*, idx.want.*, wall.cat.*, grp.h.kind). Families that now go
+// through callable literal-key maps (unit.*, shape.*, snd.ev.*, bench.bn.*,
+// grp.cat.*, pq.age.b*) are ordinary literal t() calls and are scraped above;
+// do not re-list them here, or a rename drifts out of sync with the source.
 //
 // Plurals: English (the reference) has just the CLDR one|other categories,
 // stored as base.one / base.many (".many" is the historical suffix for the
@@ -114,34 +118,6 @@ Object.assign(out, {
   // hist.vh: t(totBad===1?'hist.vh.bad.one':…)
   'hist.vh.bad.one': '{n} bad block across the last {m}',
   'hist.vh.bad.many': '{n} bad blocks across the last {m}',
-  // Archive-shape badge tokens: rendered via t('shape.'+tok, SHAPE_EN[tok])
-  // from the daemon's token list, so the key is computed at the call site.
-  'shape.rar5': 'RAR5', 'shape.rar4': 'RAR4', 'shape.7z': '7z', 'shape.zip': 'zip',
-  'shape.store': 'stored', 'shape.compressed': 'compressed', 'shape.mixed': 'mixed',
-  'shape.encrypted': 'encrypted',
-  'shape.one-pass': 'one-pass', 'shape.unlock-at-end': 'unlocked at the end',
-  'shape.on-disk': 'unpacked after download', 'shape.mixed-pass': 'partly on disk',
-  'shape.inner-7z': '7z inside', 'shape.inner-rar': 'RAR inside',
-  // Post-age buckets: rendered via t('pq.age.b'+key, AGE_EN[key]) from
-  // the daemon's own bucket key, so the key is computed at the call
-  // site and the scrape above cannot see it. The RANGES are
-  // nzbkit::oracle::age_bucket's and must not move here; what a
-  // catalogue translates is the day/year marker.
-  'pq.age.b0': '0-1d', 'pq.age.b1': '1-7d', 'pq.age.b2': '7-30d',
-  'pq.age.b3': '30-90d', 'pq.age.b4': '90-365d', 'pq.age.b5': '1-3y',
-  'pq.age.b6': '3y+',
-  // sysbench bottleneck tags
-  'bench.bn.network': 'network', 'bench.bn.compute': 'compute', 'bench.bn.disk': 'disk',
-  // Speed units: rendered via unit(k) = t('unit.'+k, UNIT_EN[k]). Latin
-  // scripts keep the SI abbreviations; Cyrillic/Greek localize (e.g. ГБ/с).
-  'unit.MB': 'MB', 'unit.GB': 'GB', 'unit.TB': 'TB',
-  // ...and the 1024-based trio, which release sizes are quoted in
-  // everywhere in this world (indexers, SABnzbd, our own `mb` field).
-  // fmtMB divides by 1024 and now says so; it used to divide by 1024 and
-  // print "GB" beside decimal disk-space readouts calling different
-  // bytes the same name.
-  'unit.MiB': 'MiB', 'unit.GiB': 'GiB', 'unit.TiB': 'TiB',
-  'unit.MBs': 'MB/s', 'unit.GBs': 'GB/s', 'unit.Mbs': 'Mb/s', 'unit.Gbs': 'Gb/s',
   // Group-browser column headings: gbHead() renders each one through a
   // local col(cls,key,def,sort) helper, so t() is called with a variable.
   // The other five (group/vol/avg/act/last) are scraped only because the
@@ -153,18 +129,6 @@ Object.assign(out, {
   // t() call; its three siblings had no literal anywhere.
   'wall.cat.tv': 'TV shows', 'wall.cat.movies': 'Movies',
   'wall.cat.other': 'Other',
-  // Group-browser category chips: rendered via t('grp.cat.'+c, GB_CAT_EN[c])
-  'grp.cat.all': 'All', 'grp.cat.movies': 'Movies', 'grp.cat.tv': 'TV',
-  'grp.cat.music': 'Music', 'grp.cat.books': 'Books', 'grp.cat.comics': 'Comics',
-  'grp.cat.games': 'Games', 'grp.cat.software': 'Software', 'grp.cat.anime': 'Anime',
-  'grp.cat.sports': 'Sports & motors', 'grp.cat.adult': 'Adult', 'grp.cat.other': 'Other',
-  // Sounds card event labels: rendered via t('snd.ev.'+key, SND[key].label)
-  'snd.ev.click': 'Button press', 'snd.ev.added': 'Download added',
-  'snd.ev.watchlist': 'Watchlist grab', 'snd.ev.complete': 'Download complete',
-  'snd.ev.alldone': 'Queue finished', 'snd.ev.failed': 'Download failed',
-  'snd.ev.password': 'Password needed', 'snd.ev.pause': 'Paused / resumed',
-  'snd.ev.conn': 'Connection lost / restored', 'snd.ev.update': 'Update available',
-  'snd.ev.warn': 'Warning', 'snd.ev.refuse': 'Error or refused action',
   // INTEREST_LABELS: the opt-in indexing choices. Built from a table
   // keyed by the daemon's interest keys, so t() is called with a
   // variable and the scraper cannot see them.

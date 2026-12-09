@@ -5,7 +5,7 @@ import { clearHistDone, clearHistFailed, clearQueue, delHist, delHistFiles, dism
 import { addListSrc, addWatchRow, delWatchFailed, listSyncNow, lsrcMode, saveInterests, saveListSrc, saveWatchlist, watchCheckNow, watchFrom, wlKind } from './watchlist.js';
 import { clearLookColors, exportLook, importLook, jfFold, promoteFile, resetAppearance, restartDaemon, setAccent, setFontScale, setLook, setLookColor, setTheme, stopDaemon } from './appearance.js';
 import { busyMenu, busyMoreMenu, moreMenu, navMenu, qShowMore, queueMenu, setHeroHist, setQSearch, setUnitMode, tick, toggleIdxPaused } from './charts.js';
-import { _set_lastProvSort, api, appOpenHref, cancelFinish, closeHelp, dismissAppNotice, durNoticeClear, key, keyCancel, keySubmit, keyToggleShow, openApiCopy, openApiDone, openApiFix, openApiHush, reenterKey, setLimit, t, tErr, toggleOffline, togglePause } from './core.js';
+import { _set_lastProvSort, api, appOpenHref, cancelFinish, closeHelp, dismissAppNotice, durNoticeClear, keyCancel, keySubmit, keyToggleShow, openApiCopy, openApiDone, openApiFix, openApiHush, reenterKey, setLimit, t, tErr, toggleOffline, togglePause } from './core.js';
 import { doSearch, grab, landOnServer, renderSearch, scanNow, setBrowseArt, setIdxPaused, setIndexEnabled } from './indexer-logs.js';
 import { applyConns, divWithOff, loadBenchHist, runBench, runDiv, runLadder, runLadderAll, sortServersBySpeed } from './ladder.js';
 import { adCancel, adDest, adOk, applyDropLayout, nzbModalClose, nzbModalPick, nzbModalSubmit, previewDrop, previewSnd, setErrPopup, setNotify, setSounds, setSpeedMode, toast, toggleSounds, ttsTest } from './upload.js';
@@ -19,6 +19,7 @@ import { benchWarm, blockRefilled, carryWithOff, delServer, editServer, groupSug
 import { applyPreset, applyRole, copyStartUrl, goSetting, omdbSignup, pickRole, roleTick, saveSetupLine, showAllCards, skipSetupLine } from './setup.js';
 import { addArrRow, addCatFileRow, addCatRow, addFeedRow, addIdxRow, addNotifyRow, addSchedRow, addSmartRow, arrKindChanged, catFileCheck, catSlugEcho, idxKindChanged, notifyKindChanged, previewFeed, saveArr, saveCatFiles, saveCats, saveFeeds, saveIdx, saveNotify, saveSmart, schedActChanged, stageSchedule, testFeed, testIdx, testNotify } from './settings-lists.js';
 import { _set_SRV_DIRTY, backupDownload, backupRestore, checkUpdateNow, discardAll, goDash, histCleanToggle, jumpToUpdates, landOnRow, markListDirty, newApiKey, newNzbKey, renameExample, renameToggles, renderSaveBar, saveAll, saveKey, savePrefQuality, saveWebPassword, setCfg, setEssentialMode, setGoGroup, setHistAge, setLang, setSearch, setView, showApiKey, showNzbKey, signOutEverywhere } from './settings.js';
+/** @type {Record<string, Record<string, Function>>} */
 const STATIC_HANDLERS = {};
 function regStatic(ev, id, fn){ (STATIC_HANDLERS[ev] ||= Object.create(null))[id] = fn; }
 regStatic("click", "nav-menu", function(event){ return navMenu(event) });
@@ -89,7 +90,7 @@ regStatic("click", "discard-all", function(event){ discardAll() });
 regStatic("click", "save-all", function(event){ saveAll(this) });
 regStatic("input", "settings-search", function(event){ setSearch(this.value) });
 regStatic("keydown", "settings-search-clear", function(event){ if(event.key==='Escape'){this.value='';setSearch('')} });
-regStatic("click", "settings-search-reset", function(event){ const q=document.getElementById('setQ');q.value='';setSearch('');q.focus() });
+regStatic("click", "settings-search-reset", function(event){ const q=/** @type {HTMLInputElement} */ (document.getElementById('setQ'));q.value='';setSearch('');q.focus() });
 regStatic("change", "cfg-essential-mode", function(event){ setEssentialMode(this.checked) });
 regStatic("change", "cfg-theme", function(event){ setTheme(this.value) });
 regStatic("input", "cfg-accent", function(event){ setAccent(this.value) });
@@ -258,7 +259,7 @@ regStatic("change", "cfg-index-pesto", function(event){ setCfg('index_pesto',thi
 regStatic("change", "cfg-index-pesto-budget", function(event){ setCfg('index_pesto_budget',this.value) });
 regStatic("change", "cfg-index-nzbimport", function(event){ setCfg('index_nzbimport',this.checked?1:0) });
 regStatic("change", "cfg-index-nzbimport-budget", function(event){ setCfg('index_nzbimport_budget',this.value) });
-regStatic("click", "index-scan-now", function(event){ scanNow(this, +document.getElementById('s_scan_depth').value||0) });
+regStatic("click", "index-scan-now", function(event){ const d=/** @type {HTMLInputElement} */ (document.getElementById('s_scan_depth'));scanNow(this, +d.value||0) });
 regStatic("change", "cfg-index-max-age-secs", function(event){ setCfg('index_max_age_secs',(+this.value||0)*86400) });
 regStatic("change", "cfg-index-retention", function(event){ setCfg('index_retention',this.checked?1:0) });
 regStatic("change", "cfg-index-pause-on-download", function(event){ setCfg('index_pause_on_download',this.checked?1:0) });
@@ -323,7 +324,7 @@ regStatic("change", "cfg-prov-sort", function(event){ localStorage.provSortSecs=
 regStatic("change", "cfg-add-ask", function(event){ localStorage.nzbfastAddAsk=this.checked?'1':'0'; toast(t('toast.savedBrowser','Saved for this browser.')) });
 regStatic("change", "cfg-drop-layout", function(event){ localStorage.nzbfastDropLayout=this.value; applyDropLayout(); previewDrop() });
 regStatic("change", "cfg-drop-emphasis", function(event){ localStorage.nzbfastDropEmphasis=this.value; applyDropLayout(); previewDrop() });
-regStatic("click", "preview-drop", function(event){ previewDrop(this) });
+regStatic("click", "preview-drop", function(event){ previewDrop() });
 regStatic("change", "cfg-hero-history", function(event){ setHeroHist(this.checked) });
 regStatic("change", "cfg-foot-system", function(event){ setFootSys(this.checked) });
 regStatic("click", "toggle-layout-edit", function(event){ toggleLayoutEdit(true) });
@@ -593,61 +594,106 @@ DYN_ACTIONS.unlockJob = function(event, a){ return unlockJob(a[0]); };
 DYN_ACTIONS.retryJob = function(event, a){ return retryJob(a[0]); };
 DYN_ACTIONS.qRowMenu = function(event, a){ return qRowMenu(event, a[0], a[1], a[2], a[3], a[4]); };
 
-function parseArgs(el, attr){
+const BUBBLE_MAP = [
+  ['click',       'shClick',       'act',        'args'],
+  ['change',      'shChange',      'evChange',   'changeArgs'],
+  ['input',       'shInput',       'evInput',    'inputArgs'],
+  ['keydown',     'shKeydown',     'evKeydown',  'keydownArgs'],
+  ['dblclick',    'shDblclick',    'evDblclick', 'dblclickArgs'],
+  ['contextmenu', 'shContextmenu', 'ctx',        'ctxArgs'],
+];
+
+/**
+ * @param {string} evName
+ * @returns {string}
+ */
+function dynAttrFor(evName){
+  return evName === 'click' ? 'data-act'
+    : evName === 'contextmenu' ? 'data-ctx'
+    : 'data-ev-' + evName;
+}
+
+/**
+ * @typedef {Element & {dataset: DOMStringMap}} DataElement
+ */
+
+/**
+ * @param {EventTarget|null} node
+ * @returns {node is DataElement}
+ */
+function isElement(node){
+  return !!node && /** @type {Node} */ (node).nodeType === 1;
+}
+
+/**
+ * @param {DataElement} el
+ * @param {string} attr
+ * @returns {unknown[]}
+ */
+export function parseArgs(el, attr){
   const raw = el && el.dataset ? el.dataset[attr] : '';
   if(!raw) return [];
   try{ return JSON.parse(raw); }catch(_){ return []; }
+}
+
+/**
+ * Run the delegated bubble handlers for one event: the dynamic handler
+ * (data-act / data-ev-*) runs before the static handler (data-sh-*) on the
+ * same element, then the walk continues to the parent. data-stop ends the
+ * walk after the current element; event.cancelBubble ends it as well.
+ * A handler returning false prevents the browser default.
+ * @param {Event} event
+ * @param {string} evName
+ * @param {Record<string, Function>} [dynActions]
+ * @param {Record<string, Record<string, Function>>} [staticHandlers]
+ */
+export function dispatchBubbleEvent(event, evName, dynActions = DYN_ACTIONS, staticHandlers = STATIC_HANDLERS){
+  const row = BUBBLE_MAP.find(r => r[0] === evName);
+  if(!row) return;
+  const [, shKey, dynKey, argsKey] = row;
+  const shAttr = 'data-sh-' + evName;
+  const dynAttr = dynAttrFor(evName);
+  const target = event.target;
+  if(!isElement(target)) return;
+  let cur = target;
+  while(cur){
+    const hasDyn = cur.hasAttribute(dynAttr);
+    const hasSh = cur.hasAttribute(shAttr);
+    if(hasDyn){
+      // Legacy contract: data-stop is only honoured on elements that carry a
+      // dynamic attribute, and it returns after the dynamic handler, before
+      // the same element's static handler. Truthiness is on the dataset value.
+      if(cur.dataset.stop) event.stopPropagation();
+      const fn = dynActions[cur.dataset[dynKey]];
+      if(fn){
+        const ret = fn.call(cur, event, parseArgs(cur, argsKey));
+        if(ret === false) event.preventDefault();
+      }
+      if(cur.dataset.stop) return;
+    }
+    if(hasSh){
+      const map = staticHandlers[evName];
+      const fn = map && map[cur.dataset[shKey]];
+      if(fn){
+        const ret = fn.call(cur, event);
+        if(ret === false) event.preventDefault();
+      }
+    }
+    if(event.cancelBubble) return;
+    cur = cur.parentElement;
+  }
 }
 
 export function init_events(){
   // Capture-phase broken-image handler for browse thumbnails (replaces inline onerror=)
   document.addEventListener('error', e => {
     const img = e.target;
-    if(img && img.tagName === 'IMG' && img.classList.contains('rowart')) img.classList.add('gone');
+    if(isElement(img) && img.tagName === 'IMG' && img.classList.contains('rowart')) img.classList.add('gone');
   }, true);
 
   // Delegated bubbling events for both static (data-sh-*) and dynamic (data-act / data-ev-*) controls
-  const BUBBLE_MAP = [
-    ['click',       'shClick',       'act',        'args'],
-    ['change',      'shChange',      'evChange',   'changeArgs'],
-    ['input',       'shInput',       'evInput',    'inputArgs'],
-    ['keydown',     'shKeydown',     'evKeydown',  'keydownArgs'],
-    ['dblclick',    'shDblclick',    'evDblclick', 'dblclickArgs'],
-    ['contextmenu', 'shContextmenu', 'ctx',        'ctxArgs'],
-  ];
-
-  for(const [evName, shKey, dynKey, argsKey] of BUBBLE_MAP){
-    const shAttr = 'data-sh-' + evName;
-    const dynAttr = evName === 'click' ? 'data-act'
-      : evName === 'contextmenu' ? 'data-ctx'
-      : 'data-ev-' + evName;
-    document.addEventListener(evName, event => {
-      // Walk up from event.target so nested handlers (e.g. button inside tr) run in natural bubble order
-      let cur = event.target;
-      while(cur && cur.nodeType === 1){
-        const hasDyn = cur.hasAttribute(dynAttr);
-        const hasSh = cur.hasAttribute(shAttr);
-        if(hasDyn){
-          if(cur.dataset.stop) event.stopPropagation();
-          const fn = DYN_ACTIONS[cur.dataset[dynKey]];
-          if(fn){
-            const ret = fn.call(cur, event, parseArgs(cur, argsKey));
-            if(ret === false) event.preventDefault();
-          }
-          if(cur.dataset.stop) return;
-        }
-        if(hasSh){
-          const map = STATIC_HANDLERS[evName];
-          const fn = map && map[cur.dataset[shKey]];
-          if(fn){
-            const ret = fn.call(cur, event);
-            if(ret === false) event.preventDefault();
-          }
-        }
-        if(event.cancelBubble) return;
-        cur = cur.parentElement;
-      }
-    });
+  for(const [evName] of BUBBLE_MAP){
+    document.addEventListener(evName, event => dispatchBubbleEvent(event, evName));
   }
 
   // Non-bubbling static events (toggle, error, seeking) bound directly to their elements
@@ -656,7 +702,8 @@ export function init_events(){
     if(!map) continue;
     const attr = 'data-sh-' + evName;
     const key = 'sh' + evName[0].toUpperCase() + evName.slice(1);
-    document.querySelectorAll('[' + attr + ']').forEach(node => {
+    const nodes = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[' + attr + ']'));
+    nodes.forEach(node => {
       const fn = map[node.dataset[key]];
       if(fn) node.addEventListener(evName, event => {
         const ret = fn.call(node, event);

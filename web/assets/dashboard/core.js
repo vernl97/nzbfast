@@ -138,7 +138,7 @@ export function setRowLabelVars(){
 
 export function applyI18n(){
   setRowLabelVars();
-  document.querySelectorAll('[data-i18n]').forEach(el=>{
+  document.querySelectorAll('[data-i18n]').forEach(/** @param {HTMLElement} el */ el=>{
     const tr=I18N[el.dataset.i18n]; if(tr==null) return;
     const n=el.firstChild;
     if(n && n.nodeType===3 && el.children.length)
@@ -147,7 +147,7 @@ export function applyI18n(){
   });
   // Rich-text keys (inline <b>/<a> markup travels WITH the translation;
   // catalogues ship inside the binary, so this HTML is trusted).
-  document.querySelectorAll('[data-i18n-html]').forEach(el=>{
+  document.querySelectorAll('[data-i18n-html]').forEach(/** @param {HTMLElement} el */ el=>{
     const tr=I18N[el.dataset.i18nHtml]; if(tr!=null) renderSafeHtml(el, tr);
   });
   // A STATIC aria-label with no visible twin and no tooltip to hang a
@@ -157,10 +157,10 @@ export function applyI18n(){
   // `extract.js` has no aria scrape at all. The key names an EXISTING
   // string - this attribute adds no reference entry and no translation
   // work, which is why it is a separate pass and not a new key.
-  document.querySelectorAll('[data-i18n-aria]').forEach(el=>{
+  document.querySelectorAll('[data-i18n-aria]').forEach(/** @param {HTMLElement} el */ el=>{
     const tr=I18N[el.dataset.i18nAria]; if(tr!=null) el.setAttribute('aria-label',tr);
   });
-  document.querySelectorAll('[data-i18n-title]').forEach(el=>{
+  document.querySelectorAll('[data-i18n-title]').forEach(/** @param {HTMLElement} el */ el=>{
     const tr=I18N[el.dataset.i18nTitle]; if(tr==null) return;
     el.title=tr;
     // Icon-only controls carry the same sentence as their accessible
@@ -172,7 +172,7 @@ export function applyI18n(){
   // reach them: drop the memo and let the next poll repaint them in
   // the new language.
   _set_busyShown('\0');
-  document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(/** @param {HTMLInputElement} el */ el=>{
     const tr=I18N[el.dataset.i18nPlaceholder]; if(tr!=null) el.placeholder=tr;
     // Same rule as the titles above. A placeholder is not a name - it is
     // gone the moment you type - so the few fields with no visible label
@@ -192,10 +192,11 @@ export function applyI18n(){
   labelRows();      // re-derive control names in the new language
   // The settings rail is built from JS strings, not data-i18n markup, so
   // the sweep above cannot reach it. Re-render it if the shell exists.
-  if(typeof initSetShell!=='undefined' && initSetShell.done){
+  const setShell=/** @type {(() => void) & {done?: boolean}} */ (initSetShell);
+  if(typeof initSetShell!=='undefined' && setShell.done){
     buildSetRail();
     setCards().forEach(c=>{
-      const b=c.querySelector('.setmore');
+      const b=/** @type {(HTMLElement & {_label?: () => void}) | null} */ (c.querySelector('.setmore'));
       if(b && typeof b._label==='function') b._label();
     });
   }
@@ -217,7 +218,7 @@ export function labelRows(){
     const n=lab.firstChild;
     const name=((n && n.nodeType===3) ? n.nodeValue : lab.textContent).trim();
     if(!name) return;
-    row.querySelectorAll('input,select,textarea').forEach(el=>{
+    row.querySelectorAll('input,select,textarea').forEach(/** @param {HTMLInputElement} el */ el=>{
       if(el.type==='hidden' || el.closest('label')) return;
       if(el.hasAttribute('aria-labelledby')) return;
       // Overwrite only names WE stamped (data-lr): a hand-written
@@ -236,7 +237,7 @@ export function labelRows(){
 export function phq(s){ return matchMedia('(pointer:coarse)').matches ? s.replace(/\s*\( \/ \)\s*$/,'') : s; }
 
 export function stripKbdHint(){
-  const q=document.getElementById('q');
+  const q=/** @type {HTMLInputElement|null} */ (document.getElementById('q'));
   if(!q) return;
   q.placeholder=phq(q.placeholder);
   // ...and the accessible name follows it, always without the hint: a
@@ -319,7 +320,7 @@ export function injectHelp(){
   }
   injectCardLinks();
   // The header 📖 pill opens the drawer at the manual's top, too.
-  const man=document.querySelector('header a[href="/manual"], header a[data-manual]');
+  const man=/** @type {HTMLAnchorElement|null} */ (document.querySelector('header a[href="/manual"], header a[data-manual]'));
   if(man){ man.setAttribute('data-manual','1'); man.href=manualUrl(''); man.removeAttribute('target');
     man.onclick=e=>{ if(e.metaKey||e.ctrlKey||e.shiftKey||e.button) return;
       e.preventDefault(); openHelp(''); }; }
@@ -332,7 +333,7 @@ export function injectHelp(){
 // beside the ? copies the card's own URL.
 export function injectCardLinks(){
   const title=t('set.cardlink.title','Copy a link straight to this section');
-  for(const c of document.querySelectorAll('#settingsview .card.set[data-sk]')){
+  for(const c of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#settingsview .card.set[data-sk]'))){
     const h3=c.querySelector('h3');
     if(!h3 || h3.querySelector('.cardlink')) continue;
     const b=document.createElement('button');
@@ -362,9 +363,9 @@ export async function copyCardLink(sk){
 export function openHelp(anchor){
   if(matchMedia('(max-width:640px)').matches){
     window.open(manualUrl(anchor),'_blank','noopener'); return; }
-  const d=document.getElementById('helpDrawer'), f=document.getElementById('hdFrame');
+  const d=document.getElementById('helpDrawer'), f=/** @type {HTMLIFrameElement|null} */ (document.getElementById('hdFrame'));
   const url=manualUrl(anchor);
-  document.getElementById('hdFull').href=url;
+  /** @type {HTMLAnchorElement} */ (document.getElementById('hdFull')).href=url;
   // Same page, new anchor: nudge the hash so it re-scrolls (src assignment
   // alone won't reload when only the fragment differs). Check the live
   // iframe location pathname rather than the attribute, so if the frame
@@ -962,7 +963,7 @@ export function portLockNotice(locked){
   locked = !!locked;
   if (locked === portLockShown) return;   // poll runs every second
   portLockShown = locked;
-  const inp = document.getElementById('s_port'), b = document.getElementById('s_portbadge');
+  const inp = /** @type {HTMLInputElement} */ (document.getElementById('s_port')), b = document.getElementById('s_portbadge');
   if (!inp || !b) return;
   inp.disabled = locked;
   b.dataset.i18n = locked ? 'badge.portlocked' : 'badge.restart';
@@ -1066,7 +1067,7 @@ export function ensureKey(failedKey){
         ? t('key.why.wrong','The key saved in this browser was refused - the daemon has a different one now (it was changed, or this address now serves a different nzbfast).')
         : t('key.why.missing','This browser has not connected to this nzbfast before. Its API key proves you are allowed in.');
       document.getElementById('keyerr').textContent = '';
-      const inp = document.getElementById('keyin');
+      const inp = /** @type {HTMLInputElement} */ (document.getElementById('keyin'));
       inp.value = '';
       document.getElementById('keyov').classList.add('on');
       modalOpen(document.getElementById('keymodal'), inp);
@@ -1091,7 +1092,7 @@ export function keyCancel(){
 }
 
 export function keyToggleShow(){
-  const inp = document.getElementById('keyin'), btn = document.getElementById('keyshow');
+  const inp = /** @type {HTMLInputElement} */ (document.getElementById('keyin')), btn = document.getElementById('keyshow');
   const show = inp.type === 'password';
   inp.type = show ? 'text' : 'password';
   btn.setAttribute('aria-pressed', String(show));
@@ -1100,7 +1101,7 @@ export function keyToggleShow(){
 }
 
 export async function keySubmit(){
-  const inp = document.getElementById('keyin'), err = document.getElementById('keyerr');
+  const inp = /** @type {HTMLInputElement} */ (document.getElementById('keyin')), err = document.getElementById('keyerr');
   const v = (inp.value || '').trim();
   if (!v){ err.textContent = t('key.err.empty','Paste or type the key first.'); inp.focus(); return; }
   await busy(document.getElementById('keygo'), t('key.checking','Checking…'), async () => {
@@ -1262,7 +1263,7 @@ export function apiErr(j){
 
 export function mustOk(j){
   if(j && j.status) return j;
-  const e = new Error(apiErr(j));
+  const e = /** @type {Error & {refused?: boolean}} */ (new Error(apiErr(j)));
   e.refused = true;   // a reported refusal, not a fault - see busy()
   throw e;
 }
@@ -1444,7 +1445,7 @@ export async function pauseFor(mins){
     const r=await api('pause','&value='+mins);
     if(reportRefusal(r)) notePauseExempt(r);
   }
-  const ps=document.getElementById('pauseSel');
+  const ps=/** @type {HTMLSelectElement|null} */ (document.getElementById('pauseSel'));
   if(ps) ps.value='';
   tick();
 }
@@ -1603,7 +1604,16 @@ export function _set_UNIT_BITS(__v){ return (UNIT_BITS = __v); }
 // exactly as long as each says which it is.
 export const UNIT_EN={MB:'MB',GB:'GB',TB:'TB',MiB:'MiB',GiB:'GiB',TiB:'TiB',MBs:'MB/s',GBs:'GB/s',Mbs:'Mb/s',Gbs:'Gb/s'};
 
-export function unit(k){ return t('unit.'+k, UNIT_EN[k]); }
+// Literal t() calls, not a loop over keys: extract.js scrapes call sites and
+// the catalogue lookup happens when the symbol is drawn, not at load time.
+const UNIT_T={
+  MB:()=>t('unit.MB','MB'), GB:()=>t('unit.GB','GB'), TB:()=>t('unit.TB','TB'),
+  MiB:()=>t('unit.MiB','MiB'), GiB:()=>t('unit.GiB','GiB'), TiB:()=>t('unit.TiB','TiB'),
+  MBs:()=>t('unit.MBs','MB/s'), GBs:()=>t('unit.GBs','GB/s'),
+  Mbs:()=>t('unit.Mbs','Mb/s'), Gbs:()=>t('unit.Gbs','Gb/s'),
+};
+
+export function unit(k){ const f=UNIT_T[k]; return f?f():UNIT_EN[k]; }
 
 // `bits` overrides the display choice for ONE call. It exists for the
 // hero's Mb/s equivalence, which has to print the other unit while the

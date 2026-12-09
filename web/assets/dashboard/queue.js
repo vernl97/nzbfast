@@ -1,16 +1,15 @@
 // Dashboard module: queue.js (split from the oversized dashboard modules)
 // Source modules: queue-history.js
-import { note } from '../shared/sound.js';
 import { JF_FOLD, svgIc } from './appearance.js';
-import { _set_lastDiskW, _set_provLive, _set_resInfo, _set_resLive, drawRes, drawStacked, lastDiskW, live, push, renderEvTip, resHist, tick } from './charts.js';
-import { MOTION_OFF, PC, _set_lastProvSort, _set_lastT, _set_poolEvents, _set_provOrder, actArgs, api, esc, fmtRate, gb, key, lastProvSort, lastQ, lastServerBytes, lastT, num, paused, poolEvents, provHist, provOrder, provSortSecs, reportRefusal, rowHost, rowKeys, rowOrder, setHtml, speedHist, t, tn, unit } from './core.js';
+import { _set_lastDiskW, _set_provLive, _set_resInfo, _set_resLive, drawRes, drawStacked, lastDiskW, push, renderEvTip, resHist, tick } from './charts.js';
+import { MOTION_OFF, PC, _set_lastProvSort, _set_lastT, _set_poolEvents, _set_provOrder, actArgs, api, esc, fmtRate, gb, lastProvSort, lastQ, lastServerBytes, lastT, num, poolEvents, provHist, provOrder, provSortSecs, reportRefusal, rowHost, rowKeys, rowOrder, setHtml, speedHist, t, tn, unit } from './core.js';
 import { paintProvNotice, refusalDetailHtml, renderQueue } from './indexer-logs.js';
 import { srvAutoConn, srvList, srvTuned } from './ladder.js';
 import { connText, provName, updateSysSummary } from './layout.js';
 import { provColor, provUsageCell, usageByProv } from './modals.js';
-import { _set_lastDiskHost, _set_lastSessionBytes, capChip, paintQueueFree, renderSpeedEquiv } from './servers.js';
+import { _set_lastDiskHost, _set_lastSessionBytes, paintQueueFree, renderSpeedEquiv } from './servers.js';
 import { apiPost, escA, shortWhen, srvAsked, srvMax, tuneAgeChip, tuneApplies } from './settings.js';
-import { say, snd, toast } from './upload.js';
+import { toast } from './upload.js';
 
 export const SHAPE_EN={
   'rar5':'RAR5','rar4':'RAR4','7z':'7z','zip':'zip',
@@ -20,10 +19,25 @@ export const SHAPE_EN={
   'on-disk':'unpacked after download','mixed-pass':'partly on disk',
   'inner-7z':'7z inside','inner-rar':'RAR inside'};
 
+// Literal t() calls, not a loop over keys: extract.js scrapes call sites and
+// the catalogue lookup happens when the badge is drawn, not at load time.
+const SHAPE_T={
+  'rar5':()=>t('shape.rar5','RAR5'), 'rar4':()=>t('shape.rar4','RAR4'),
+  '7z':()=>t('shape.7z','7z'), 'zip':()=>t('shape.zip','zip'),
+  'store':()=>t('shape.store','stored'), 'compressed':()=>t('shape.compressed','compressed'),
+  'mixed':()=>t('shape.mixed','mixed'), 'encrypted':()=>t('shape.encrypted','encrypted'),
+  'one-pass':()=>t('shape.one-pass','one-pass'),
+  'unlock-at-end':()=>t('shape.unlock-at-end','unlocked at the end'),
+  'on-disk':()=>t('shape.on-disk','unpacked after download'),
+  'mixed-pass':()=>t('shape.mixed-pass','partly on disk'),
+  'inner-7z':()=>t('shape.inner-7z','7z inside'),
+  'inner-rar':()=>t('shape.inner-rar','RAR inside'),
+};
+
 export function shapeBadge(tag){
   const toks=String(tag||'').split(/\s+/).filter(Boolean).slice(0,8);
   if(!toks.length) return '';
-  const label=toks.map(k=>k in SHAPE_EN?t('shape.'+k,SHAPE_EN[k]):k).join(' · ');
+  const label=toks.map(k=>SHAPE_T[k]?SHAPE_T[k]():k).join(' · ');
   // What the badge is, then what it means for this particular set.
   let why='';
   if(toks.includes('mixed-pass')) why=t('shape.why.mixed','Part of this download was written straight out as it arrived; the rest landed on disk to be unpacked afterwards.');
@@ -557,7 +571,6 @@ export function pipeline(s,mbps,queued,done,failed){
 
   // Host resources: CPU / RAM / disk / net on one chart. Net rides the
   // aggregate MB/s already computed; the rest come from the host block.
-  const rc=document.getElementById('rescard');
   // Same sawtooth burnHist had, one card over: these series are fed only
   // when the stats block carries `host`, and this card - unlike the
   // pipeline and provider ones - had no else-branch, so it stayed up
@@ -669,6 +682,7 @@ export function pipeline(s,mbps,queued,done,failed){
     if(!provOrder.length) _set_provOrder(keys.slice());
     keys.forEach(k=>{ if(!provOrder.includes(k)) provOrder.push(k); });
     const sortSecs=provSortSecs();
+    /** @type {Record<string, {x:number,y:number}>|null} */
     let firstRects=null;
     if(sortSecs>0 && now-lastProvSort>=sortSecs){
       _set_lastProvSort(now);
@@ -682,7 +696,7 @@ export function pipeline(s,mbps,queued,done,failed){
         ||rowHost(a).localeCompare(rowHost(b))||a.localeCompare(b));
       if(sorted.join('\n')!==provOrder.join('\n')){
         firstRects={};
-        document.querySelectorAll('#servers .srv').forEach(el=>{
+        document.querySelectorAll('#servers .srv').forEach(/** @param {HTMLElement} el */ el=>{
           const r=el.getBoundingClientRect();
           firstRects[el.dataset.rk]={x:r.left,y:r.top};
         });
@@ -836,7 +850,7 @@ export function pipeline(s,mbps,queued,done,failed){
     // and until GH #87 it read the OS preference alone, so the in-app
     // Movement -> None left it sliding.
     if(firstRects && !MOTION_OFF){
-      document.querySelectorAll('#servers .srv').forEach(el=>{
+      document.querySelectorAll('#servers .srv').forEach(/** @param {HTMLElement} el */ el=>{
         const f=firstRects[el.dataset.rk]; if(!f) return;
         const r=el.getBoundingClientRect();
         const dx=f.x-r.left, dy=f.y-r.top;

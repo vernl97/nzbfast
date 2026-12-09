@@ -1,13 +1,13 @@
 // Dashboard module: settings-lists.js (split from the oversized dashboard modules)
 // Source modules: settings.js
 import { appendMarkup, mountMarkup, replaceWithMarkup } from '../shared/dom.js';
-import { note } from '../shared/sound.js';
-import { fmtSize, live, push, tick } from './charts.js';
-import { api, busy, esc, key, num, paused, setHtml, t, tErr, tn } from './core.js';
-import { histWhen } from './history.js';
+import { fmtSize } from './charts.js';
+import { api, busy, esc, setHtml, t, tErr, tn } from './core.js';
 import { PEND, apiPost, clearListDirty, escA, markListDirty, setCfg, setSmooth, shortWhen, sizeStr, stageCfg } from './settings.js';
-import { say, toast } from './upload.js';
+import { toast } from './upload.js';
 import { _set_wlCats, loadWatchlist } from './watchlist.js';
+
+/** @typedef {HTMLElement & { __h?: string|null }} CacheableElement */
 
 export const LIST_SAVERS={
   notifyrows:(b)=>saveNotify(b),
@@ -21,7 +21,7 @@ export const LIST_SAVERS={
 
 export function schedValue(){
   const rows=[...document.querySelectorAll('#schedrows .schedrow')].map(r=>{
-    const g=k=>r.querySelector(`[data-k=${k}]`).value.trim();
+    const g=k=>(/** @type {HTMLInputElement} */ (r.querySelector(`[data-k=${k}]`))).value.trim();
     const e={days:g('days')||'all', time:g('time'), action:g('action')};
     if(e.action==='speedlimit') e.value=g('value')||'0';
     else if(schedActValue(e.action)) e.value=g('value');
@@ -193,7 +193,7 @@ export async function previewFeed(btn){
 export function renderFeeds(list){ setHtml('feedrows', list.map(feedRowHtml).join('')||`<div class="dim">${t('feed.none','no feeds: add your indexer’s RSS URL below')}</div>`); }
 
 export function addFeedRow(){
-  const fr=document.getElementById('feedrows');
+  const fr=/** @type {CacheableElement} */ (document.getElementById('feedrows'));
   if(fr.firstElementChild&&!fr.firstElementChild.classList.contains('feedrow')) fr.replaceChildren();
   fr.__h=null; appendMarkup(fr, feedRowHtml({}));
   markListDirty('feedrows');
@@ -225,7 +225,7 @@ export function addFeedRow(){
 
 export function feedMaskEdited(){
   for(const r of document.querySelectorAll('#feedrows .feedrow')){
-    const inp=r.querySelector('[data-k=url]'), u=inp.value.trim();
+    const inp=/** @type {HTMLInputElement} */ (r.querySelector('[data-k=url]')), u=inp.value.trim();
     if(u.includes('***') && u!==inp.defaultValue.trim()) return inp;
   }
   return null;
@@ -239,8 +239,8 @@ export async function saveFeeds(btn){ await busy(btn,t('busy.applying','Applying
     return;
   }
   const rows=[...document.querySelectorAll('#feedrows .feedrow')].map(r=>{
-    const g=k=>r.querySelector(`[data-k=${k}]`).value.trim();
-    return { id:r.dataset.id||'', url:g('url'), interval_secs:(+g('interval')||15)*60, category:g('category'),
+    const g=k=>(/** @type {HTMLInputElement} */ (r.querySelector(`[data-k=${k}]`))).value.trim();
+    return { id:(/** @type {HTMLElement} */ (r)).dataset.id||'', url:g('url'), interval_secs:(+g('interval')||15)*60, category:g('category'),
       rules:g('rules').split('\n').map(s=>s.trim()).filter(Boolean) };
   }).filter(f=>f.url);
   if(await setCfg('feeds', rows.length?JSON.stringify(rows):'')) clearListDirty('feedrows');
@@ -341,7 +341,7 @@ export async function saveIdx(btn){ await busy(btn,t('busy.applying','Applying�
   // box blank. The daemon keeps the key only while the URL stays on the
   // same site; it decides, and the fresh read below reports any of these
   // that came back keyless, rather than this page re-deriving the rule.
-  const blanked=new Set(rows.filter((x,k)=>els[k].dataset.haskey&&!x.apikey&&x.name).map(x=>x.name));
+  const blanked=new Set(rows.filter((x,k)=>(/** @type {HTMLElement} */ (els[k])).dataset.haskey&&!x.apikey&&x.name).map(x=>x.name));
   const sent=rows.filter(x=>x.name||x.url);
   if(!await setCfg('indexers', sent.length?JSON.stringify(sent):'')) return;
   clearListDirty('idxrows');
@@ -495,12 +495,12 @@ export function renderCatFiles(cats, dests, meta, wtcats){
 }
 
 export function addCatFileRow(){
-  const cr=document.getElementById('catfilerows');
+  const cr=/** @type {CacheableElement} */ (document.getElementById('catfilerows'));
   if(cr.firstElementChild&&!cr.firstElementChild.classList.contains('catfilerow')) cr.replaceChildren();
   cr.__h=null;
   appendMarkup(cr, catFileRowHtml('','',null,false));
   markListDirty('catfilerows');
-  cr.lastElementChild.querySelector('[data-k=name]').focus();
+  (/** @type {HTMLInputElement} */ (cr.lastElementChild.querySelector('[data-k=name]'))).focus();
 }
 
 // An absolute path is a MOVE destination (the mover's contract needs
@@ -513,7 +513,7 @@ export async function saveCatFiles(btn){ await busy(btn,t('busy.applying','Apply
   const rows=[...document.querySelectorAll('#catfilerows .catfilerow')];
   const names=[], dests=[], meta={}, wt=[];
   for(const r of rows){
-    const g=k=>((r.querySelector(`[data-k=${k}]`)||{}).value||'').trim();
+    const g=k=>{ const el=r.querySelector(`[data-k=${k}]`); return el?(/** @type {HTMLInputElement} */ (el).value||'').trim():''; };
     const name=g('name'); if(!name) continue;
     names.push(name);
     const m={};
@@ -524,7 +524,8 @@ export async function saveCatFiles(btn){ await busy(btn,t('busy.applying','Apply
     // settings are edited in either order, and dropping the tick here
     // would silently undo it for anyone who ticked the box before
     // filling the path in.
-    if((r.querySelector('[data-k=wt]')||{}).checked) wt.push(name);
+    const wtEl=r.querySelector('[data-k=wt]');
+    if(wtEl && /** @type {HTMLInputElement} */ (wtEl).checked) wt.push(name);
     const prio=g('prio'); if(prio!=='') m.priority=+prio;
     const script=g('script'); if(script) m.script=script;
     const groups=g('groups'); if(groups) m.groups=groups;
@@ -559,7 +560,7 @@ export function smartRowHtml(r){
 export function renderSmart(list){ setHtml('smartrows', list.map(smartRowHtml).join('')||`<div class="dim">${t('smart.none','no rules: downloads go straight to their category folder')}</div>`); }
 
 export function addSmartRow(){
-  const sr=document.getElementById('smartrows');
+  const sr=/** @type {CacheableElement} */ (document.getElementById('smartrows'));
   if(sr.firstElementChild&&!sr.firstElementChild.classList.contains('smartrow')) sr.replaceChildren();
   sr.__h=null; appendMarkup(sr, smartRowHtml({}));
   markListDirty('smartrows');
@@ -567,7 +568,7 @@ export function addSmartRow(){
 
 export async function saveSmart(btn){ await busy(btn,t('busy.applying','Applying…'), async()=>{
   const rows=[...document.querySelectorAll('#smartrows .smartrow')].map(r=>{
-    const g=k=>{const el=r.querySelector(`[data-k=${k}]`); return el.type==='checkbox'?el.checked:el.value.trim();};
+    const g=k=>{const el=/** @type {HTMLInputElement} */ (r.querySelector(`[data-k=${k}]`)); return el.type==='checkbox'?el.checked:el.value.trim();};
     return { name:g('name'), match:g('match'), not_match:g('not_match'),
       min_size:g('min')||0, max_size:g('max')||0, category:g('category'), tv_sort:g('tv') };
   }).filter(r=>r.match||r.not_match||r.min_size||r.max_size);
@@ -635,8 +636,8 @@ export function catSlugEcho(el){
 
 export async function saveCats(btn){ await busy(btn,t('busy.applying','Applying…'), async()=>{
   const rows=[...document.querySelectorAll('#catrows .catrow')].map(r=>{
-    const g=k=>r.querySelector(`[data-k=${k}]`).value.trim();
-    return { slug:r.dataset.slug||catSlug(g('name')), name:g('name'),
+    const g=k=>(/** @type {HTMLInputElement} */ (r.querySelector(`[data-k=${k}]`))).value.trim();
+    return { slug:(/** @type {HTMLElement} */ (r)).dataset.slug||catSlug(g('name')), name:g('name'),
       match:g('match'), not_match:g('not_match'), base:g('base') };
   }).filter(c=>c.slug&&c.match);
   if(await setCfg('custom_categories', rows.length?JSON.stringify(rows):'')) clearListDirty('catrows');
@@ -758,7 +759,7 @@ export function notifyKindChanged(sel){
 export function renderNotify(list){ setHtml('notifyrows', list.map(notifyRowHtml).join('')||`<div class="dim">${t('set.notify.none','no targets: nothing is notified when a download finishes')}</div>`); }
 
 export function addNotifyRow(){
-  const nr=document.getElementById('notifyrows');
+  const nr=/** @type {CacheableElement} */ (document.getElementById('notifyrows'));
   if(nr.firstElementChild&&!nr.firstElementChild.classList.contains('notifyrow')) nr.replaceChildren();
   nr.__h=null; appendMarkup(nr, notifyRowHtml({}));
   markListDirty('notifyrows');
@@ -830,7 +831,7 @@ export function arrKindChanged(sel){
 export function renderArr(list){ setHtml('arrrows', list.map(arrRowHtml).join('')||`<div class="dim">${t('set.giveup.none','no instances: only watchlist items can be given up')}</div>`); }
 
 export function addArrRow(){
-  const ar=document.getElementById('arrrows');
+  const ar=/** @type {CacheableElement} */ (document.getElementById('arrrows'));
   if(ar.firstElementChild&&!ar.firstElementChild.classList.contains('arrrow')) ar.replaceChildren();
   ar.__h=null; appendMarkup(ar, arrRowHtml({}));
   markListDirty('arrrows');
@@ -838,7 +839,7 @@ export function addArrRow(){
 
 export async function saveArr(btn){ await busy(btn,t('busy.applying','Applying…'), async()=>{
   const rows=[...document.querySelectorAll('#arrrows .arrrow')].map(r=>{
-    const g=k=>{const el=r.querySelector(`[data-k=${k}]`); return el.type==='checkbox'?el.checked:el.value.trim();};
+    const g=k=>{const el=/** @type {HTMLInputElement} */ (r.querySelector(`[data-k=${k}]`)); return el.type==='checkbox'?el.checked:el.value.trim();};
     return { name:g('name'), kind:g('kind'), url:g('url'), apikey:g('apikey'), enabled:g('enabled') };
   }).filter(a=>a.url);
   if(await setCfg('arr_instances', rows.length?JSON.stringify(rows):'')) clearListDirty('arrrows');

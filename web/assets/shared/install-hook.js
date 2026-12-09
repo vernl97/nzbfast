@@ -5,17 +5,26 @@
 // than in the page module, which does not run until the whole body has
 // parsed. preventDefault() suppresses the browser's own mini-infobar; the
 // row in Settings > Interface is our version of it.
-window.__nzbInstallEvent = null;
+/**
+ * Cross-script install state and the page-module callback that reads it.
+ * @typedef {Window & typeof globalThis & {
+ *   __nzbInstallEvent?: Event | null,
+ *   installSync?: () => void,
+ * }} NzbInstallWindow
+ */
+/** @type {NzbInstallWindow} */ (window).__nzbInstallEvent = null;
 addEventListener('beforeinstallprompt', function (e) {
   e.preventDefault();
-  window.__nzbInstallEvent = e;
-  if (window.installSync) {
-    try { window.installSync(); } catch (_) {}
+  const w = /** @type {NzbInstallWindow} */ (window);
+  w.__nzbInstallEvent = e;
+  if (w.installSync) {
+    try { w.installSync(); } catch (_) {}
   }
 });
 addEventListener('appinstalled', function () {
-  window.__nzbInstallEvent = null;
-  if (window.installSync) {
-    try { window.installSync(); } catch (_) {}
+  const w = /** @type {NzbInstallWindow} */ (window);
+  w.__nzbInstallEvent = null;
+  if (w.installSync) {
+    try { w.installSync(); } catch (_) {}
   }
 });

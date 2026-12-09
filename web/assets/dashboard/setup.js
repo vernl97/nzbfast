@@ -3,12 +3,39 @@
 import { el as domEl, mountMarkup, setChildren } from '../shared/dom.js';
 import { getSndOn, sndPrefs } from '../shared/sound.js';
 import { LOOK_KEYS, loadLookControls, setTheme } from './appearance.js';
-import { heroHist, live, tick } from './charts.js';
-import { PERIOD, actArgs, api, busy, esc, fmtRate, key, manualUrl, provSortSecs, t, tErr, tn, unit } from './core.js';
+import { heroHist } from './charts.js';
+import { actArgs, api, busy, esc, fmtRate, manualUrl, provSortSecs, t, tErr, tn } from './core.js';
 import { IDX_ON, LOCALES } from './env.js';
 import { cardLabel, cleanTitleEnabled, footSys, hideCard, layoutPrefs, renderLayoutTip, setDashTab, setDense } from './layout.js';
 import { _set_navReady, _set_navRouting, apiPost, escA, loadSettings, navReady, noteServerConfig, renderSignoutPill, setCfg, setGoCard, setGoGroup, setView, syncDependentRows } from './settings.js';
-import { adEnabled, fillVoices, notifyOn, paintSndBtn, renderSndEvents, say, sndSpdUI, toast } from './upload.js';
+import { adEnabled, fillVoices, notifyOn, paintSndBtn, renderSndEvents, sndSpdUI, toast } from './upload.js';
+
+/**
+ * @typedef {Object} NzbfastConfig
+ * @property {boolean} [auto_connections]
+ * @property {number} [connections]
+ * @property {Array<unknown>} [index_groups]
+ * @property {Array<unknown>} [servers]
+ * @property {string} [out_dir]
+ * @property {string} [watch]
+ * @property {boolean} [has_apikey]
+ * @property {boolean} [update_checks]
+ * @property {boolean} [servers_configured]
+ * @property {string} [index_interests]
+ * @property {string|number} [line_speed]
+ * @property {boolean} [index_enabled]
+ * @property {boolean} [spot_enabled]
+ * @property {boolean} [jobs_ever]
+ */
+
+// Form controls reached by id in the boot one-shot. The id names the
+// control; this keeps the value/checked reads precise without pretending
+// every one of them is the same element class.
+/** @typedef {HTMLElement & { value: string, checked: boolean }} FormControl */
+const ctl=id=>/** @type {FormControl} */ (document.getElementById(id));
+
+/** @type {Window & { _lastCfg?: NzbfastConfig }} */
+const win=window;
 
 export function renderSetup(c){
   const g=document.getElementById('setupGrid'); if(!g||!c) return;
@@ -82,7 +109,7 @@ export async function loadSetup(){
 // them stops shipping.
 
 export async function omdbSignup(btn){
-  const email=document.getElementById('s_omdb_email').value.trim();
+  const email=ctl('s_omdb_email').value.trim();
   if(!email||!email.includes('@')){ toast(t('toast.emailfirst','Enter your email address first.'), true); return; }
   await busy(btn,t('busy.requesting','Requesting…'), async()=>{
     const j=await apiPost('omdb_signup',{email});
@@ -91,7 +118,7 @@ export async function omdbSignup(btn){
   });
 }
 
-export const ctEl=document.getElementById('ui_cleantitle');
+export const ctEl=/** @type {HTMLInputElement|null} */ (document.getElementById('ui_cleantitle'));
 
 // First-run welcome card: shown until a Usenet server is configured.
 // Re-checked when the user comes back from Settings (where servers are
@@ -107,6 +134,7 @@ export function goSetting(sk){ setView('settings'); setGoCard(sk); return false;
 // there is nothing to remember.
 
 export function showAllCards(){ showAllCards.used=true; document.body.classList.remove('firstrun'); }
+showAllCards.used=false;
 
 
 // The first-run checklist, built from the daemon's real config so a step
@@ -122,7 +150,8 @@ export function showAllCards(){ showAllCards.used=true; document.body.classList.
 // about it, and it is the same place the Settings box goes through.
 
 export function saveSetupLine(){
-  const v=document.getElementById('setupLine'), u=document.getElementById('setupLineUnit');
+  const v=/** @type {HTMLInputElement|null} */ (document.getElementById('setupLine'));
+  const u=/** @type {HTMLInputElement} */ (document.getElementById('setupLineUnit'));
   const n=parseFloat(v&&v.value);
   if(!(n>0)){ toast(t('setup.s4.need','Enter your line speed, or choose "I don\'t know".'), true); if(v) v.focus(); return; }
   // setCfg RESOLVES false on a refused save (it never rejects), so a
@@ -153,11 +182,11 @@ export function lineSkipped(){ return localStorage.nzbfastLineSkip==='1'; }
 
 export function skipSetupLine(){
   localStorage.nzbfastLineSkip='1';
-  const c=window._lastCfg; if(c) renderSetupSteps(c);
+  const c=win._lastCfg; if(c) renderSetupSteps(c);
 }
 
 export function renderSetupSteps(c){
-  window._lastCfg=c;
+  win._lastCfg=c;
   const groups=(c.index_groups||[]).length;
   /** @type {Array<Record<string,any>>} */
   const steps=[
@@ -333,7 +362,8 @@ export function renderPresetState(){
     now=localStorage.getItem('nzbfastPreset')||'';
     modified = !!now && localStorage.getItem('nzbfastPresetSig') !== presetSig();
   }catch(e){}
-  document.querySelectorAll('button[data-preset]').forEach(b=>{
+  document.querySelectorAll('button[data-preset]').forEach(el=>{
+    const b=/** @type {HTMLButtonElement} */ (el);
     const on = b.dataset.preset===now && !modified;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on?'true':'false');
@@ -356,7 +386,7 @@ export function applyPreset(which){
   setDense(dense);
   // The settings control exists whether or not Settings is open; keep
   // it honest so flipping views never shows a stale value.
-  const st=document.getElementById('s_theme'); if(st) st.value=classic?'light':'auto';
+  const st=/** @type {HTMLSelectElement|null} */ (document.getElementById('s_theme')); if(st) st.value=classic?'light':'auto';
   LOOK_CARDS.filter(id=>document.getElementById(id))
     .forEach(id=>hideCard(id, classic));
   // The hero is deliberately NOT in LOOK_CARDS - Classic's promise is
@@ -490,10 +520,11 @@ export let roleSel='', roleTicks={};
 export function roleValueText(id,v){
   const el=document.getElementById(id);
   if(el && el.tagName==='SELECT'){
-    const o=[...el.options].find(o=>o.value===String(v));
+    const sel=/** @type {HTMLSelectElement} */ (el);
+    const o=[...sel.options].find(o=>o.value===String(v));
     if(o) return o.textContent.trim();
   }
-  if(el && el.type==='checkbox') return (v===1||v===true||v==='1')
+  if(el && /** @type {HTMLInputElement} */ (el).type==='checkbox') return (v===1||v===true||v==='1')
     ? t('role.on','on') : t('role.off','off');
   const s=(v===null||v===undefined)?'':String(v);
   return s===''? t('role.unset','not set') : s;
@@ -514,14 +545,14 @@ export function roleRowLabel(id,fallback){
 // string, so "already set" is never decided by 1 !== "1".
 
 export function roleCurrent(c,r){
-  const el=document.getElementById(r.id);
+  const el=/** @type {HTMLInputElement} */ (document.getElementById(r.id));
   const raw=c[r.k];
   if(el && el.type==='checkbox') return (raw===1||raw===true||raw==='1')?1:0;
   return raw===null||raw===undefined?'':String(raw);
 }
 
 export function roleWant(r){
-  const el=document.getElementById(r.id);
+  const el=/** @type {HTMLInputElement} */ (document.getElementById(r.id));
   if(el && el.type==='checkbox') return r.v?1:0;
   return String(r.v);
 }
@@ -599,7 +630,7 @@ export function roleTick(k,on){ roleTicks[k]=!!on; }
 export function renderRoles(){
   const hosts=['roleWelcome','roleSettings'].map(id=>document.getElementById(id)).filter(Boolean);
   if(!hosts.length) return;
-  const c=window._lastCfg||{};
+  const c=win._lastCfg||{};
   const defs=roleDefs();
   const head=`<p class="u-m-0-0-4px"><b>${esc(t('role.title','How do you plan to use nzbfast?'))}</b><br>`
     +`<span class="dim">${esc(t('role.hint','Each answer is a short list of recommendations with the reason for each one. Nothing changes until you press Apply, and every row is an ordinary setting you can change back on its own afterwards.'))}</span></p>`
@@ -644,7 +675,7 @@ export function renderRoles(){
 }
 
 export async function applyRole(btn){
-  const c=window._lastCfg||{};
+  const c=win._lastCfg||{};
   const d=roleDefs().find(x=>x.id===roleSel); if(!d) return;
   const rows=d.recs.filter(r=>(!r.when||r.when(c))
     && roleCurrent(c,r)!==roleWant(r) && roleTicks[r.k]!==false);
@@ -679,7 +710,7 @@ export async function checkWelcome(){
     const c=cfg.config.nzbfast||{};
     // Shared with the role presets and the setup checklist, which both
     // read the live config rather than being handed a copy of it.
-    window._lastCfg=c;
+    win._lastCfg=c;
     // TODO 19: the sign-out pill, on the ONE call every dashboard load
     // already makes. See `renderSignoutPill`.
     renderSignoutPill(c);
@@ -735,6 +766,8 @@ export async function checkWelcome(){
   checkWelcome.settled=true;
   renderLayoutTip();
 }
+checkWelcome.ran=false;
+checkWelcome.settled=false;
 
 // #settings deep link: the wall's Settings pill points here, and it also
 // makes "the settings screen" a URL you can bookmark or send to someone.
@@ -789,27 +822,27 @@ export function init_servers_diag(){
 loadSetup();
 
 
-document.getElementById('ui_sounds').checked=getSndOn();
+ctl('ui_sounds').checked=getSndOn();
 
-document.getElementById('ui_errpopup').checked=!!sndPrefs.popupErr;
+ctl('ui_errpopup').checked=!!sndPrefs.popupErr;
 
 paintSndBtn();
 
-document.getElementById('ui_vol').value=Math.round(sndPrefs.vol*100);
+ctl('ui_vol').value=String(Math.round(sndPrefs.vol*100));
 
-document.getElementById('ui_spdmode').value=sndPrefs.speedMode;
+ctl('ui_spdmode').value=sndPrefs.speedMode;
 
-document.getElementById('ui_tickmb').value=sndPrefs.tickMB>0?sndPrefs.tickMB:'';
+ctl('ui_tickmb').value=sndPrefs.tickMB>0?sndPrefs.tickMB:'';
 
-document.getElementById('ui_tonesecs').value=sndPrefs.toneSecs;
+ctl('ui_tonesecs').value=sndPrefs.toneSecs;
 
-document.getElementById('ui_tts').checked=!!sndPrefs.tts;
+ctl('ui_tts').checked=!!sndPrefs.tts;
 
-document.getElementById('ui_ttsrate').value=Math.round(sndPrefs.ttsRate*100);
+ctl('ui_ttsrate').value=String(Math.round(sndPrefs.ttsRate*100));
 
-document.getElementById('ui_ttsvol').value=Math.round(sndPrefs.ttsVol*100);
+ctl('ui_ttsvol').value=String(Math.round(sndPrefs.ttsVol*100));
 
-document.getElementById('ui_saylen').value=sndPrefs.sayLen||'short';
+ctl('ui_saylen').value=sndPrefs.sayLen||'short';
 
 // Voice lists load asynchronously in most browsers - fill now and again
 // when the browser announces them.
@@ -820,24 +853,24 @@ if(typeof speechSynthesis!=='undefined') speechSynthesis.onvoiceschanged=fillVoi
 sndSpdUI();
  renderSndEvents();
 
-document.getElementById('ui_notify').checked=notifyOn && typeof Notification!=='undefined' && Notification.permission==='granted';
+ctl('ui_notify').checked=notifyOn && typeof Notification!=='undefined' && Notification.permission==='granted';
 
-document.getElementById('ui_prov_sort').value=provSortSecs();
+ctl('ui_prov_sort').value=String(provSortSecs());
 
-document.getElementById('ui_herohist').checked=heroHist();
+ctl('ui_herohist').checked=heroHist();
 
-document.getElementById('ui_footsys').checked=footSys();
+ctl('ui_footsys').checked=footSys();
 
 loadLookControls();
 
-document.getElementById('ui_addask').checked=adEnabled();
+ctl('ui_addask').checked=adEnabled();
  if(ctEl) ctEl.checked=cleanTitleEnabled();
 
-document.getElementById('ui_droplayout').value=localStorage.nzbfastDropLayout||'lr';
+ctl('ui_droplayout').value=localStorage.nzbfastDropLayout||'lr';
 
-document.getElementById('ui_dropem').value=localStorage.nzbfastDropEmphasis||'eq';
+ctl('ui_dropem').value=localStorage.nzbfastDropEmphasis||'eq';
 
-document.getElementById('ui_lang').value=LOCALES.includes(localStorage.nzbfastLocale)?localStorage.nzbfastLocale:'auto';
+ctl('ui_lang').value=LOCALES.includes(localStorage.nzbfastLocale)?localStorage.nzbfastLocale:'auto';
 
 // Version never changes while the page is open - fetch it once, not per tick.
 // Show OUR version, not the SABnzbd-compatibility string in `version`

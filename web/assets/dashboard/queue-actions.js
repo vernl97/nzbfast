@@ -2,15 +2,14 @@
 // Source modules: actions.js
 import { authHeaders } from '../shared/auth.js';
 import { mountMarkup } from '../shared/dom.js';
-import { actSnd, note } from '../shared/sound.js';
+import { actSnd } from '../shared/sound.js';
 import { JF_FOLD, reportBtn, svgIc } from './appearance.js';
-import { histSearch, live, push, qCount, tick } from './charts.js';
-import { MOTION_OFF, _set_dragEndAt, _set_openDrawer, _set_qDragging, actArgs, api, busy, dragEndAt, esc, gb, isTail, key, lastQ, mustOk, num, openDrawer, paused, reportRefusal, setHtml, t, tErr, tn, unit } from './core.js';
+import { histSearch, qCount, tick } from './charts.js';
+import { MOTION_OFF, _set_dragEndAt, _set_openDrawer, _set_qDragging, actArgs, api, busy, dragEndAt, esc, isTail, key, lastQ, mustOk, num, openDrawer, paused, reportRefusal, setHtml, t, tErr, tn } from './core.js';
 import { renderQueue } from './indexer-logs.js';
 import { askText } from './modals.js';
-import { pipeline } from './queue.js';
-import { SECRET_CFG, apiPost, escA, loadSettings, setCfg, setView } from './settings.js';
-import { announce, openHistDrawer, say, snd, toast } from './upload.js';
+import { apiPost, escA, setCfg, setView } from './settings.js';
+import { announce, toast } from './upload.js';
 import { loadListSrc, loadWatchlist, refreshWatchStatus, watchUnlock } from './watchlist.js';
 
 
@@ -85,7 +84,7 @@ export function drawerFooter(s, showPw){
 }
 
 export async function setPrio(id,v){
-  if(document.activeElement) document.activeElement.blur();   // release the :focus render guard
+  if(document.activeElement) /** @type {HTMLElement} */ (document.activeElement).blur();   // release the :focus render guard
   const j=await api('queue',`&name=priority&value=${id}&value2=${v}`);
   if(j.status) toast(t('toast.prio','Priority updated.'));
   // A refusal used to say nothing at all, so the select read as having
@@ -391,8 +390,8 @@ export async function retryJob(id){
 // compose it; only the fixed mode shows the box.
 
 export function initMovePace(v){
-  const sel=document.getElementById('s_move_pace_mode');
-  const num=document.getElementById('s_move_pace_mbs');
+  const sel=/** @type {HTMLSelectElement|null} */ (document.getElementById('s_move_pace_mode'));
+  const num=/** @type {HTMLInputElement|null} */ (document.getElementById('s_move_pace_mbs'));
   if(!sel||!num) return;
   // Same focus guard as loadSettings' put() and its sibling checkboxes,
   // and for the same reason: setCfg calls loadSettings() after every
@@ -404,15 +403,15 @@ export function initMovePace(v){
   const a=document.activeElement;
   if(a===sel||a===num) return;
   if(v==='yield'||v==='full'){ sel.value=v; num.style.display='none'; }
-  else { sel.value='fixed'; num.value=parseInt(v,10)||50; num.style.display=''; }
+  else { sel.value='fixed'; num.value=String(parseInt(v,10)||50); num.style.display=''; }
 }
 
 export async function movePaceChanged(){
-  const sel=document.getElementById('s_move_pace_mode');
-  const num=document.getElementById('s_move_pace_mbs');
+  const sel=/** @type {HTMLSelectElement} */ (document.getElementById('s_move_pace_mode'));
+  const num=/** @type {HTMLInputElement} */ (document.getElementById('s_move_pace_mbs'));
   if(sel.value==='fixed'){
     num.style.display='';
-    if(!num.value) { num.value=50; }
+    if(!num.value) { num.value='50'; }
     await setCfg('move_pace', String(parseInt(num.value,10)||50));
   } else {
     num.style.display='none';
@@ -769,7 +768,9 @@ export const SEL={
 
 export function selIds(list){ return list==='q'?qSel:hSel; }
 
-export function selRows(list){ return [...document.querySelectorAll(SEL[list].tb+' '+SEL[list].row)]; }
+export function selRows(list){
+  return /** @type {HTMLElement[]} */ ([...document.querySelectorAll(SEL[list].tb+' '+SEL[list].row)]);
+}
 
 export function selActive(list){ return selMode[list]||selIds(list).size>0; }
 
@@ -829,7 +830,7 @@ export function selPaint(list){
   for(const tr of rows){
     const picked=sel.has(tr.dataset.id); if(picked) n++;
     tr.classList.toggle('is-sel', picked);
-    const c=tr.querySelector('.selcheck'); if(c) c.setAttribute('aria-pressed', picked);
+    const c=tr.querySelector('.selcheck'); if(c) c.setAttribute('aria-pressed', String(picked));
   }
   const h=document.getElementById(SEL[list].all);
   if(h) h.setAttribute('aria-pressed', rows.length&&n===rows.length?'true':n?'mixed':'false');
@@ -950,7 +951,7 @@ export async function qBulk(op){
   // selection, which hides the bar and so drops its focus.) Same
   // release qBulkPrio/qBulkCat do on their selects; keyed on the bar
   // rather than on the button so it holds however the op was fired.
-  const f=document.querySelector('#qselbar :focus'); if(f) f.blur();
+  const f=document.querySelector('#qselbar :focus'); if(f) /** @type {HTMLElement} */ (f).blur();
   const ids=[...qSel]; if(!ids.length) return;
   // TODO 309(b): one of the selected rows may be the one on the wire -
   // note the cost, non-blocking, then pause regardless.
@@ -1236,11 +1237,12 @@ export function init_actions(){
 // drag a queued row to a new position (HTML5 DnD on the rows, persisted
 // via the SAB-compatible queue&name=switch op).
 {
-  const tb=document.querySelector('#queue tbody');
+  const tb=/** @type {HTMLTableSectionElement & {__h?: unknown}} */ (document.querySelector('#queue tbody'));
   tb.addEventListener('click', e=>{
     if(performance.now()-dragEndAt<350) return;        // ghost click after a drop
-    if(e.target.closest('button,select,input,a,label')) return;
-    const tr=e.target.closest('tr.qrow'); if(!tr) return;
+    const target=/** @type {Element} */ (e.target);
+    if(target.closest('button,select,input,a,label')) return;
+    const tr=/** @type {HTMLElement|null} */ (target.closest('tr.qrow')); if(!tr) return;
     // Selection gestures (Ctrl/⌘/Shift-click, any click in select mode,
     // the click a long press ends in) never get here: selWire catches
     // them on this tbody in the capture phase.
@@ -1253,8 +1255,9 @@ export function init_actions(){
   // and through it the priority select - without a mouse.
   tb.addEventListener('keydown', e=>{
     if(e.key!=='Enter'&&e.key!==' ') return;
-    if(e.target.closest('button,select,input,a,label')) return;
-    const tr=e.target.closest('tr.qrow'); if(!tr) return;
+    const target=/** @type {Element} */ (e.target);
+    if(target.closest('button,select,input,a,label')) return;
+    const tr=/** @type {HTMLElement|null} */ (target.closest('tr.qrow')); if(!tr) return;
     e.preventDefault();
     _set_openDrawer(openDrawer===tr.dataset.id ? null : tr.dataset.id);
     // The same cue the pointer path plays: this IS the same toggle, and
@@ -1262,7 +1265,7 @@ export function init_actions(){
     actSnd(openDrawer?'open':'close');
     renderQueue();
     // The re-render replaced the row the user was standing on.
-    const again=tb.querySelector(`tr.qrow[data-id="${tr.dataset.id}"]`);
+    const again=/** @type {HTMLElement|null} */ (tb.querySelector(`tr.qrow[data-id="${tr.dataset.id}"]`));
     if(again) again.focus();
   });
   // Pointer-driven drag-to-reorder. The HTML5 DnD path this replaces
@@ -1283,8 +1286,9 @@ export function init_actions(){
     // No drag while selecting: a click there toggles, and a slight
     // wobble must not turn it into a reorder.
     if(selActive('q')) return;
-    if(e.target.closest('button,select,input,a,label,td.selcol')) return;
-    const tr=e.target.closest('tr.qrow');
+    const target=/** @type {Element} */ (e.target);
+    if(target.closest('button,select,input,a,label,td.selcol')) return;
+    const tr=/** @type {HTMLElement|null} */ (target.closest('tr.qrow'));
     if(!tr||tr.dataset.drag!=='1') return;
     qdrag={tr, sy:e.clientY, adj:0, on:false, pid:e.pointerId};
   });
@@ -1386,7 +1390,7 @@ selWire('q');
 
 addEventListener('keydown', e=>{
   if(e.key!=='Escape'||document.getElementById('ctxmenu')) return;
-  const el=e.target;
+  const el=/** @type {Element|null} */ (e.target);
   if(el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
   for(const l of ['q','h']) if(selActive(l)) selClear(l);
 });

@@ -1,17 +1,14 @@
 // Dashboard module: servers.js (split from the oversized dashboard modules)
 // Source modules: servers-diag.js
 import { appendMarkup, applySafeCssDecl, mountMarkup } from '../shared/dom.js';
-import { note } from '../shared/sound.js';
-import { drawRes, drawSpeed, drawStacked, fmtBytes, fmtMB, live, provLive, resLive, tick } from './charts.js';
-import { PERIOD, UNIT_BITS, actArgs, api, bitsEquivalent, busy, esc, fmtRate, gb, key, lastQ, num, paused, pfHist, rateParts, rowOrder, speedHist, t, tErr, tn, unit } from './core.js';
+import { drawRes, drawSpeed, drawStacked, fmtBytes, fmtMB, provLive, resLive } from './charts.js';
+import { UNIT_BITS, actArgs, api, bitsEquivalent, busy, esc, fmtRate, gb, lastQ, num, pfHist, rateParts, rowOrder, t, tErr, tn, unit } from './core.js';
 import { anchorSrcLbl } from './indexer-logs.js';
-import { _set_srvDrawn, _set_srvEditIdx, _set_srvEditKey, offerOff, srvAutoConn, srvDrawn, srvEditIdx, srvEditKey, srvKey, srvList, srvTuned } from './ladder.js';
+import { _set_srvDrawn, _set_srvEditIdx, _set_srvEditKey, srvAutoConn, srvDrawn, srvEditIdx, srvEditKey, srvKey, srvList, srvTuned } from './ladder.js';
 import { connText, updateSysSummary } from './layout.js';
-import { askImport, askText, modalClose, modalOpen } from './modals.js';
-import { notePauseCost } from './queue-actions.js';
-import { pipeline } from './queue.js';
+import { askImport, askText } from './modals.js';
 import { _set_remoteLoaded, apiPost, escA, loadSettings, remoteLoaded, setSmooth, srvAsked, srvNowIndex, tuneAgeChip, tuneAgeDays, tuneApplies, tuneExpired } from './settings.js';
-import { say, toast } from './upload.js';
+import { toast } from './upload.js';
 
 
 export async function loadRemote(){
@@ -256,7 +253,7 @@ export async function _testSrv(i, remedy){
   // screen with the cursor already in it.
   if(remedy && j.refusal==='capacity'){
     editServer(i);
-    const c=document.getElementById('sv_conns');
+    const c=/** @type {HTMLInputElement|null} */ (document.getElementById('sv_conns'));
     if(c){ c.scrollIntoView({block:'center',behavior:setSmooth()}); c.focus(); c.select(); }
   }
   return j;
@@ -378,23 +375,23 @@ export function editServer(i){
   // probe and auto-tune knee trim a provider that grants less, so a big
   // default is free where a small one quietly caps every fast server.
   const s=i>=0?(srvDrawn[i]||srvList[i]):{port:563,tls:true,connections:100,level:0,retention_days:0};
-  const put=(id,v)=>document.getElementById(id).value=v;
+  const put=(id,v)=>/** @type {HTMLInputElement} */ (document.getElementById(id)).value=v;
   put('sv_host',s.host||''); put('sv_port',s.port||563);
-  document.getElementById('sv_tls').checked=s.tls!==false;
+  /** @type {HTMLInputElement} */ (document.getElementById('sv_tls')).checked=s.tls!==false;
   put('sv_user',s.username||''); put('sv_pass','');
-  document.getElementById('sv_pass').type='password';
+  /** @type {HTMLInputElement} */ (document.getElementById('sv_pass')).type='password';
   document.getElementById('sv_passhint').textContent=
     i>=0&&s.has_password?t('set.srv.pass.keepHost','stored: leave blank to keep, unless you change the host or port'):t('set.srv.pass.hint',"from your provider's welcome email");
   document.getElementById('sv_reveal').style.display=(i>=0&&s.has_password)?'':'none';
   put('sv_conns',s.connections||100); put('sv_level',s.level||0);
-  document.getElementById('sv_pin').checked=!!s.pin_connections;
+  /** @type {HTMLInputElement} */ (document.getElementById('sv_pin')).checked=!!s.pin_connections;
   put('sv_group',s.group||''); put('sv_ret',s.retention_days||0);
   // Ask what network this hostname is on, for the ghost in the group
   // box. Reset first: the answer depends on WHICH server is being
   // edited (its own name is not suggested back to it), so the previous
   // form's answer never carries over.
   grpSug=null; grpSugHost='';
-  document.getElementById('sv_group').placeholder='';
+  /** @type {HTMLInputElement} */ (document.getElementById('sv_group')).placeholder='';
   document.getElementById('sv_groupsug').textContent='';
   groupSuggest();
   put('sv_block',Math.round((s.block_bytes||0)/1e9));
@@ -409,9 +406,9 @@ export function editServer(i){
         {used:num((s.block_used||0)/1e9,1),total:(s.block_bytes/1e9).toFixed(0)})
       +' - '+t('set.srv.blockleft','{left} GB left',{left:num((s.block_left||0)/1e9,1)});
   } else refRow.style.display='none';
-  document.getElementById('sv_paid').checked=!!s.block_account;
+  /** @type {HTMLInputElement} */ (document.getElementById('sv_paid')).checked=!!s.block_account;
   paidSuggest();
-  document.getElementById('sv_warm').checked=!!s.warm_pool;
+  /** @type {HTMLInputElement} */ (document.getElementById('sv_warm')).checked=!!s.warm_pool;
   document.getElementById('sv_warmres').textContent='';
   // All three are optional and blank means "derive it". Careful with
   // ??: 0 is a REAL answer on two of them ("no limit", "never hang up"),
@@ -453,8 +450,8 @@ export function editServer(i){
 export function paidSuggest(){
   const el=document.getElementById('sv_paidsug');
   if(!el) return;
-  const lvl=+document.getElementById('sv_level').value||0;
-  const on=document.getElementById('sv_paid').checked;
+  const lvl=+/** @type {HTMLInputElement} */ (document.getElementById('sv_level')).value||0;
+  const on=/** @type {HTMLInputElement} */ (document.getElementById('sv_paid')).checked;
   el.textContent=(lvl>0&&!on)
     ? t('set.srv.paid.sug','fill tiers are usually paid blocks: turn this on if you pay for this server by the byte')
     : '';
@@ -475,7 +472,7 @@ export let grpSugHost='';
   // the hostname that answer belongs to
 
 export async function groupSuggest(){
-  const hostEl=document.getElementById('sv_host');
+  const hostEl=/** @type {HTMLInputElement|null} */ (document.getElementById('sv_host'));
   if(!hostEl) return;
   const host=hostEl.value.trim();
   if(host!==grpSugHost){
@@ -497,7 +494,7 @@ export async function groupSuggest(){
 // above so typing in the group box re-renders without asking again.
 
 export function groupSuggestRender(){
-  const box=document.getElementById('sv_group'), el=document.getElementById('sv_groupsug');
+  const box=/** @type {HTMLInputElement|null} */ (document.getElementById('sv_group')), el=document.getElementById('sv_groupsug');
   if(!box||!el) return;
   const s=grpSug;
   el.textContent='';
@@ -565,22 +562,22 @@ export async function revealServerPass(){
   const now=await srvNowIndex(srvEditKey,srvEditIdx); if(now<0) return;
   const j=await api('server_secret',`&value=${now}`);
   if(!j.status){ toast(tErr(j.error)||t('err.failed','failed'), true); return; }
-  const el=document.getElementById('sv_pass');
+  const el=/** @type {HTMLInputElement} */ (document.getElementById('sv_pass'));
   el.value=j.password||''; el.type='text';
   document.getElementById('sv_reveal').style.display='none';
 }
 
 export function srvFormData(){
-  const g=id=>document.getElementById(id).value.trim();
+  const g=id=>/** @type {HTMLInputElement} */ (document.getElementById(id)).value.trim();
   return { host:g('sv_host'), port:+g('sv_port')||563,
-    tls:document.getElementById('sv_tls').checked,
-    username:g('sv_user'), password:document.getElementById('sv_pass').value,
+    tls:/** @type {HTMLInputElement} */ (document.getElementById('sv_tls')).checked,
+    username:g('sv_user'), password:/** @type {HTMLInputElement} */ (document.getElementById('sv_pass')).value,
     connections:+g('sv_conns')||100, level:+g('sv_level')||0,
-    pin_connections:document.getElementById('sv_pin').checked,
+    pin_connections:/** @type {HTMLInputElement} */ (document.getElementById('sv_pin')).checked,
     group:g('sv_group'), retention_days:+g('sv_ret')||0,
     block_bytes:(+g('sv_block')||0)*1e9,
-    block_account:document.getElementById('sv_paid').checked,
-    warm_pool:document.getElementById('sv_warm').checked,
+    block_account:/** @type {HTMLInputElement} */ (document.getElementById('sv_paid')).checked,
+    warm_pool:/** @type {HTMLInputElement} */ (document.getElementById('sv_warm')).checked,
     // Send the empty box AS an empty string, which the daemon reads as
     // "unset, derive it". NOT `||0` like the fields above: on these,
     // zero is a deliberate answer ("no address limit", "never hang up")
@@ -596,13 +593,13 @@ export function srvFormData(){
     socks5_user:g('sv_socksuser'),
     // Not trimmed: a proxy password may legitimately start or end with
     // a space, and blank means "keep the stored one" either way.
-    socks5_pass:document.getElementById('sv_sockspass').value,
+    socks5_pass:/** @type {HTMLInputElement} */ (document.getElementById('sv_sockspass')).value,
     // TODO 358 item 14. The same sign-in pair rides along under the HTTP
     // proxy's keys; the daemon stores it only on the proxy whose address
     // box is filled, and refuses a save that fills both.
     http_proxy:g('sv_httpproxy'),
     http_proxy_user:g('sv_socksuser'),
-    http_proxy_pass:document.getElementById('sv_sockspass').value };
+    http_proxy_pass:/** @type {HTMLInputElement} */ (document.getElementById('sv_sockspass')).value };
 }
 
 // '' for a blank or non-numeric box (the daemon clears the key), the
@@ -669,9 +666,9 @@ export async function testServer(btn){ await busy(btn,t('busy.testing','Testingâ
 // account it is the one the billing sentence is about.
 
 export async function measureCarry(btn,withOff){
-  const host=document.getElementById('sv_host').value.trim();
+  const host=/** @type {HTMLInputElement} */ (document.getElementById('sv_host')).value.trim();
   if(!host){ toast(t('toast.carrynohost','Enter the server address first.'), true); return; }
-  const metered=document.getElementById('sv_paid').checked;
+  const metered=/** @type {HTMLInputElement} */ (document.getElementById('sv_paid')).checked;
   const ask=metered
     ? t('confirm.carry.metered','Measure the speed of one connection to {host}?\n\nThis downloads for a few seconds using real connections. You have marked this account as one where every byte is billed, so the test will be charged to it.',{host})
     : t('confirm.carry','Measure the speed of one connection to {host}?\n\nThis downloads for a few seconds using real connections, so it uses a little of your allowance. Nothing is changed by it.',{host});
@@ -820,7 +817,7 @@ export function carryText(j){
 // separate is one where pooling earns nothing.
 
 export async function benchWarm(btn){ await busy(btn,t('busy.measuring','Measuringâ€¦'), async()=>{
-  const host=document.getElementById('sv_host').value.trim();
+  const host=/** @type {HTMLInputElement} */ (document.getElementById('sv_host')).value.trim();
   if(!host){ toast(t('toast.warmnohost','Enter the server address first.'), true); return; }
   const j=await api('warm_bench',`&host=${encodeURIComponent(host)}`);
   const out=document.getElementById('sv_warmres');
@@ -831,10 +828,10 @@ export async function benchWarm(btn){ await busy(btn,t('busy.measuring','Measuri
   }
   out.textContent=j.detail||'';
   if(j.recommend_on){
-    document.getElementById('sv_warm').checked=true;
+    /** @type {HTMLInputElement} */ (document.getElementById('sv_warm')).checked=true;
     toast(t('toast.warmOn','Worth keeping open: ticked it for you. Save to apply.'));
   }else{
-    document.getElementById('sv_warm').checked=false;
+    /** @type {HTMLInputElement} */ (document.getElementById('sv_warm')).checked=false;
     toast(t('toast.warmOff','No measurable gain on this link: left it off.'));
   }
 }); }

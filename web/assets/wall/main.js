@@ -35,8 +35,9 @@ import { initArrivals, periodicRefresh, showArrivals, tipPoll } from './arrivals
 // Hydrate initial [data-hide] markers into CSSOM display:none before first render
 // so existing `el.style.display = ''` show-paths work identically under strict CSP.
 document.querySelectorAll('[data-hide]').forEach(node => {
-  node.style.display = 'none';
-  node.removeAttribute('data-hide');
+  const el = /** @type {HTMLElement} */ (node);
+  el.style.display = 'none';
+  el.removeAttribute('data-hide');
 });
 
 if (!IDX_ON && !SPOT_ON) document.body.classList.add('noidx');
@@ -58,11 +59,11 @@ addEventListener('storage', e => {
 
 // Capture-phase broken-image replacement (poster 404 -> styled placeholder).
 document.addEventListener('error', e => {
-  const img = e.target;
+  const img = /** @type {Element} */ (e.target);
   if (!img || img.tagName !== 'IMG') return;
   const holder = img.closest('.poster,.pst');
   if (holder) {
-    const card = img.closest('.card');
+    const card = /** @type {HTMLElement} */ (img.closest('.card'));
     const k = card && card.dataset.key;
     const c = k ? cardByKey(k) : null;
     const title = fixCase((c && c.title)
@@ -111,7 +112,8 @@ addEventListener('resize', () => {
 addEventListener('click', e => {
   const m = document.getElementById('viewMenu');
   if (m.hidden) return;
-  if (!e.target.closest('#viewPop') && !e.target.closest('#viewMenu')) toggleViewMenu(false);
+  const target = /** @type {Element} */ (e.target);
+  if (!target.closest('#viewPop') && !target.closest('#viewMenu')) toggleViewMenu(false);
 });
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && !document.getElementById('viewMenu').hidden) toggleViewMenu(false);
@@ -120,14 +122,17 @@ PHONE_MQ.addEventListener('change', () => { applyZoom(); reflowBar(); });
 
 document.getElementById('chips')?.addEventListener('scroll', chipFades, { passive: true });
 document.getElementById('grpbar').addEventListener('click', e => {
-  if (e.target.closest('#grpclear')) setGrpFilter('');
+  const target = /** @type {Element} */ (e.target);
+  if (target.closest('#grpclear')) setGrpFilter('');
 });
 document.getElementById('grpbar').addEventListener('change', e => {
-  const sel = e.target.closest('#grpsel');
+  const target = /** @type {Element} */ (e.target);
+  const sel = /** @type {HTMLSelectElement} */ (target.closest('#grpsel'));
   if (sel) setGrpFilter(sel.value);
 });
 document.getElementById('chips').addEventListener('click', e => {
-  const b = e.target.closest('button');
+  const target = /** @type {Element} */ (e.target);
+  const b = /** @type {HTMLElement} */ (target.closest('button'));
   if (!b) return;
   if (b.dataset.genre != null) {
     st.genreSel = st.genreSel === b.dataset.genre ? '' : b.dataset.genre;
@@ -140,24 +145,26 @@ document.getElementById('chips').addEventListener('click', e => {
 });
 document.getElementById('catGroup').addEventListener('change', e => {
   viewBadge();
-  st.catGroup = e.target.checked;
+  st.catGroup = /** @type {HTMLInputElement} */ (e.target).checked;
   localStorage.nzbfastWallGroup = st.catGroup ? 'on' : 'off';
   wallFetch(true);
 });
 
 document.getElementById('dupeActs').addEventListener('click', e => {
-  const b = e.target.closest('button[data-v]');
+  const target = /** @type {Element} */ (e.target);
+  const b = /** @type {HTMLElement} */ (target.closest('button[data-v]'));
   if (!b) return;
   dupeClose(b.dataset.v || null);
 });
 document.getElementById('dupeovl').addEventListener('click', e => {
-  if (e.target.id === 'dupeovl') dupeClose(null);
+  if (/** @type {Element} */ (e.target).id === 'dupeovl') dupeClose(null);
 });
 
 document.getElementById('lbody').addEventListener('change', e => {
-  const g = e.target.closest('[data-gsel]');
+  const target = /** @type {Element} */ (e.target);
+  const g = /** @type {HTMLInputElement} */ (target.closest('[data-gsel]'));
   if (g) { grpSelect(g.dataset.gsel, g.checked); return; }
-  const c = e.target.closest('[data-sel]');
+  const c = /** @type {HTMLInputElement} */ (target.closest('[data-sel]'));
   if (!c) return;
   const id = +c.dataset.sel;
   if (c.checked) st.lsel.add(id);
@@ -166,7 +173,7 @@ document.getElementById('lbody').addEventListener('change', e => {
   if (row && row.classList.contains('sub')) {
     let p = row.previousElementSibling;
     while (p && !p.classList.contains('grp')) p = p.previousElementSibling;
-    const gk = p && p.querySelector('[data-gsel]');
+    const gk = p && /** @type {HTMLInputElement} */ (p.querySelector('[data-gsel]'));
     if (gk) {
       const grp = (st.lgroups || []).find(x => x.key === gk.dataset.gsel);
       if (grp) gk.checked = grpSelState(grp);
@@ -176,18 +183,20 @@ document.getElementById('lbody').addEventListener('change', e => {
 });
 
 document.getElementById('selAll').addEventListener('change', e => {
+  const target = /** @type {HTMLInputElement} */ (e.target);
   const boxes = document.querySelectorAll('#lbody [data-sel]');
   if (!boxes.length && grpOn()) {
-    e.target.checked = false;
+    target.checked = false;
     const msg = t('wall.selall.grouped', 'Open a title first - selecting works on releases, and a closed title has none on the page.');
     announce(msg);
     toast(msg, true);
     return;
   }
   boxes.forEach(c => {
-    c.checked = e.target.checked;
-    const id = +c.dataset.sel;
-    if (e.target.checked) st.lsel.add(id);
+    const cb = /** @type {HTMLInputElement} */ (c);
+    cb.checked = target.checked;
+    const id = +cb.dataset.sel;
+    if (target.checked) st.lsel.add(id);
     else st.lsel.delete(id);
   });
   updateSelBar();
@@ -195,12 +204,14 @@ document.getElementById('selAll').addEventListener('change', e => {
 
 document.getElementById('selClear').addEventListener('click', () => {
   st.lsel.clear();
-  document.querySelectorAll('#lbody [data-sel]').forEach(c => { c.checked = false; });
+  document.querySelectorAll('#lbody [data-sel]').forEach(c => {
+    /** @type {HTMLInputElement} */ (c).checked = false;
+  });
   updateSelBar();
 });
 
 document.getElementById('selQueue').addEventListener('click', async e => {
-  const btn = e.target;
+  const btn = /** @type {HTMLButtonElement} */ (e.target);
   const ids = [...st.lsel];
   if (!ids.length) return;
   btn.disabled = true;
@@ -222,24 +233,33 @@ document.getElementById('selQueue').addEventListener('click', async e => {
     fail > 0 && ok === 0,
   );
   st.lsel.clear();
-  document.querySelectorAll('#lbody [data-sel]').forEach(c => { c.checked = false; });
+  document.querySelectorAll('#lbody [data-sel]').forEach(c => {
+    /** @type {HTMLInputElement} */ (c).checked = false;
+  });
   updateSelBar();
 });
 
-document.querySelector('#ltable thead').addEventListener('keydown', e => {
+const ltHead = /** @type {HTMLElement} */ (document.querySelector('#ltable thead'));
+ltHead.addEventListener('keydown', e => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
-  const th = e.target.closest('th.sortable');
-  if (!th || e.target !== th) return;
+  const target = /** @type {Element} */ (e.target);
+  const th = /** @type {HTMLElement} */ (target.closest('th.sortable'));
+  if (!th || target !== th) return;
   e.preventDefault();
   th.click();
 });
-document.querySelector('#ltable thead').addEventListener('click', e => {
-  if (e.target.closest('#selAll')) return;
-  const hc = e.target.closest('th.selcol');
-  if (hc) { const c = hc.querySelector('#selAll'); if (c) c.click(); return; }
-  const th = e.target.closest('th.sortable');
+ltHead.addEventListener('click', e => {
+  const target = /** @type {Element} */ (e.target);
+  if (target.closest('#selAll')) return;
+  const hc = /** @type {HTMLElement} */ (target.closest('th.selcol'));
+  if (hc) {
+    const c = /** @type {HTMLElement} */ (hc.querySelector('#selAll'));
+    if (c) c.click();
+    return;
+  }
+  const th = /** @type {HTMLElement} */ (target.closest('th.sortable'));
   if (!th) return;
-  const sel = document.getElementById('lsort');
+  const sel = /** @type {HTMLSelectElement} */ (document.getElementById('lsort'));
   if (sel.value === th.dataset.lsort || (th.dataset.lsort === 'posted' && sel.value === 'seen')) {
     setSortDir(!st.dirFlip);
     return;
@@ -254,15 +274,18 @@ document.querySelector('#ltable thead').addEventListener('click', e => {
 
 document.getElementById('hidChip').addEventListener('click', () => openHidden());
 document.getElementById('sheet').addEventListener('click', e => {
-  const b = e.target.closest('[data-unhide]');
+  const target = /** @type {Element} */ (e.target);
+  const b = /** @type {HTMLElement} */ (target.closest('[data-unhide]'));
   if (b) unhideKey(b.dataset.unhide);
 });
 document.getElementById('views').addEventListener('click', e => {
-  const b = e.target.closest('button');
+  const target = /** @type {Element} */ (e.target);
+  const b = /** @type {HTMLElement} */ (target.closest('button'));
   if (b && b.dataset.v !== st.view) setView(b.dataset.v);
 });
 document.getElementById('tabs').addEventListener('click', e => {
-  const b = e.target.closest('button');
+  const target = /** @type {Element} */ (e.target);
+  const b = /** @type {HTMLElement} */ (target.closest('button'));
   if (!b) return;
   st.tab = b.dataset.k;
   localStorage.nzbfastWallCat = st.tab;
@@ -289,10 +312,11 @@ document.getElementById('lsort').addEventListener('change', () => {
   browseFetch();
 });
 document.getElementById('dir').addEventListener('click', () => setSortDir(!st.dirFlip));
-document.getElementById('zoom').addEventListener('input', e => setZoom(+e.target.value));
+document.getElementById('zoom').addEventListener('input', e => setZoom(+(/** @type {HTMLInputElement} */ (e.target)).value));
 document.getElementById('densctl').addEventListener('click', e => {
   setTimeout(viewBadge, 0);
-  const b = e.target.closest('button');
+  const target = /** @type {Element} */ (e.target);
+  const b = /** @type {HTMLElement} */ (target.closest('button'));
   if (b) setDensity(b.dataset.d);
 });
 document.getElementById('onlyComplete').addEventListener('change', () => {
@@ -303,7 +327,7 @@ document.getElementById('onlyComplete').addEventListener('change', () => {
 });
 
 {
-  const ra = document.getElementById('rowArt');
+  const ra = /** @type {HTMLInputElement} */ (document.getElementById('rowArt'));
   ra.checked = st.rowArt;
   ra.addEventListener('change', () => {
     st.rowArt = ra.checked;
@@ -314,7 +338,7 @@ document.getElementById('onlyComplete').addEventListener('change', () => {
 }
 
 {
-  const sc = document.getElementById('scope');
+  const sc = /** @type {HTMLSelectElement} */ (document.getElementById('scope'));
   const saved = localStorage.nzbfastWallScope;
   if (saved === 'idx' || saved === 'both' || (saved === 'spots' && SPOT_ON)) sc.value = saved;
   if (!IDX_ON && !SPOT_ON) sc.value = 'idx';
@@ -341,13 +365,13 @@ document.getElementById('lprev').addEventListener('click', () => { if (st.lpage 
 document.getElementById('lnext').addEventListener('click', () => { st.lpage++; browseFetch(); });
 document.getElementById('matchedOnly').addEventListener('change', e => {
   viewBadge();
-  st.matchedOnly = e.target.checked;
+  st.matchedOnly = /** @type {HTMLInputElement} */ (e.target).checked;
   localStorage.nzbfastWallMatched = st.matchedOnly ? 'on' : 'off';
   wallFetch(true);
 });
 document.getElementById('unmChip').addEventListener('click', showUnmatched);
 document.getElementById('sort').addEventListener('change', e => {
-  st.sortBy = e.target.value;
+  st.sortBy = /** @type {HTMLSelectElement} */ (e.target).value;
   localStorage.nzbfastWallSort = st.sortBy;
   localStorage.nzbfastWallSortChosen = '1';
   st.dirFlip = false;
@@ -359,45 +383,51 @@ document.getElementById('sort').addEventListener('change', e => {
 
 for (const id of ['wall', 'strips']) {
   document.getElementById(id).addEventListener('click', e => {
-    const hb = e.target.closest('[data-hide-key]');
+    const target = /** @type {Element} */ (e.target);
+    const hb = /** @type {HTMLElement} */ (target.closest('[data-hide-key]'));
     if (hb) { e.stopPropagation(); hideKey(hb.dataset.hideKey); return; }
-    const c = e.target.closest('.card');
+    const c = /** @type {HTMLElement} */ (target.closest('.card'));
     if (c) openCard(c.dataset.key);
   });
   document.getElementById(id).addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    const c = e.target.closest('.card');
-    if (!c || e.target !== c) return;
+    const target = /** @type {Element} */ (e.target);
+    const c = /** @type {HTMLElement} */ (target.closest('.card'));
+    if (!c || target !== c) return;
     e.preventDefault();
     openCard(c.dataset.key);
   });
 }
 
 document.getElementById('lbody').addEventListener('click', e => {
-  const sc = e.target.closest('td.selcol');
-  if (sc && e.target.tagName !== 'INPUT') {
-    const c = sc.querySelector('input[type=checkbox]');
+  const target = /** @type {Element} */ (e.target);
+  const sc = target.closest('td.selcol');
+  if (sc && target.tagName !== 'INPUT') {
+    const c = /** @type {HTMLInputElement} */ (sc.querySelector('input[type=checkbox]'));
     if (c) { c.click(); return; }
   }
-  const a = e.target.closest('[data-show-inc]');
+  const a = target.closest('[data-show-inc]');
   if (a) {
     e.preventDefault();
-    const c = document.getElementById('onlyComplete');
+    const c = /** @type {HTMLInputElement} */ (document.getElementById('onlyComplete'));
     c.checked = false;
     c.dispatchEvent(new Event('change'));
     return;
   }
-  const b = e.target.closest('[data-info-key]');
+  const b = /** @type {HTMLElement} */ (target.closest('[data-info-key]'));
   if (b) { listInfo(b.dataset.infoKey); return; }
-  const gf = e.target.closest('[data-grpfilter]');
+  const gf = /** @type {HTMLElement} */ (target.closest('[data-grpfilter]'));
   if (gf) { e.stopPropagation(); setGrpFilter(gf.dataset.grpfilter); return; }
-  const gs = e.target.closest('[data-grab-spot]');
+  const gs = /** @type {HTMLElement} */ (target.closest('[data-grab-spot]'));
   if (gs) { grabSpot(gs.dataset.grabSpot, gs); return; }
-  const gx = e.target.closest('[data-grab-ext]');
+  const gx = /** @type {HTMLElement} */ (target.closest('[data-grab-ext]'));
   if (gx) { grabExt(gx.dataset.grabExt, gx); return; }
-  const x = e.target.closest('.exp');
-  if (x && x.closest('[data-exp]')) { toggleExp(x.closest('[data-exp]').dataset.exp); return; }
-  const m = e.target.closest('[data-more]');
+  const x = target.closest('.exp');
+  if (x && x.closest('[data-exp]')) {
+    toggleExp(/** @type {HTMLElement} */ (x.closest('[data-exp]')).dataset.exp);
+    return;
+  }
+  const m = /** @type {HTMLElement} */ (target.closest('[data-more]'));
   if (m) {
     e.preventDefault();
     const k = m.dataset.more;
@@ -408,15 +438,16 @@ document.getElementById('lbody').addEventListener('click', e => {
     toggleExp(k);
     return;
   }
-  if (e.target.closest('button,a,input')) return;
-  const g = e.target.closest('tr[data-exp]');
+  if (target.closest('button,a,input')) return;
+  const g = /** @type {HTMLElement} */ (target.closest('tr[data-exp]'));
   if (g) toggleExp(g.dataset.exp);
 });
 
 document.getElementById('lbody').addEventListener('pointerover', e => {
   if (!hovOn()) return;
   st.hovXY = [e.clientX, e.clientY];
-  const tr = e.target.closest('tr[data-key]');
+  const target = /** @type {Element} */ (e.target);
+  const tr = /** @type {HTMLElement} */ (target.closest('tr[data-key]'));
   const k = tr ? tr.dataset.key : null;
   if (!k) { hovHide(); return; }
   if (k === st.hovKey) return;
@@ -442,16 +473,16 @@ addEventListener('scroll', () => {
   maybeMore();
 }, { passive: true });
 
-document.getElementById('hovPrev').checked = st.hovPrev;
-document.getElementById('grpTitle').checked = st.grpTitle;
+/** @type {HTMLInputElement} */ (document.getElementById('hovPrev')).checked = st.hovPrev;
+/** @type {HTMLInputElement} */ (document.getElementById('grpTitle')).checked = st.grpTitle;
 if (!FINE.matches) document.getElementById('hovtog').style.display = 'none';
 document.getElementById('hovPrev').addEventListener('change', e => {
-  st.hovPrev = e.target.checked;
+  st.hovPrev = /** @type {HTMLInputElement} */ (e.target).checked;
   localStorage.nzbfastWallHovPrev = st.hovPrev ? 'on' : 'off';
   if (!st.hovPrev) hovHide();
 });
 document.getElementById('grpTitle').addEventListener('change', e => {
-  st.grpTitle = e.target.checked;
+  st.grpTitle = /** @type {HTMLInputElement} */ (e.target).checked;
   localStorage.nzbfastWallGrpTitle = st.grpTitle ? 'on' : 'off';
   grpCtl();
   st.lpage = 0;
@@ -459,7 +490,7 @@ document.getElementById('grpTitle').addEventListener('change', e => {
 });
 
 document.getElementById('ovl').addEventListener('click', e => {
-  if (e.target.id === 'ovl') closeOvl();
+  if (/** @type {Element} */ (e.target).id === 'ovl') closeOvl();
 });
 
 addEventListener('keydown', e => {
@@ -480,9 +511,9 @@ new IntersectionObserver(() => maybeMore(), { rootMargin: '600px' })
   .observe(document.getElementById('more'));
 setInterval(() => { if (!document.hidden) maybeMore(); }, 2000);
 
-document.getElementById('matchedOnly').checked = st.matchedOnly;
-document.getElementById('catGroup').checked = st.catGroup;
-document.getElementById('sort').value = st.sortBy;
+/** @type {HTMLInputElement} */ (document.getElementById('matchedOnly')).checked = st.matchedOnly;
+/** @type {HTMLInputElement} */ (document.getElementById('catGroup')).checked = st.catGroup;
+/** @type {HTMLSelectElement} */ (document.getElementById('sort')).value = st.sortBy;
 syncTabs();
 syncViews();
 applyZoom();
@@ -499,7 +530,7 @@ initArrivals();
     try { q = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (_) { q = m[1]; }
     q = q.trim();
     if (q) {
-      document.getElementById('q').value = q;
+      /** @type {HTMLInputElement} */ (document.getElementById('q')).value = q;
       st.lpage = 0;
     }
   }
@@ -530,7 +561,7 @@ fetchSuggest();
 loadGrpNames();
 
 if (LOCALE !== 'en') {
-  const m = document.querySelector('a[href^="/manual"]');
+  const m = /** @type {HTMLAnchorElement} */ (document.querySelector('a[href^="/manual"]'));
   if (m) m.href = '/manual/' + LOCALE + '#wall';
   document.documentElement.lang = LOCALE;
   if (RTL_LOCALES.includes(LOCALE)) document.documentElement.dir = 'rtl';

@@ -46,6 +46,7 @@ export function sheetOpen() {
   modalOpen(sheet);
   if (!sheet.contains(document.activeElement)) {
     const f = [...sheet.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+      .map(n => /** @type {HTMLElement} */ (n))
       .filter(n => n.offsetParent !== null);
     try { (f[0] || sheet).focus(); } catch (_) {}
   }
@@ -702,21 +703,21 @@ export function fixToggle() {
   const opening = p.style.display === 'none';
   p.style.display = opening ? '' : 'none';
   if (opening) {
-    document.getElementById('fx_kind').value = c.kind === 'tv' ? 'tv' : 'movie';
-    document.getElementById('fx_q').value = c.title;
-    document.getElementById('fx_title').value = c.title;
-    document.getElementById('fx_year').value = c.year || '';
-    document.getElementById('fx_genres').value = c.genres || '';
-    document.getElementById('fx_overview').value = c.overview || '';
+    /** @type {HTMLSelectElement} */ (document.getElementById('fx_kind')).value = c.kind === 'tv' ? 'tv' : 'movie';
+    /** @type {HTMLInputElement} */ (document.getElementById('fx_q')).value = c.title;
+    /** @type {HTMLInputElement} */ (document.getElementById('fx_title')).value = c.title;
+    /** @type {HTMLInputElement} */ (document.getElementById('fx_year')).value = String(c.year || '');
+    /** @type {HTMLInputElement} */ (document.getElementById('fx_genres')).value = c.genres || '';
+    /** @type {HTMLTextAreaElement} */ (document.getElementById('fx_overview')).value = c.overview || '';
     document.getElementById('fixres').replaceChildren();
-    document.getElementById('fx_q').focus();
+    /** @type {HTMLInputElement} */ (document.getElementById('fx_q')).focus();
   }
 }
 
 export async function fixSearch(btn) {
-  const q = document.getElementById('fx_q').value.trim();
+  const q = /** @type {HTMLInputElement} */ (document.getElementById('fx_q')).value.trim();
   if (!q) return;
-  const kind = document.getElementById('fx_kind').value;
+  const kind = /** @type {HTMLSelectElement} */ (document.getElementById('fx_kind')).value;
   btn.disabled = true;
   const old = btn.textContent;
   btn.textContent = t('wall.busy.searching', 'Searching…');
@@ -782,10 +783,10 @@ export async function applyCand(i) {
 
 export async function manualSave(refetch) {
   if (!st.openKey) return;
-  const g = id => document.getElementById(id).value.trim();
+  const g = id => /** @type {HTMLInputElement} */ (document.getElementById(id)).value.trim();
   const body = {
     key: st.openKey,
-    kind: document.getElementById('fx_kind').value,
+    kind: /** @type {HTMLSelectElement} */ (document.getElementById('fx_kind')).value,
     title: g('fx_title'),
     year: parseInt(g('fx_year')) || 0,
   };
@@ -804,7 +805,7 @@ export async function manualSave(refetch) {
 }
 
 export async function mergeSearch(btn) {
-  const q = document.getElementById('fx_mq').value.trim();
+  const q = /** @type {HTMLInputElement} */ (document.getElementById('fx_mq')).value.trim();
   if (!q || !st.openKey) return;
   btn.disabled = true;
   const old = btn.textContent;
@@ -869,7 +870,7 @@ export async function artDone(j) {
 }
 
 export async function artFromUrl(btn) {
-  const url = document.getElementById('fx_art').value.trim();
+  const url = /** @type {HTMLInputElement} */ (document.getElementById('fx_art')).value.trim();
   if (!url || !st.openKey) return;
   btn.disabled = true;
   const old = btn.textContent;
@@ -969,13 +970,13 @@ export async function askIndexers(btn) {
   st.xexp.clear();
   st.extPinned = true;
   closeOvl();
-  const sc = document.getElementById('scope');
+  const sc = /** @type {HTMLSelectElement} */ (document.getElementById('scope'));
   if (sc) {
     sc.value = 'idx';
     localStorage.nzbfastWallScope = 'idx';
   }
   grpCtl();
-  document.getElementById('q').value = name;
+  /** @type {HTMLInputElement} */ (document.getElementById('q')).value = name;
   st.lpage = 0;
   if (st.view !== 'releases') setView('releases');
   else browseFetch();
@@ -1152,8 +1153,8 @@ export async function openHidden() {
 }
 
 export async function addRule() {
-  const f = document.getElementById('nr_field').value;
-  const v = document.getElementById('nr_val').value.trim();
+  const f = /** @type {HTMLSelectElement} */ (document.getElementById('nr_field')).value;
+  const v = /** @type {HTMLInputElement} */ (document.getElementById('nr_val')).value.trim();
   if (!v) return;
   const j = await api('wall_rule_add', `&name=${encodeURIComponent(f)}&value=${encodeURIComponent(v)}`);
   if (!j.status) {

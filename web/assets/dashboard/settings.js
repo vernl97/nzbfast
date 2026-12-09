@@ -3,22 +3,20 @@
 import { authHeaders, sessionLapsed } from '../shared/auth.js';
 import { mountMarkup } from '../shared/dom.js';
 import { revealSignoutPill } from '../shared/signout.js';
-import { note } from '../shared/sound.js';
 import { initAppearanceControls } from './appearance.js';
-import { applyUnitMode, fmtBytes, live } from './charts.js';
-import { MOTION_OFF, UNIT_BITS, _set_keyDeclined, _set_nzbkeyMem, _set_urlKey, actArgs, adoptKey, api, authFail, busy, durNotice, durNoticeSaved, ensureKey, esc, fetchFail, key, keyDeclined, keyEpoch, keyFinish, keyHandoff, keyNotice, keyPrompt, keyRotateEnd, keyRotateStart, keyRotating, lineHint, mustOk, nzbkeyMem, readJson, setHtml, signInIfAsked, t, tErr, tn, unit, urlKey } from './core.js';
+import { applyUnitMode, fmtBytes } from './charts.js';
+import { MOTION_OFF, UNIT_BITS, _set_keyDeclined, _set_nzbkeyMem, _set_urlKey, actArgs, adoptKey, api, authFail, busy, durNotice, durNoticeSaved, ensureKey, esc, fetchFail, key, keyDeclined, keyEpoch, keyFinish, keyHandoff, keyNotice, keyPrompt, keyRotateEnd, keyRotateStart, keyRotating, lineHint, mustOk, nzbkeyMem, readJson, setHtml, signInIfAsked, t, tErr, tn, urlKey } from './core.js';
 import { EVICT_KIND_BOXES, SB_CAT_BOXES, evictToggles, predbToggles, refreshCorrConfirm, refreshDbState, refreshPesto, refreshPredb, refreshPredbCorr, refreshProbe7z, refreshScoreboard, refreshSearchLog } from './diagnostics.js';
 import { IDX_ON, LOCALE } from './env.js';
 import { renderHistory } from './history.js';
 import { idxLeftoverLine } from './indexer-logs.js';
 import { _set_inSettings, _set_srvAutoConn, _set_srvList, _set_srvTuned, inSettings, paintLadderServers, srvIndexOf, srvList } from './ladder.js';
 import { HIST_ROWS, _set_HIST_ROWS, applyChipColor, applyHistColor, setDashTab } from './layout.js';
-import { initMovePace, movePaceChanged } from './queue-actions.js';
-import { lane } from './queue.js';
+import { initMovePace } from './queue-actions.js';
 import { loadRemote, renderServers, saveServer } from './servers.js';
 import { LIST_SAVERS, RULEWARN, parseSchedText, renderArr, renderCatFiles, renderCats, renderFeeds, renderIdx, renderNotify, renderSched, renderSmart, stageSchedule } from './settings-lists.js';
-import { applyRoute, checkWelcome, renderPresetState, renderSetup } from './setup.js';
-import { say, snd, toast } from './upload.js';
+import { checkWelcome, renderPresetState, renderSetup } from './setup.js';
+import { toast } from './upload.js';
 import { _set_wlCats, loadInterests, wlCats } from './watchlist.js';
 
 
@@ -211,8 +209,9 @@ export let setGroup=null;
 // "8" over six visible cards is the kind of small wrongness that makes
 // people hunt for a card that is not there.
 
-export const setCards=()=>[...document.querySelectorAll('#setMain .card.set')]
-  .filter(c=>IDX_ON||!c.classList.contains('idxon'));
+/** @type {() => HTMLElement[]} */
+export const setCards=()=>/** @type {HTMLElement[]} */([...document.querySelectorAll('#setMain .card.set')]
+  .filter(c=>IDX_ON||!c.classList.contains('idxon')));
 
 export const setSmooth=()=>MOTION_OFF?'auto':'smooth';
 
@@ -271,7 +270,8 @@ export function renderSetJumps(){
 }
 
 export function initSetShell(){
-  if(initSetShell.done) return; initSetShell.done=true;
+  const self=/** @type {typeof initSetShell & {done?: boolean}} */(initSetShell);
+  if(self.done) return; self.done=true;
   setRowHints();
   const main=document.getElementById('setMain');
   // Document order followed implementation history - Appearance first,
@@ -284,7 +284,7 @@ export function initSetShell(){
   // Essential mode is remembered per browser and defaults OFF: hiding a
   // control someone was looking for is worse than a longer page.
   const ess=localStorage.nzbfastSetEssential==='1';
-  document.getElementById('setEssential').checked=ess;
+  /** @type {HTMLInputElement} */(document.getElementById('setEssential')).checked=ess;
   setEssentialMode(ess);
   renderSetJumps();
 }
@@ -316,7 +316,7 @@ export function setRowHints(){
     // where it is. This guard used to wrap the NAMING below as well,
     // which is why ~20 controls stayed anonymous: a row is skipped here
     // for reasons that have nothing to do with whether it has a name.
-    if(!row.style.gridTemplateColumns && kids.length===2
+    if(!/** @type {HTMLElement} */(row).style.gridTemplateColumns && kids.length===2
        && hint && hint===label.lastElementChild){
       if(!hint.id) hint.id='hint-'+(++_hintSeq);
       row.appendChild(hint);
@@ -386,10 +386,10 @@ export function syncSetSubs(card){
 
 export function setGoGroup(k, keepQuery){
   setGroup=k;
-  const q=document.getElementById('setQ');
+  const q=/** @type {HTMLInputElement|null} */(document.getElementById('setQ'));
   if(q && q.value && !keepQuery){ q.value=''; setSearch(''); return; }
   setCards().forEach(c=>c.classList.toggle('sghide', k!=='*' && c.dataset.sg!==k));
-  [...document.querySelectorAll('#setRail button')]
+  /** @type {HTMLButtonElement[]} */([...document.querySelectorAll('#setRail button')])
     .forEach(b=>b.classList.toggle('on', b.dataset.g===k));
   const hash='#settings'+(k==='start'?'':'/g/'+k);
   navWrite(hash);
@@ -410,6 +410,7 @@ export function setGoCard(sk){
   // URL you landed on is the URL you can send to someone.
   const hash='#settings/'+sk;
   navWrite(hash, true);
+  /** @type {HTMLDetailsElement|null} */
   const rb=c.querySelector('#roleBox');
   if(rb) rb.open=true;
   c.scrollIntoView({block:'start',behavior:setSmooth()});
@@ -467,7 +468,7 @@ export function setSearch(q){
       // the DOM on every browser but is only displayed where an install is
       // actually on offer, and counting it would open the Interface card
       // on a search whose only match is invisible.
-      const m=r.style.display!=='none'
+      const m=/** @type {HTMLElement} */(r).style.display!=='none'
         && ((r.textContent||'').toLowerCase().includes(q) || rowSearchKeys(r).includes(q));
       r.classList.toggle('sqhide', !m && !titleHit);
       r.classList.toggle('hit', m);
@@ -505,7 +506,7 @@ export function setSearch(q){
 }
 
 export function syncEssentialCheckbox(){
-  const cb=document.getElementById('setEssential');
+  const cb=/** @type {HTMLInputElement|null} */(document.getElementById('setEssential'));
   if(!cb) return;
   if(!document.body.classList.contains('setess')){
     cb.checked=false; cb.indeterminate=false; return;
@@ -532,14 +533,14 @@ export function syncEssentialCheckbox(){
 export function setEssentialMode(on){
   document.body.classList.toggle('setess', !!on);
   localStorage.nzbfastSetEssential = on?'1':'0';
-  const cb=document.getElementById('setEssential');
+  const cb=/** @type {HTMLInputElement|null} */(document.getElementById('setEssential'));
   if(cb){ cb.checked=!!on; cb.indeterminate=false; }
   setCards().forEach(c=>{
     c.classList.remove('shownadv');
     const old=c.querySelector('.setmore'); if(old) old.remove();
     const advs=[...c.querySelectorAll('.row[data-adv]')];
     if(!on || !advs.length) return;
-    const b=document.createElement('button');
+    const b=/** @type {HTMLButtonElement & {_label?: () => void}} */(document.createElement('button'));
     b.type='button'; b.className='setmore';
     const labelBtn=()=>{
       const shown=c.classList.contains('shownadv');
@@ -664,14 +665,14 @@ export const SECRET_CFG = new Set(['apikey','nzbkey','omdb_key','tmdb_key','noti
 // the master switch is off, and keep the live example in sync.
 
 export function renameToggles(){
-  const on=(document.getElementById('s_auto_rename')||{}).checked;
-  document.querySelectorAll('.rename-sub input').forEach(el=>{el.disabled=!on;});
+  const on=/** @type {HTMLInputElement} */(document.getElementById('s_auto_rename')||{}).checked;
+  document.querySelectorAll('.rename-sub input').forEach(el=>{/** @type {HTMLInputElement} */(el).disabled=!on;});
   renameExample();
 }
 
 export function renameExample(){
   const ex=document.getElementById('renameExample'); if(!ex) return;
-  const ck=id=>(document.getElementById(id)||{}).checked;
+  const ck=id=>/** @type {HTMLInputElement} */(document.getElementById(id)||{}).checked;
   if(!ck('s_auto_rename')){ ex.textContent=t('set.rename.eg.off','Off: files keep their original names'); return; }
   const parts=[];
   if(ck('s_rename_resolution')) parts.push('1080p');
@@ -700,25 +701,25 @@ export function setRowDep(id, enabled){
   row.classList.toggle('dep-off', !enabled);
   row.querySelectorAll('input,select,textarea,button').forEach(ctl=>{
     if(ctl.classList.contains('hq')||ctl.classList.contains('row-undo')) return;
-    ctl.disabled=!enabled;
+    /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|HTMLButtonElement} */(ctl).disabled=!enabled;
   });
 }
 
 export function syncDependentRows(){
-  const heal=!!(document.getElementById('s_heal_auto')||{}).checked;
+  const heal=!!/** @type {HTMLInputElement} */(document.getElementById('s_heal_auto')||{}).checked;
   setRowDep('s_heal_auto_interval_h', heal);
   setRowDep('s_heal_auto_max_jobs', heal);
   setRowDep('s_heal_auto_max_bytes', heal);
-  const hasWatch=!!((document.getElementById('s_watch')||{}).value||'').trim();
+  const hasWatch=!!(/** @type {HTMLInputElement} */(document.getElementById('s_watch')||{}).value||'').trim();
   setRowDep('s_watch_interval_secs', hasWatch);
   setRowDep('s_watch_keep', hasWatch);
   setRowDep('s_watch_recursive', hasWatch);
   setRowDep('s_watch_move_rejected', hasWatch);
-  const act=(document.getElementById('s_queue_finished_action')||{}).value||'none';
+  const act=/** @type {HTMLSelectElement} */(document.getElementById('s_queue_finished_action')||{}).value||'none';
   setRowDep('s_queue_finished_script', act==='script');
   setRowDep('s_queue_finished_delay_secs', act==='sleep'||act==='shutdown');
-  const snd=!!(document.getElementById('ui_sounds')||{}).checked;
-  const tts=snd && !!(document.getElementById('ui_tts')||{}).checked;
+  const snd=!!/** @type {HTMLInputElement} */(document.getElementById('ui_sounds')||{}).checked;
+  const tts=snd && !!/** @type {HTMLInputElement} */(document.getElementById('ui_tts')||{}).checked;
   setRowDep('ui_vol', snd);
   setRowDep('ui_tts', snd);
   setRowDep('ui_spdmode', snd);
@@ -733,7 +734,7 @@ export function syncDependentRows(){
 // half-applied preference exist between requests.
 
 export function savePrefQuality(){
-  const g=id=>document.getElementById(id).value;
+  const g=id=>/** @type {HTMLSelectElement} */(document.getElementById(id)).value;
   setCfg('prefer_quality', JSON.stringify({
     res:g('s_pq_res'), hdr:g('s_pq_hdr'),
     acodec:g('s_pq_acodec'), vcodec:g('s_pq_vcodec'),
@@ -768,16 +769,18 @@ export function histCleanToggle(on){
   histCleanRows(on);
   if(on) return;
   setCfg('history_keep_secs','0'); setCfg('history_keep_count','0');
-  const a=document.getElementById('s_hist_age'), c=document.getElementById('s_hist_count');
-  if(a) a.value=0;
-  if(c) c.value=0;
+  const a=/** @type {HTMLInputElement|null} */(document.getElementById('s_hist_age'));
+  const c=/** @type {HTMLInputElement|null} */(document.getElementById('s_hist_count'));
+  if(a) a.value='0';
+  if(c) c.value='0';
 }
 
 // Seconds is what the daemon stores (the unit `finished_unix` is in);
 // the unit select is presentation only, so the multiply happens here.
 
 export function setHistAge(){
-  const n=document.getElementById('s_hist_age'), u=document.getElementById('s_hist_age_unit');
+  const n=/** @type {HTMLInputElement|null} */(document.getElementById('s_hist_age'));
+  const u=/** @type {HTMLSelectElement|null} */(document.getElementById('s_hist_age_unit'));
   if(!n||!u) return;
   const v=Math.max(0,Math.floor(Number(n.value)||0));
   setCfg('history_keep_secs',String(v*(Number(u.value)||60)));
@@ -809,7 +812,8 @@ export const CFG_EL_MAP={
   index_pause_on_download:'s_index_pause_dl',
 };
 
-export function cfgEl(name){ return document.getElementById(CFG_EL_MAP[name]||('s_'+name)); }
+/** @param {string} name @returns {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|null} */
+export function cfgEl(name){ return /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|null} */(document.getElementById(CFG_EL_MAP[name]||('s_'+name))); }
 
 export const DIRTY_LISTS=new Set();
 
@@ -831,14 +835,14 @@ export function syncRailUnsaved(){
   const rail=document.getElementById('setRail'); if(!rail) return;
   const dirtyGroups=new Set();
   for(const r of document.querySelectorAll('#settingsview .row.unsaved')){
-    const c=r.closest('.card.set'); if(c&&c.dataset.sg) dirtyGroups.add(c.dataset.sg);
+    const c=/** @type {HTMLElement|null} */(r.closest('.card.set')); if(c&&c.dataset.sg) dirtyGroups.add(c.dataset.sg);
   }
   if(SRV_DIRTY && srvFormOpen()) dirtyGroups.add('start');
   for(const id of DIRTY_LISTS){
-    const c=document.getElementById(id)?.closest('.card.set');
+    const c=/** @type {HTMLElement|null} */(document.getElementById(id)?.closest('.card.set'));
     if(c&&c.dataset.sg) dirtyGroups.add(c.dataset.sg);
   }
-  for(const b of rail.querySelectorAll('button[data-g]')){
+  for(const b of /** @type {HTMLButtonElement[]} */([...rail.querySelectorAll('button[data-g]')])){
     const g=b.dataset.g;
     b.classList.toggle('has-unsaved', g==='*'?dirtyGroups.size>0:dirtyGroups.has(g));
   }
@@ -901,7 +905,7 @@ export function reapplyPending(){
         const pq=JSON.parse(v||'{}');
         for(const f of ['res','hdr','acodec','vcodec']){
           const pe=document.getElementById('s_pq_'+f);
-          if(pe) pe.value=pq[f]||'';
+          if(pe) /** @type {HTMLSelectElement} */(pe).value=pq[f]||'';
         }
       }catch(_){}
       const row=cfgEl(k)?.closest('.row');
@@ -909,13 +913,14 @@ export function reapplyPending(){
       continue;
     }
     if(k==='history_keep_secs'){
-      const hAge=document.getElementById('s_hist_age'), hUnit=document.getElementById('s_hist_age_unit');
+      const hAge=/** @type {HTMLInputElement|null} */(document.getElementById('s_hist_age'));
+      const hUnit=/** @type {HTMLSelectElement|null} */(document.getElementById('s_hist_age_unit'));
       const sec=Math.max(0,Number(v)||0);
       if(hAge&&hUnit){
         if(sec>0){
           const unit=sec%86400===0?86400:sec%3600===0?3600:60;
-          hUnit.value=String(unit); hAge.value=Math.round(sec/unit);
-        } else hAge.value=0;
+          hUnit.value=String(unit); hAge.value=String(Math.round(sec/unit));
+        } else hAge.value='0';
       }
       const row=hAge&&hAge.closest('.row');
       if(row){ row.classList.add('unsaved'); attachRowUndo(row,k); }
@@ -923,13 +928,13 @@ export function reapplyPending(){
     }
     if(k==='index_max_age_secs'){
       const el=cfgEl(k);
-      if(el) el.value=Math.round((Number(v)||0)/86400);
+      if(el) el.value=String(Math.round((Number(v)||0)/86400));
       const row=el&&el.closest('.row');
       if(row){ row.classList.add('unsaved'); attachRowUndo(row,k); }
       continue;
     }
     const el=cfgEl(k); if(!el) continue;
-    if(el.type==='checkbox') el.checked=(v==='1'||v==='true'); else el.value=v;
+    if(el.type==='checkbox') /** @type {HTMLInputElement} */(el).checked=(v==='1'||v==='true'); else el.value=v;
     const row=el.closest('.row');
     if(row){ row.classList.add('unsaved'); attachRowUndo(row,k); }
   }
@@ -1066,7 +1071,7 @@ export const mintedKey={s_apikey:'', s_nzbkey:''};
 export function mintedShow(id, v){
   mintedKey[id]=v;
   const el=document.getElementById(id);
-  if(el) el.value=v;
+  if(el) /** @type {HTMLInputElement} */(el).value=v;
 }
 
 export function mintedClear(id){ mintedKey[id]=''; }
@@ -1078,7 +1083,7 @@ export function mintedClear(id){ mintedKey[id]=''; }
 // add-only NZB key, which is the whole reason that key exists.
 
 export async function showApiKey(btn){
-  const el=document.getElementById('s_apikey');
+  const el=/** @type {HTMLInputElement|null} */(document.getElementById('s_apikey'));
   // Second press hides it again: this is a credential on a screen that
   // may be shared, and leaving it up until a reload is worse. This is
   // also the dismissal for a freshly minted key - the button already
@@ -1125,7 +1130,7 @@ export async function newApiKey(){
   if(keyPrompt) keyFinish(true);
   if(keyDeclined){ _set_keyDeclined(false); sessionStorage.removeItem('nzbfastKeyDeclined'); }
   keyNotice(false);
-  const el=document.getElementById('s_apikey');
+  const el=/** @type {HTMLInputElement|null} */(document.getElementById('s_apikey'));
   mintedShow('s_apikey', j.apikey);
   // The write failed, so this key is memory-only: say that instead of
   // "paste it into Sonarr", which is exactly the advice that hurts here.
@@ -1210,7 +1215,7 @@ export async function signOutEverywhere(btn){
 // the full API key, so the NZB key can never read or rotate itself.
 
 export async function showNzbKey(btn){
-  const el=document.getElementById('s_nzbkey');
+  const el=/** @type {HTMLInputElement|null} */(document.getElementById('s_nzbkey'));
   if(btn.dataset.shown){
     mintedClear('s_nzbkey');
     el.value='';
@@ -1237,7 +1242,7 @@ export async function newNzbKey(){
   // Same modal-resolve as newApiKey: a rotation must never leave an
   // open key prompt awaiting a value the page already holds.
   if(keyPrompt) keyFinish(true);
-  const el=document.getElementById('s_nzbkey');
+  const el=/** @type {HTMLInputElement|null} */(document.getElementById('s_nzbkey'));
   mintedShow('s_nzbkey', j.nzbkey);
   const lost = j.saved === false;
   if(lost) durNotice('nzbkey', t('set.sec.nzbkey','NZB key')); else durNoticeSaved('nzbkey');
@@ -1384,7 +1389,7 @@ export async function loadSettings(){
   SAVED_CFG=c;
   if(SRV_DIRTY && !srvFormOpen()){ SRV_DIRTY=false; renderSaveBar(); }
   // Never clobber the field the user is typing in.
-  const put=(id,v)=>{ const el=document.getElementById(id); if(el&&document.activeElement!==el) el.value=v; };
+  const put=(id,v)=>{ const el=/** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|null} */(document.getElementById(id)); if(el&&document.activeElement!==el) el.value=v; };
   put('s_speedlimit', sizeStr(c.speedlimit));
   put('s_line_speed', sizeStr(c.line_speed));
   // The tuner's line-speed verdict: server-built text, shown only when
@@ -1392,24 +1397,24 @@ export async function loadSettings(){
   // units note can outrank it (renderTuneHint), so remember it apart.
   serverTuneHint=(c.tune_hint||'').trim();
   renderTuneHint();
-  const asp=document.getElementById('s_auto_speed');
+  const asp=/** @type {HTMLInputElement|null} */(document.getElementById('s_auto_speed'));
   if(document.activeElement!==asp) asp.checked=!!c.auto_speed;
-  const adf=document.getElementById('s_auto_defer');
+  const adf=/** @type {HTMLInputElement|null} */(document.getElementById('s_auto_defer'));
   if(document.activeElement!==adf) adf.checked=!!c.auto_defer;
-  const apf=document.getElementById('s_auto_prefetch');
+  const apf=/** @type {HTMLInputElement|null} */(document.getElementById('s_auto_prefetch'));
   if(document.activeElement!==apf) apf.checked=!!c.auto_prefetch;
-  const rsg=document.getElementById('s_race_stragglers');
+  const rsg=/** @type {HTMLInputElement|null} */(document.getElementById('s_race_stragglers'));
   if(rsg&&document.activeElement!==rsg) rsg.checked=!!c.race_stragglers;
-  const adt=document.getElementById('s_adaptive_timeouts');
+  const adt=/** @type {HTMLInputElement|null} */(document.getElementById('s_adaptive_timeouts'));
   if(adt&&document.activeElement!==adt) adt.checked=!!c.adaptive_timeouts;
-  const orr=document.getElementById('s_oracle_route');
+  const orr=/** @type {HTMLInputElement|null} */(document.getElementById('s_oracle_route'));
   if(orr&&document.activeElement!==orr) orr.checked=!!c.oracle_route;
   put('s_oracle_sample', c.oracle_sample??300);
-  const phc=document.getElementById('s_post_health');
+  const phc=/** @type {HTMLInputElement|null} */(document.getElementById('s_post_health'));
   if(phc&&document.activeElement!==phc) phc.checked=!!c.post_health;
-  const phd=document.getElementById('s_post_health_defer');
+  const phd=/** @type {HTMLInputElement|null} */(document.getElementById('s_post_health_defer'));
   if(phd&&document.activeElement!==phd) phd.checked=!!c.post_health_defer;
-  const phf=document.getElementById('s_post_health_fail');
+  const phf=/** @type {HTMLInputElement|null} */(document.getElementById('s_post_health_fail'));
   if(phf&&document.activeElement!==phf) phf.checked=!!c.post_health_fail;
   // §282 item 13. Same activeElement guard as every control above: a
   // poll landing while the user is mid-edit must not overwrite what
@@ -1417,12 +1422,12 @@ export async function loadSettings(){
   for(const [id,key] of [['s_alt_hold_count','alt_hold_count'],
                          ['s_alt_max_copies','alt_max_copies'],
                          ['s_alt_max_extra_bytes','alt_max_extra_bytes']]){
-    const el=document.getElementById(id);
+    const el=/** @type {HTMLInputElement|null} */(document.getElementById(id));
     if(el&&document.activeElement!==el) el.value=c[key]!=null?c[key]:'';
   }
   for(const [id,key] of [['s_alt_auto_switch','alt_auto_switch'],
                          ['s_alt_auto_search','alt_auto_search']]){
-    const el=document.getElementById(id);
+    const el=/** @type {HTMLInputElement|null} */(document.getElementById(id));
     if(el&&document.activeElement!==el) el.checked=!!c[key];
   }
   [['s_auto_rename',c.auto_rename],['s_rename_resolution',c.rename_resolution],
@@ -1441,9 +1446,9 @@ export async function loadSettings(){
    // Not a rename-sub: the lookup runs whether or not files are renamed,
    // and what it finds reaches History either way.
    ['s_identity_lookup',c.identity_lookup]]
-    .forEach(([id,v])=>{const el=document.getElementById(id);if(el&&document.activeElement!==el)el.checked=!!v;});
+    .forEach(([id,v])=>{const el=/** @type {HTMLInputElement|null} */(document.getElementById(id));if(el&&document.activeElement!==el)el.checked=!!v;});
   renameToggles();
-  const acn=document.getElementById('s_auto_conn');
+  const acn=/** @type {HTMLInputElement|null} */(document.getElementById('s_auto_conn'));
   if(document.activeElement!==acn) acn.checked=!!c.auto_connections;
   const tst=document.getElementById('tuneState');
   // Only hosts a ladder actually measured. `note_capped` creates an
@@ -1451,7 +1456,7 @@ export async function loadSettings(){
   // connections 0, and listing it here read as "Auto-tuned: host -> 0".
   if(tst){const m=c.conntune||{};const hs=Object.keys(m).filter(h=>m[h].connections>0).sort();
     tst.textContent=hs.length?t('ladder.tuned','Auto-tuned:')+' '+hs.map(h=>`${h} → ${m[h].connections}`).join(' · '):'';}
-  const aup=document.getElementById('s_update_checks');
+  const aup=/** @type {HTMLInputElement|null} */(document.getElementById('s_update_checks'));
   if(document.activeElement!==aup) aup.checked=!!c.update_checks;
   put('s_update_url', c.update_url??'');
   put('s_connections', c.connections); put('s_window', c.window); put('s_decoders', c.decoders);
@@ -1469,11 +1474,11 @@ export async function loadSettings(){
   // Reported by get_config as the value actually in effect, which
   // includes one that came from NZBFAST_VERIFY_IFSC_ONLY - so read it
   // straight rather than assuming the off default.
-  const ffc=document.getElementById('s_fast_final_check');
+  const ffc=/** @type {HTMLInputElement|null} */(document.getElementById('s_fast_final_check'));
   if(document.activeElement!==ffc) ffc.checked=c.fast_final_check===true||c.fast_final_check===1;
-  const fpp=document.getElementById('s_fast_par');
+  const fpp=/** @type {HTMLInputElement|null} */(document.getElementById('s_fast_par'));
   if(document.activeElement!==fpp) fpp.checked=c.fast_par===true||c.fast_par===1;
-  const peu=document.getElementById('s_prefer_external_unrar');
+  const peu=/** @type {HTMLInputElement|null} */(document.getElementById('s_prefer_external_unrar'));
   if(document.activeElement!==peu) peu.checked=c.prefer_external_unrar===true||c.prefer_external_unrar===1;
   // A note about a setting that is off is a note about nothing: clear it
   // for whoever turned it off somewhere else (another tab, the CLI). The
@@ -1504,18 +1509,18 @@ export async function loadSettings(){
   put('s_out_dir', c.out_dir); put('s_move_completed', c.move_completed||'');
   // TODO 317. Same focus guard as the two ticks above: a settings
   // poll landing while the box is being clicked must not fight it.
-  const wtg=document.getElementById('s_write_through');
+  const wtg=/** @type {HTMLInputElement|null} */(document.getElementById('s_write_through'));
   if(document.activeElement!==wtg) wtg.checked=c.write_through===true||c.write_through===1;
   // TODO 310 stage 2. Same focus guard again, and the same shape: this
   // one is the on-switch for the whole check-and-repair road, so a poll
   // landing mid-click must not put it back.
-  const wmf=document.getElementById('s_write_manifest');
+  const wmf=/** @type {HTMLInputElement|null} */(document.getElementById('s_write_manifest'));
   if(document.activeElement!==wmf) wmf.checked=c.write_manifest===true||c.write_manifest===1;
   // TODO 310 stage 2, the scheduled sweep. Same focus guard again for
   // the switch; the three ceilings go through `put`, which already
   // carries it. The byte one reads back through sizeStr for the reason
   // min_free does: the daemon stores bytes and the field takes "20G".
-  const hau=document.getElementById('s_heal_auto');
+  const hau=/** @type {HTMLInputElement|null} */(document.getElementById('s_heal_auto'));
   if(document.activeElement!==hau) hau.checked=c.heal_auto===true||c.heal_auto===1;
   put('s_heal_auto_interval_h', c.heal_auto_interval_h??168);
   put('s_heal_auto_max_jobs', c.heal_auto_max_jobs??4);
@@ -1556,26 +1561,26 @@ export async function loadSettings(){
   // resolve against a pre-write snapshot and flip this back under the
   // cursor - the daemon keeps the right value while the UI shows the
   // opposite.
-  const pcl=document.getElementById('s_par_cleanup');
+  const pcl=/** @type {HTMLInputElement|null} */(document.getElementById('s_par_cleanup'));
   if(document.activeElement!==pcl) pcl.checked = c.par_cleanup!==false;
-  const wkn=document.getElementById('s_watch_keep');
+  const wkn=/** @type {HTMLInputElement|null} */(document.getElementById('s_watch_keep'));
   if(wkn && document.activeElement!==wkn) wkn.checked = c.watch_keep_nzb===true;
-  const rfd=document.getElementById('s_refeed_nzb');
+  const rfd=/** @type {HTMLInputElement|null} */(document.getElementById('s_refeed_nzb'));
   if(rfd && document.activeElement!==rfd) rfd.checked = c.refeed_nzb===true;
   // Defaults ON in the daemon, so an absent key must not read as off.
-  const scf=document.getElementById('s_script_confined');
+  const scf=/** @type {HTMLInputElement|null} */(document.getElementById('s_script_confined'));
   if(scf && document.activeElement!==scf) scf.checked = c.script_confined!==false;
-  const wrc=document.getElementById('s_watch_recursive');
+  const wrc=/** @type {HTMLInputElement|null} */(document.getElementById('s_watch_recursive'));
   if(wrc && document.activeElement!==wrc) wrc.checked = c.watch_recursive===true;
-  const wmr=document.getElementById('s_watch_move_rejected');
+  const wmr=/** @type {HTMLInputElement|null} */(document.getElementById('s_watch_move_rejected'));
   if(wmr && document.activeElement!==wmr) wmr.checked = c.watch_move_rejected===true;
   // §129 3e. Defaults ON in the daemon, so an absent key must not read
   // as off - !==false, like par_cleanup above.
-  const ssp=document.getElementById('s_slow_storage_pause');
+  const ssp=/** @type {HTMLInputElement|null} */(document.getElementById('s_slow_storage_pause'));
   if(ssp && document.activeElement!==ssp) ssp.checked = c.slow_storage_pause!==false;
   // No default assumed: the daemon's default is per platform (off on
   // Linux), and get_config always reports the live value.
-  const dtt=document.getElementById('s_delete_to_trash');
+  const dtt=/** @type {HTMLInputElement|null} */(document.getElementById('s_delete_to_trash'));
   if(document.activeElement!==dtt) dtt.checked = c.delete_to_trash===true||c.delete_to_trash===1;
   put('s_cleanup_delete_mode', c.cleanup_delete_mode||'follow');
   put('s_failure_link', c.failure_link||'off');
@@ -1590,11 +1595,11 @@ export async function loadSettings(){
   // The master switch. Defaults OFF on a config that predates it, which
   // matches the daemon's own default; the daemon is the authority and
   // sends a real boolean, so this only covers a stale cached page.
-  const iEn=document.getElementById('s_index_enabled');
+  const iEn=/** @type {HTMLInputElement|null} */(document.getElementById('s_index_enabled'));
   if(iEn&&document.activeElement!==iEn) iEn.checked=!!c.index_enabled;
   put('s_index_groups', (c.index_groups||[]).join(', '));
   // Spotnet: its own switch, same focus guard.
-  const spEn=document.getElementById('s_spot_enabled');
+  const spEn=/** @type {HTMLInputElement|null} */(document.getElementById('s_spot_enabled'));
   if(spEn&&document.activeElement!==spEn) spEn.checked=!!c.spot_enabled;
   put('s_spot_groups', (c.spot_groups||[]).join(', '));
   put('s_spot_backfill', c.spot_backfill);
@@ -1603,50 +1608,50 @@ export async function loadSettings(){
   if(!document.querySelector('#interestRows :focus')) loadInterests();
   // Same focus guard as the other checkboxes: a poll must not yank a
   // control out from under someone mid-click.
-  const isc=document.getElementById('s_group_desc_isc');
+  const isc=/** @type {HTMLInputElement|null} */(document.getElementById('s_group_desc_isc'));
   if(isc&&document.activeElement!==isc) isc.checked=!!c.group_desc_isc;
   put('s_index_interval_secs', c.index_interval_secs); put('s_index_backfill', c.index_backfill);
   put('s_index_tip_secs', c.index_tip_secs??20);
   put('s_index_scan_par', c.index_scan_par??3);
   put('s_index_deepen', c.index_deepen??200000);
-  const cov=document.getElementById('s_index_coverage');
+  const cov=/** @type {HTMLInputElement|null} */(document.getElementById('s_index_coverage'));
   if(cov&&document.activeElement!==cov) cov.checked=c.index_coverage!==false;
   put('s_index_gapfill', c.index_gapfill??4);
-  const p7z=document.getElementById('s_index_probe7z');
+  const p7z=/** @type {HTMLInputElement|null} */(document.getElementById('s_index_probe7z'));
   if(p7z&&document.activeElement!==p7z) p7z.checked=c.index_probe7z!==false;
   put('s_index_probe7z_budget', c.index_probe7z_budget??150);
-  const pst=document.getElementById('s_index_pesto');
+  const pst=/** @type {HTMLInputElement|null} */(document.getElementById('s_index_pesto'));
   if(pst&&document.activeElement!==pst) pst.checked=c.index_pesto!==false;
   put('s_index_pesto_budget', c.index_pesto_budget??120);
-  const nzi=document.getElementById('s_index_nzbimport');
+  const nzi=/** @type {HTMLInputElement|null} */(document.getElementById('s_index_nzbimport'));
   if(nzi&&document.activeElement!==nzi) nzi.checked=c.index_nzbimport!==false;
   put('s_index_nzbimport_budget', c.index_nzbimport_budget??300);
   put('s_index_max_age', Math.round((c.index_max_age_secs||0)/86400));
-  const ret=document.getElementById('s_index_retention');
+  const ret=/** @type {HTMLInputElement|null} */(document.getElementById('s_index_retention'));
   if(ret&&document.activeElement!==ret) ret.checked=c.index_retention!==false;
-  const pdl=document.getElementById('s_index_pause_dl');
+  const pdl=/** @type {HTMLInputElement|null} */(document.getElementById('s_index_pause_dl'));
   if(pdl&&document.activeElement!==pdl) pdl.checked=c.index_pause_on_download!==false;
   // Opt-IN pause, so === true: an absent value must read as "running".
-  const enp=document.getElementById('s_enrich_paused');
+  const enp=/** @type {HTMLInputElement|null} */(document.getElementById('s_enrich_paused'));
   if(enp&&document.activeElement!==enp) enp.checked=c.enrich_paused===true;
   // M35 phase 2: opt-IN, so === true (an absent value must read as off).
-  const wex=document.getElementById('s_watchlist_external');
+  const wex=/** @type {HTMLInputElement|null} */(document.getElementById('s_watchlist_external'));
   if(wex&&document.activeElement!==wex) wex.checked=c.watchlist_external===true;
   // §74: on by default, so !== false - and inert anyway without the
   // built-in indexer, which is where the arrivals come from.
-  const win=document.getElementById('s_watchlist_instant');
+  const win=/** @type {HTMLInputElement|null} */(document.getElementById('s_watchlist_instant'));
   if(win&&document.activeElement!==win) win.checked=c.watchlist_instant!==false;
   put('s_watchlist_instant_max', c.watchlist_instant_max??6);
   // TODO 304 stage 2. Opt-IN, so === true: an absent value must read as
   // off - the daemon's own default for both of these is off, and a
   // checkbox that renders on for a feature that is not running is the
   // worst of the three states.
-  const wdf=document.getElementById('s_watchlist_deferred');
+  const wdf=/** @type {HTMLInputElement|null} */(document.getElementById('s_watchlist_deferred'));
   if(wdf&&document.activeElement!==wdf) wdf.checked=c.watchlist_deferred===true;
   put('s_insurance_cap_gb', c.insurance_cap_gb??0);
   put('s_index_gates', c.index_gates||'');
   // Pre feed. Opt-IN, so === true: an absent value must read as off.
-  const pdb=document.getElementById('s_predb_enabled');
+  const pdb=/** @type {HTMLInputElement|null} */(document.getElementById('s_predb_enabled'));
   if(pdb&&document.activeElement!==pdb) pdb.checked=c.predb_enabled===true;
   put('s_predb_server', c.predb_server||'');
   put('s_predb_channels', c.predb_channels||'');
@@ -1655,19 +1660,19 @@ export async function loadSettings(){
   put('s_predb_seed_days', c.predb_seed_days??180);
   for(const [el,key] of [['s_predb_corr_enabled','predb_corr_enabled'],
                          ['s_predb_corr_auto','predb_corr_auto']]){
-    const n=document.getElementById(el);
+    const n=/** @type {HTMLInputElement|null} */(document.getElementById(el));
     if(n&&document.activeElement!==n) n.checked=c[key]===true;
   }
   // Parity scoreboard. Opt-IN, so === true; the key is never echoed,
   // only has_scoreboard_key - the box stays blank and the placeholder
   // says whether one is stored.
-  const sbe=document.getElementById('s_scoreboard_enabled');
+  const sbe=/** @type {HTMLInputElement|null} */(document.getElementById('s_scoreboard_enabled'));
   if(sbe&&document.activeElement!==sbe) sbe.checked=c.scoreboard_enabled===true;
   // The reference picker: the user's enabled indexer accounts by name,
   // plus the manual another-account option as value "". A stored pick
   // whose account has vanished stays listed so the box shows the truth
   // instead of silently reading as the manual option.
-  const sbs=document.getElementById('s_scoreboard_source');
+  const sbs=/** @type {HTMLSelectElement|null} */(document.getElementById('s_scoreboard_source'));
   if(sbs&&document.activeElement!==sbs){
     const names=(Array.isArray(c.indexers)?c.indexers:[]).filter(i=>i.enabled).map(i=>String(i.name));
     const cur=c.scoreboard_source||'';
@@ -1681,9 +1686,9 @@ export async function loadSettings(){
   // purpose, the lane's NZB grabs are metered per account. A stored
   // pick whose account has vanished stays listed so the box shows the
   // truth instead of silently reading as "no account picked".
-  const ccf=document.getElementById('s_corr_confirm_enabled');
+  const ccf=/** @type {HTMLInputElement|null} */(document.getElementById('s_corr_confirm_enabled'));
   if(ccf&&document.activeElement!==ccf) ccf.checked=c.corr_confirm_enabled===true;
-  const ccs=document.getElementById('s_corr_confirm_source');
+  const ccs=/** @type {HTMLSelectElement|null} */(document.getElementById('s_corr_confirm_source'));
   if(ccs&&document.activeElement!==ccs){
     const names=(Array.isArray(c.indexers)?c.indexers:[]).filter(i=>i.enabled).map(i=>String(i.name));
     const cur=c.corr_confirm_source||'';
@@ -1693,35 +1698,35 @@ export async function loadSettings(){
     ccs.value=cur;
   }
   put('s_scoreboard_url', c.scoreboard_url||'');
-  const sbk=document.getElementById('s_scoreboard_key');
+  const sbk=/** @type {HTMLInputElement|null} */(document.getElementById('s_scoreboard_key'));
   if(sbk&&document.activeElement!==sbk){ sbk.value=''; sbk.placeholder=c.has_scoreboard_key?t('ph.keyset','set: paste a new key to replace'):t('ph.unset','not set'); }
-  const sbc=document.getElementById('s_scoreboard_calibrate');
+  const sbc=/** @type {HTMLInputElement|null} */(document.getElementById('s_scoreboard_calibrate'));
   if(sbc&&document.activeElement!==sbc) sbc.checked=c.scoreboard_calibrate===true;
   // Empty = every category, same convention as the eviction kinds list.
   const sbcats=(Array.isArray(c.scoreboard_cats)?c.scoreboard_cats
     :String(c.scoreboard_cats??'').split(',')).map(s=>String(s).trim()).filter(Boolean);
   SB_CAT_BOXES
-    .forEach(([k,id])=>{ const el=document.getElementById(id);
+    .forEach(([k,id])=>{ const el=/** @type {HTMLInputElement|null} */(document.getElementById(id));
       if(el&&document.activeElement!==el) el.checked=!sbcats.length||sbcats.includes(k); });
-  const ok=document.getElementById('s_omdb_key');
+  const ok=/** @type {HTMLInputElement|null} */(document.getElementById('s_omdb_key'));
   if(document.activeElement!==ok){ ok.value=''; ok.placeholder=c.has_omdb?t('ph.keyset','set: paste a new key to replace'):t('ph.omdbunset','not set: paste your key here'); }
   // §193 d: write-only, exactly like the two keys above - the box stays
   // blank and the placeholder is the only thing that says one is stored.
-  const tk=document.getElementById('s_tmdb_key');
+  const tk=/** @type {HTMLInputElement|null} */(document.getElementById('s_tmdb_key'));
   if(tk&&document.activeElement!==tk){ tk.value=''; tk.placeholder=c.has_tmdb?t('ph.keyset','set: paste a new key to replace'):t('ph.unset','not set'); }
   // §193 a and b. Both ship ON, so an absent value must read as ON -
   // !==false, not ===true, or an older daemon's silence would show the
   // filter and the recording as off while they are running.
-  const adl=document.getElementById('s_wall_hide_adult');
+  const adl=/** @type {HTMLInputElement|null} */(document.getElementById('s_wall_hide_adult'));
   if(adl&&document.activeElement!==adl) adl.checked=c.wall_hide_adult!==false;
-  const slg=document.getElementById('s_index_search_log');
+  const slg=/** @type {HTMLInputElement|null} */(document.getElementById('s_index_search_log'));
   if(slg&&document.activeElement!==slg) slg.checked=c.index_search_log!==false;
   put('s_index_db', c.index_db);
   // Index size cap. The daemon takes a SAB-style size string and hands
   // back bytes, exactly like mem_limit/min_free; tolerate either, so a
   // config that echoes "20G" straight back still shows "20G".
   put('s_index_max_bytes', typeof c.index_max_bytes==='string'?c.index_max_bytes:sizeStr(c.index_max_bytes));
-  const evc=document.getElementById('s_index_evict');
+  const evc=/** @type {HTMLInputElement|null} */(document.getElementById('s_index_evict'));
   if(evc&&document.activeElement!==evc) evc.checked=!!c.index_evict;   // ships OFF
   put('s_index_evict_order', c.index_evict_order||'ladder');
   put('s_index_evict_scope', c.index_evict_scope||'all');
@@ -1729,7 +1734,7 @@ export async function loadSettings(){
   const ekinds=(Array.isArray(c.index_evict_kinds)?c.index_evict_kinds
     :String(c.index_evict_kinds??'').split(',')).map(s=>String(s).trim()).filter(Boolean);
   EVICT_KIND_BOXES
-    .forEach(([k,id])=>{ const el=document.getElementById(id);
+    .forEach(([k,id])=>{ const el=/** @type {HTMLInputElement|null} */(document.getElementById(id));
       if(el&&document.activeElement!==el) el.checked=!ekinds.length||ekinds.includes(k); });
   evictToggles(); refreshDbState(); predbToggles(); refreshPredb(); refreshPredbCorr(); refreshCorrConfirm(); refreshProbe7z(); refreshPesto(); refreshScoreboard(); refreshSearchLog();
   put('s_library_cats', (c.library_cats||[]).join(', '));
@@ -1743,7 +1748,7 @@ export async function loadSettings(){
   // does not report the row at all.
   put('s_cors_origin', c.cors_origin ?? '*');
   put('s_ui_locale', c.ui_locale||'');
-  const hr=document.getElementById('s_history_rows');
+  const hr=/** @type {HTMLInputElement|null} */(document.getElementById('s_history_rows'));
   if(hr && document.activeElement!==hr && c.history_rows) hr.value=c.history_rows;
   if(typeof c.history_rows==='number' && c.history_rows!==HIST_ROWS){ _set_HIST_ROWS(c.history_rows); renderHistory(); }
   // Issue #45 History cleanup. Every read is guarded and every value is
@@ -1753,8 +1758,8 @@ export async function loadSettings(){
   // neither key, and Number(undefined)||0 is the right answer for both.
   const hSecs=Math.max(0,Number(c.history_keep_secs)||0);
   const hCount=Math.max(0,Number(c.history_keep_count)||0);
-  const hAge=document.getElementById('s_hist_age');
-  const hUnit=document.getElementById('s_hist_age_unit');
+  const hAge=/** @type {HTMLInputElement|null} */(document.getElementById('s_hist_age'));
+  const hUnit=/** @type {HTMLSelectElement|null} */(document.getElementById('s_hist_age_unit'));
   if(hAge&&hUnit&&document.activeElement!==hAge&&document.activeElement!==hUnit){
     // Show the largest unit the stored seconds divide into evenly, so
     // 30 days reads as "30 days" and 20 minutes as "20 minutes". A
@@ -1764,12 +1769,12 @@ export async function loadSettings(){
     if(hSecs>0){
       const unit=hSecs%86400===0?86400:hSecs%3600===0?3600:60;
       hUnit.value=String(unit);
-      hAge.value=Math.round(hSecs/unit);
-    } else hAge.value=0;
+      hAge.value=String(Math.round(hSecs/unit));
+    } else hAge.value='0';
   }
-  const hCnt=document.getElementById('s_hist_count');
-  if(hCnt&&document.activeElement!==hCnt) hCnt.value=hCount;
-  const hClean=document.getElementById('s_hist_clean');
+  const hCnt=/** @type {HTMLInputElement|null} */(document.getElementById('s_hist_count'));
+  if(hCnt&&document.activeElement!==hCnt) hCnt.value=String(hCount);
+  const hClean=/** @type {HTMLInputElement|null} */(document.getElementById('s_hist_clean'));
   let hStick=false;
   try{ hStick=localStorage.nzbfastHistClean==='1'; }catch(e){}
   const hOn=hSecs>0||hCount>0||hStick;
@@ -1778,21 +1783,22 @@ export async function loadSettings(){
   // Same activeElement guard as every other checkbox here: a slower
   // sibling save's loadSettings must not write the box back (or repaint
   // the page via applyHistColor/applyChipColor) under the user's click.
-  const hc=document.getElementById('s_history_color_names');
+  const hc=/** @type {HTMLInputElement|null} */(document.getElementById('s_history_color_names'));
   if(hc && document.activeElement!==hc){
     hc.checked=c.history_color_names!==false;
     applyHistColor(c.history_color_names!==false);
   }
-  const mc=document.getElementById('s_media_chip_color');
+  const mc=/** @type {HTMLInputElement|null} */(document.getElementById('s_media_chip_color'));
   if(mc && document.activeElement!==mc) mc.checked=c.media_chip_color!==false;
-  const sc=document.getElementById('s_shape_chip_color');
+  const sc=/** @type {HTMLInputElement|null} */(document.getElementById('s_shape_chip_color'));
   if(sc && document.activeElement!==sc) sc.checked=c.shape_chip_color!==false;
   if(document.activeElement!==mc && document.activeElement!==sc)
     applyChipColor(c.media_chip_color!==false, c.shape_chip_color!==false);
-  const ub=document.getElementById('s_unit_bits');
+  const ub=/** @type {HTMLSelectElement|null} */(document.getElementById('s_unit_bits'));
   if(ub && document.activeElement!==ub) ub.value=c.unit_bits?'bits':'bytes';
   if(!!c.unit_bits!==UNIT_BITS) applyUnitMode(!!c.unit_bits);
-  const ak=document.getElementById('s_apikey'), nk=document.getElementById('s_nzbkey');
+  const ak=/** @type {HTMLInputElement|null} */(document.getElementById('s_apikey'));
+  const nk=/** @type {HTMLInputElement|null} */(document.getElementById('s_nzbkey'));
   // Write-only fields - EXCEPT while a just-minted key is latched into
   // one of them (mintedShow). This function is not only called by the
   // panel: a concurrent one, or one that was parked on the key modal
@@ -1808,9 +1814,9 @@ export async function loadSettings(){
   // TODO 19: the dashboard login. The username box echoes the stored
   // name (it is not a secret); the password box is write-only like the
   // two keys above it, and says only whether one is stored.
-  const wu=document.getElementById('s_web_username');
+  const wu=/** @type {HTMLInputElement|null} */(document.getElementById('s_web_username'));
   if(wu && document.activeElement!==wu) wu.value=c.web_username||'';
-  const wp=document.getElementById('s_web_password');
+  const wp=/** @type {HTMLInputElement|null} */(document.getElementById('s_web_password'));
   if(wp && document.activeElement!==wp) wp.value='';
   const wps=document.getElementById('s_web_password_state');
   // Deliberately NOT a plural family. "signed in" counts browsers rather
@@ -1878,10 +1884,12 @@ export function landOnRow(id){
   // screen (Gary hit it: the version-number shortcut opened Settings on
   // Getting started and never reached the update row). Essential mode
   // folds data-adv rows behind "+N advanced", so unfold that too.
+  /** @type {HTMLElement|null} */
   const card=row.closest('.card.set');
   if(card){
     if(card.classList.contains('sghide')) setGoGroup(card.dataset.sg, true);
     if(row.matches('[data-adv]') && !card.classList.contains('shownadv')){
+      /** @type {HTMLElement|null} */
       const more=card.querySelector('.setmore');
       if(more) more.click();
     }
@@ -1963,7 +1971,7 @@ export function _set_remoteLoaded(__v){ return (remoteLoaded = __v); }
 export function init_settings(){
 
 document.addEventListener('change',ev=>{
-  const el=ev.target;
+  const el=/** @type {HTMLElement} */(ev.target);
   if(!el||!el.closest||!el.closest('#settingsview')) return;
   if(el.closest('#srvform')){ SRV_DIRTY=true; renderSaveBar(); return; }
   if(el.closest('#schedrows')){ stageSchedule(); return; }
@@ -1980,7 +1988,7 @@ document.addEventListener('change',ev=>{
 },true);
 
 document.addEventListener('input',ev=>{
-  const el=ev.target;
+  const el=/** @type {HTMLElement} */(ev.target);
   if(!el||!el.closest||!el.closest('#settingsview')) return;
   if(el.closest('#srvform')){ SRV_DIRTY=true; renderSaveBar(); }
   else if(el.closest('#schedrows')){ stageSchedule(); }
@@ -2008,15 +2016,15 @@ document.addEventListener('keydown',e=>{
   }
   if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){
     e.preventDefault();
-    const q=document.getElementById('setQ');
+    const q=/** @type {HTMLInputElement|null} */(document.getElementById('setQ'));
     if(q){ q.focus(); q.select(); }
     return;
   }
   if(e.key==='/' && !e.ctrlKey && !e.metaKey && !e.altKey){
     const a=document.activeElement;
-    if(a && (a.matches('input,textarea,select') || a.isContentEditable)) return;
+    if(a && (a.matches('input,textarea,select') || /** @type {HTMLElement} */(a).isContentEditable)) return;
     e.preventDefault();
-    const q=document.getElementById('setQ');
+    const q=/** @type {HTMLInputElement|null} */(document.getElementById('setQ'));
     if(q){ q.focus(); q.select(); }
   }
 });

@@ -1,13 +1,11 @@
 // Dashboard module: watchlist.js (split from the oversized dashboard modules)
 // Source modules: actions.js
 import { appendMarkup, mountMarkup } from '../shared/dom.js';
-import { note } from '../shared/sound.js';
 import { pollIdxStats, tick } from './charts.js';
-import { actArgs, api, busy, esc, key, mustOk, paused, setHtml, t, tErr, tn } from './core.js';
+import { actArgs, api, busy, esc, mustOk, setHtml, t, tErr, tn } from './core.js';
 import { IDX_COUNT, IDX_ON, LOCALE, SPOT_ON, WATCH_OK } from './env.js';
 import { firstClause } from './history.js';
-import { stopJob } from './queue-actions.js';
-import { escA, loadSettings, setCfg, shortWhen } from './settings.js';
+import { escA, setCfg, shortWhen } from './settings.js';
 import { say, sayShort, snd, toast } from './upload.js';
 
 export const WL_QUALS=['any','480p','576p','720p','1080p','2160p','remux'];
@@ -165,7 +163,7 @@ export function failedParts(slots){
 }
 
 export function paintWatchStatus(){
-  for(const r of document.querySelectorAll('#wlrows .wlrow')){
+  for(const r of /** @type {NodeListOf<HTMLElement>} */(document.querySelectorAll('#wlrows .wlrow'))){
     const st=wlStatusById[r.dataset.id], d=r.querySelector('[data-st]');
     if(!d) continue;
     const slots=(st&&st.slots)||[], got=slots.filter(s=>s.stem), dead=failedParts(slots);
@@ -284,7 +282,7 @@ export function addListSrc(mode){
   const el=document.getElementById('lsrcrows');
   if(el.firstElementChild&&!el.firstElementChild.classList.contains('lsrcrow')) el.replaceChildren();
   appendMarkup(el, lsrcRowHtml({mode, name:'Plex'}));
-  el.lastElementChild.querySelector('[data-k=name]').focus();
+  /** @type {HTMLElement} */(el.lastElementChild.querySelector('[data-k=name]')).focus();
 }
 
 export function lsrcRowData(r,i){
@@ -493,7 +491,7 @@ export function addWatchRow(kind){
   const el=document.getElementById('wlrows');
   if(el.firstElementChild&&!el.firstElementChild.classList.contains('wlrow')) el.replaceChildren();
   appendMarkup(el, watchRowHtml({kind}));
-  el.lastElementChild.querySelector('[data-k=title]').focus();
+  /** @type {HTMLElement} */(el.lastElementChild.querySelector('[data-k=title]')).focus();
 }
 
 export async function saveWatchlist(btn){ await busy(btn,t('busy.applying','Applying…'), async()=>{
@@ -521,9 +519,9 @@ export async function saveWatchlist(btn){ await busy(btn,t('busy.applying','Appl
   // (no min_age, max_age or enabled), so each row starts from the stored
   // item and overlays what the row shows - rebuilding it from a fixed
   // field list dropped the age window and re-enabled a disabled watch.
-  const rows=[...document.querySelectorAll('#wlrows .wlrow:not([data-src])')].map((r,i)=>{
-    const g=k=>{const el=r.querySelector(`[data-k=${k}]`);return el.type==='checkbox'?el.checked:el.value.trim();};
-    if(!r.dataset.id) r.dataset.id=Date.now()+i;
+  const rows=[.../** @type {NodeListOf<HTMLElement>} */(document.querySelectorAll('#wlrows .wlrow:not([data-src])'))].map((r,i)=>{
+    const g=k=>{const el=/** @type {HTMLInputElement} */(r.querySelector(`[data-k=${k}]`));return el.type==='checkbox'?el.checked:el.value.trim();};
+    if(!r.dataset.id) r.dataset.id=String(Date.now()+i);
     const kind=g('kind'), mv=kind==='movie';
     const orig=byId.get(String(r.dataset.id))||wlOwn.find(w=>String(w.id)===String(r.dataset.id))||{enabled:true};
     const w={ ...orig, id:+r.dataset.id, kind, title:g('title'),
@@ -578,7 +576,6 @@ export async function loadInterests(){
     mountMarkup(el, (j.options||[]).map(o=>{
       // `carried` is what THIS provider has; absent until the group list
       // has been fetched, in which case we promise nothing and say so.
-      const groups=o.carried||o.groups||[];
       const note=o.carried
         ? (o.carried.length?esc(o.carried.join(', '))
                            :`<i>${t('idx.want.none','your provider carries none of these')}</i>`)
@@ -591,7 +588,7 @@ export async function loadInterests(){
 }
 
 export async function saveInterests(box){
-  const keys=[...document.querySelectorAll('#interestRows [data-want]')]
+  const keys=[.../** @type {NodeListOf<HTMLInputElement>} */(document.querySelectorAll('#interestRows [data-want]'))]
     .filter(b=>b.checked).map(b=>b.dataset.want);
   box.disabled=true;
   try{
@@ -610,7 +607,7 @@ export async function saveInterests(box){
     // "Saved" toast below with it, which is how a save that worked came
     // to look like one that did nothing. Separate from F-18 (that is
     // about the refusal path) and found while testing it.
-    const gi=document.getElementById('s_index_groups');
+    const gi=/** @type {HTMLInputElement|null} */(document.getElementById('s_index_groups'));
     if(gi) gi.value=(c.index_groups||[]).join(', ');
     pollIdxStats();
     toast(keys.length?t('toast.wantSaved','Saved. Indexing what you picked.')

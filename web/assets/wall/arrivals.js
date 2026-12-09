@@ -56,7 +56,7 @@ export function showArrivals(explicit) {
     st.sortBy = 'arrived';
     localStorage.nzbfastWallSort = st.sortBy;
     localStorage.nzbfastWallSortChosen = '1';
-    document.getElementById('sort').value = st.sortBy;
+    /** @type {HTMLSelectElement} */ (document.getElementById('sort')).value = st.sortBy;
     renderAffNote();
   }
   if (st.view === 'releases') {

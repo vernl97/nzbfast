@@ -70,13 +70,13 @@ export function ensureKey(failedKey) {
   if (!st.keyPrompt) {
     st.keyPrompt = new Promise(resolve => {
       st.keyResolve = resolve;
-      const why = document.getElementById('keywhy');
+      const why = /** @type {HTMLElement} */ (document.getElementById('keywhy'));
       why.dataset.i18n = failedKey ? 'key.why.wrong' : 'key.why.missing';
       why.textContent = failedKey
         ? t('key.why.wrong', 'The key saved in this browser was refused - the daemon has a different one now (it was changed, or this address now serves a different nzbfast).')
         : t('key.why.missing', 'This browser has not connected to this nzbfast before. Its API key proves you are allowed in.');
       document.getElementById('keyerr').textContent = '';
-      const inp = document.getElementById('keyin');
+      const inp = /** @type {HTMLInputElement} */ (document.getElementById('keyin'));
       inp.value = '';
       document.getElementById('keyov').classList.add('on');
       modalOpen(document.getElementById('keymodal'), inp);
@@ -103,7 +103,7 @@ export function keyCancel() {
 }
 
 export function keyToggleShow() {
-  const inp = document.getElementById('keyin');
+  const inp = /** @type {HTMLInputElement} */ (document.getElementById('keyin'));
   const btn = document.getElementById('keyshow');
   const show = inp.type === 'password';
   inp.type = show ? 'text' : 'password';
@@ -113,9 +113,9 @@ export function keyToggleShow() {
 }
 
 export async function keySubmit() {
-  const inp = document.getElementById('keyin');
+  const inp = /** @type {HTMLInputElement} */ (document.getElementById('keyin'));
   const err = document.getElementById('keyerr');
-  const go = document.getElementById('keygo');
+  const go = /** @type {HTMLButtonElement} */ (document.getElementById('keygo'));
   const v = (inp.value || '').trim();
   if (!v) {
     err.textContent = t('key.err.empty', 'Paste or type the key first.');
@@ -284,7 +284,7 @@ export function press(node, on) {
 }
 
 export function toast(msg, bad) {
-  const box = document.getElementById('toast');
+  const box = /** @type {HTMLElement & { _h?: number }} */ (document.getElementById('toast'));
   if (bad) {
     actSnd('refuse');
     popupErr(msg);

@@ -1444,23 +1444,32 @@ mod tests {
 
     /// Raising the queue page size actually refetches the queue.
     ///
-    /// `qShowMore` zeroes `dashQRev` and calls `tick()`, but `tick()`
-    /// returns early on its `ticking` guard while a poll is in flight,
-    /// and that poll's answer overwrites `dashQRev` - so the next poll
-    /// sent a live revision with the bigger limit, the daemon answered
-    /// "unchanged" with `queue=null`, and the click did nothing. The
-    /// window the cached queue was fetched FOR is the durable fact, the
-    /// same way `histAppliedWin` guards history.
+    /// This is the source-level guard for the queue-window gate. The gate
+    /// lives in `pollCursor`; `tick` must derive the revisions it sends
+    /// from that helper, and the request must carry the gated values. A
+    /// poll that sent raw `dashQRev` with a moved window would be answered
+    /// "unchanged" with `queue=null`, so the "show more" click would do
+    /// nothing. The window the cached queue was fetched FOR is the durable
+    /// fact, the same way `histAppliedWin` guards history.
     #[test]
     fn the_queue_poll_sends_rev_zero_when_its_window_moved() {
         let js = dashboard_js();
+        let cursor = fn_body("pollCursor");
         assert!(
-            js.contains("const qrevSent=(qwin===qAppliedWin)?dashQRev:0;"),
-            "the queue revision must be gated on the window it was adopted for"
+            cursor.contains("qrev: s.qwin===s.qAppliedWin ? s.dashQRev : 0"),
+            "pollCursor must gate the queue revision on the window it was adopted for"
+        );
+        let tick = fn_body("tick");
+        assert!(
+            tick.contains(
+                "const {qrev:qrevSent, hrev:hrevSent}=pollCursor({qwin, win, qAppliedWin, histAppliedWin, dashQRev, dashHRev});"
+            ),
+            "tick must destructure qrevSent/hrevSent from pollCursor"
         );
         assert!(
-            js.contains("queue_rev=${qrevSent}") && !js.contains("queue_rev=${dashQRev}"),
-            "the poll must send the gated revision, not the raw one"
+            tick.contains("`&queue_rev=${qrevSent}&history_rev=${hrevSent}`")
+                && !tick.contains("queue_rev=${dashQRev}"),
+            "the poll request must send the gated revision, not raw dashQRev"
         );
         assert!(
             js.contains("if(r.queue){ lastQFull=r.queue; qAppliedWin=qwin; }"),

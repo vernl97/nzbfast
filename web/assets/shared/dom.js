@@ -7,6 +7,20 @@ const SVG_TAGS = new Set([
 ]);
 
 /**
+ * Structural view of the HTML element properties the allowlisted markup can set.
+ * @typedef {HTMLElement & {
+ *   checked?: boolean,
+ *   disabled?: boolean,
+ *   selected?: boolean,
+ *   multiple?: boolean,
+ *   open?: boolean,
+ *   readOnly?: boolean,
+ *   required?: boolean,
+ *   value?: string,
+ * }} RichHtmlElement
+ */
+
+/**
  * Apply CSSOM properties safely (allowed under strict CSP `style-src 'self'`).
  * Never touches `cssText` or `style` HTML attributes.
  */
@@ -183,6 +197,7 @@ const VOID_TAGS = new Set(['br']);
  */
 export function parseRichNodes(html, doc = document) {
   const root = doc.createDocumentFragment();
+  /** @type {(DocumentFragment|Element)[]} */
   const stack = [root];
   const src = String(html ?? '');
   const tagRe = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:\s+[^<>]*)?)\s*(\/?)>/g;
@@ -207,7 +222,8 @@ export function parseRichNodes(html, doc = document) {
 
     if (isClose) {
       for (let i = stack.length - 1; i >= 1; i--) {
-        if (stack[i].tagName && stack[i].tagName.toLowerCase() === tag) {
+        const open = /** @type {Element} */ (stack[i]);
+        if (open.tagName && open.tagName.toLowerCase() === tag) {
           stack.length = i;
           break;
         }
@@ -334,6 +350,7 @@ export function isSafeSrc(url) {
  */
 export function parseMarkupNodes(markup, doc = document) {
   const root = doc.createDocumentFragment();
+  /** @type {{node: DocumentFragment|Element, tag: string, svg: boolean}[]} */
   const stack = [{ node: root, tag: '#root', svg: false }];
   const src = String(markup ?? '');
   const tokenRe = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s+(?:[^"'<>]|"[^"]*"|'[^']*')*)?)\s*(\/?)>/g;
@@ -408,21 +425,22 @@ export function parseMarkupNodes(markup, doc = document) {
           continue;
         }
         if (!isSvg && BOOL_ATTRS.has(aname)) {
-          node.setAttribute(aname, '');
-          if (aname === 'checked') node.checked = true;
-          else if (aname === 'disabled') node.disabled = true;
-          else if (aname === 'selected') node.selected = true;
-          else if (aname === 'multiple') node.multiple = true;
-          else if (aname === 'hidden') node.hidden = true;
-          else if (aname === 'open') node.open = true;
-          else if (aname === 'readonly') node.readOnly = true;
-          else if (aname === 'required') node.required = true;
+          const h = /** @type {RichHtmlElement} */ (node);
+          h.setAttribute(aname, '');
+          if (aname === 'checked') h.checked = true;
+          else if (aname === 'disabled') h.disabled = true;
+          else if (aname === 'selected') h.selected = true;
+          else if (aname === 'multiple') h.multiple = true;
+          else if (aname === 'hidden') h.hidden = true;
+          else if (aname === 'open') h.open = true;
+          else if (aname === 'readonly') h.readOnly = true;
+          else if (aname === 'required') h.required = true;
           continue;
         }
         const finalName = isSvg ? (SVG_ATTR_CASE[aname] || origName) : aname;
         node.setAttribute(finalName, aval);
         if (!isSvg && aname === 'value' && (tag === 'input' || tag === 'option')) {
-          node.value = aval;
+          /** @type {RichHtmlElement} */ (node).value = aval;
         }
       }
     }

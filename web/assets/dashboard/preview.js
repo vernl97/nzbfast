@@ -2,12 +2,10 @@
 // Source modules: queue-history.js
 import { authHeaders } from '../shared/auth.js';
 import { mountMarkup } from '../shared/dom.js';
-import { note } from '../shared/sound.js';
-import { live, tick } from './charts.js';
-import { actArgs, api, busy, esc, key, setHtml, t, tErr } from './core.js';
+import { actArgs, api, esc, key, setHtml, t, tErr } from './core.js';
 import { LOCALE } from './env.js';
 import { escA } from './settings.js';
-import { previewMode, say, toast } from './upload.js';
+import { previewMode, toast } from './upload.js';
 
 export const PROBE={};
                                    // nzo_id -> {at, j, busy}
@@ -420,7 +418,7 @@ export function pvArmStall(){
   if(pvRemux) return;
   const job=pvJob;
   pvWatch=setTimeout(()=>{
-    const v=document.getElementById('pvvid');
+    const v=/** @type {HTMLVideoElement} */(document.getElementById('pvvid'));
     if(job!==pvJob||pvRemux||!v||v.error) return;
     if(v.readyState>=1) return;                  // it understood the container
     const m=(PROBE[pvJob]||{}).j, c=m&&m.media?m.media.container:'';
@@ -446,7 +444,7 @@ export function pvSrc(startMs){
 }
 
 export async function pvOpen(id,name,remux,audio){
-  const v=document.getElementById('pvvid');
+  const v=/** @type {HTMLVideoElement} */(document.getElementById('pvvid'));
   if(!v) return;
   const tok=await pvToken(id);
   if(!tok){ delete pvTok[id]; toast(t('toast.pvfail','Could not open this file here.'),true); return; }
@@ -466,7 +464,7 @@ export async function pvOpen(id,name,remux,audio){
 // seeks by itself.
 
 export function pvReopen(startMs){
-  const v=document.getElementById('pvvid');
+  const v=/** @type {HTMLVideoElement} */(document.getElementById('pvvid'));
   if(!v||!pvJob) return;
   pvStart=Math.max(0,Math.round(startMs||0));
   pvSeekBusy=true;
@@ -485,7 +483,7 @@ export function pvReopen(startMs){
 // reason the endpoint takes a start time at all.
 
 export function pvSeeking(){
-  const v=document.getElementById('pvvid');
+  const v=/** @type {HTMLVideoElement} */(document.getElementById('pvvid'));
   if(!pvRemux||!pvJob||!v||pvSeekBusy) return;
   const t0=v.currentTime;
   for(let i=0;i<v.buffered.length;i++)
@@ -494,7 +492,7 @@ export function pvSeeking(){
 }
 
 export function pvClose(){
-  const v=document.getElementById('pvvid');
+  const v=/** @type {HTMLVideoElement} */(document.getElementById('pvvid'));
   document.getElementById('pvov').classList.remove('on');
   if(v){
     // Dropping the source is what closes the socket. A left-open
@@ -514,7 +512,7 @@ export function pvClose(){
 // exactly what this browser was refusing to open.
 
 export function pvError(){
-  const v=document.getElementById('pvvid');
+  const v=/** @type {HTMLVideoElement} */(document.getElementById('pvvid'));
   clearTimeout(pvWatch); pvWatch=0;
   const m=(PROBE[pvJob]||{}).j;
   const c=m&&m.media?m.media.container:'';

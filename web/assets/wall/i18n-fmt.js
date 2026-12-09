@@ -42,29 +42,36 @@ export function num(v, d) {
 
 export function applyI18n() {
   document.querySelectorAll('[data-i18n]').forEach(node => {
-    const tr = I18N[node.dataset.i18n];
+    const el = /** @type {HTMLElement} */ (node);
+    const tr = I18N[el.dataset.i18n];
     if (tr == null) return;
-    const n = node.firstChild;
-    if (n && n.nodeType === 3 && node.children.length) {
+    const n = el.firstChild;
+    if (n && n.nodeType === 3 && el.children.length) {
       n.nodeValue = n.nodeValue.replace(/\S(?:[\s\S]*\S)?/, tr);
     } else {
-      node.textContent = tr;
+      el.textContent = tr;
     }
   });
   document.querySelectorAll('[data-i18n-title]').forEach(node => {
-    const tr = I18N[node.dataset.i18nTitle];
+    const el = /** @type {HTMLElement} */ (node);
+    const tr = I18N[el.dataset.i18nTitle];
     if (tr == null) return;
-    node.title = tr;
-    if (node.hasAttribute('aria-label')) node.setAttribute('aria-label', tr);
+    el.title = tr;
+    if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', tr);
   });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(node => {
-    const tr = I18N[node.dataset.i18nPlaceholder];
-    if (tr != null) node.placeholder = tr;
+    const el = /** @type {HTMLInputElement|HTMLTextAreaElement} */ (node);
+    const tr = I18N[el.dataset.i18nPlaceholder];
+    if (tr != null) el.placeholder = tr;
   });
 }
 
 export const UNIT_EN = { GB: 'GB', TB: 'TB' };
-export function unit(k) { return t('unit.' + k, UNIT_EN[k]); }
+const UNIT_T = {
+  GB: () => t('unit.GB', 'GB'),
+  TB: () => t('unit.TB', 'TB'),
+};
+export function unit(k) { const f=UNIT_T[k]; return f?f():UNIT_EN[k]; }
 
 export const gb = n => (
   n >= 1e12 ? num(n / 1e12, 2) + ' ' + unit('TB') : num(n / 1e9, n < 10e9 ? 2 : 1) + ' ' + unit('GB')
@@ -120,7 +127,7 @@ export function phq(s) {
 }
 
 export function stripKbdHint() {
-  const q = document.getElementById('q');
+  const q = /** @type {HTMLInputElement} */ (document.getElementById('q'));
   if (!q) return;
   q.placeholder = phq(q.placeholder);
   q.dataset.lr = '1';

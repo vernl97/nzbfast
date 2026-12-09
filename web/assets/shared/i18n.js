@@ -60,23 +60,28 @@ export function createI18n(daemonLocale) {
 
   function applyDom(root = document) {
     root.querySelectorAll('[data-i18n]').forEach(el => {
-      const tr = dict[el.dataset.i18n];
+      const ds = /** @type {HTMLElement} */ (el).dataset;
+      const tr = dict[ds.i18n];
       if (tr != null) el.textContent = tr;
     });
     root.querySelectorAll('[data-i18n-html]').forEach(el => {
-      const tr = dict[el.dataset.i18nHtml];
+      const ds = /** @type {HTMLElement} */ (el).dataset;
+      const tr = dict[ds.i18nHtml];
       if (tr != null) renderSafeHtml(el, tr);
     });
     root.querySelectorAll('[data-i18n-title]').forEach(el => {
-      const tr = dict[el.dataset.i18nTitle];
+      const ds = /** @type {HTMLElement} */ (el).dataset;
+      const tr = dict[ds.i18nTitle];
       if (tr != null) el.setAttribute('title', tr);
     });
     root.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
-      const tr = dict[el.dataset.i18nPlaceholder];
+      const ds = /** @type {HTMLElement} */ (el).dataset;
+      const tr = dict[ds.i18nPlaceholder];
       if (tr != null) el.setAttribute('placeholder', tr);
     });
     root.querySelectorAll('[data-i18n-aria]').forEach(el => {
-      const tr = dict[el.dataset.i18nAria];
+      const ds = /** @type {HTMLElement} */ (el).dataset;
+      const tr = dict[ds.i18nAria];
       if (tr != null) el.setAttribute('aria-label', tr);
     });
   }
