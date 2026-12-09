@@ -1,12 +1,32 @@
 // Dashboard module: core (auto-modularized from web/dashboard.html)
-import { authFail, authHeaders, csrfToken, sessionLapsed } from '../shared/auth.js';
-import { signInIfAsked } from '../shared/auth-modal.js';
+import { csrfToken } from '../shared/auth.js';
+// authFail is the shared refusal predicate in shared/auth.js; signInIfAsked
+// is the login redirect in shared/auth-modal.js (it needs `location`, which
+// the CSRF source gate keeps out of shared/auth.js). Both are re-exported so
+// dashboard call sites keep importing them from core.
+export { authFail } from '../shared/auth.js';
+export { signInIfAsked } from '../shared/auth-modal.js';
 import { mountMarkup, renderSafeHtml, setChildren, svgIcon } from '../shared/dom.js';
 
 import { LOCALE, LOCALES, LOCALE_NAMES, RTL_LOCALES } from './env.js';
-
+import { I18N, UNIT_EN, _pr, _set_I18N, fmtRate, num, rateParts, t, tErr, tn, tStatus, unit } from './i18n.js';
+export { I18N, UNIT_EN, _pr, _set_I18N, fmtRate, num, rateParts, t, tErr, tn, tStatus, unit };
 import { _set_chartFrac, _set_shownSpeed, shownSpeed, targetSpeed } from './state.js';
+export { UNIT_BITS, _set_UNIT_BITS } from './state.js';
+import { _set_key, _set_keyDeclined, _set_nzbkeyMem, _set_urlKey, adoptKey, api, configureAuthUi, ensureKey, fetchFail, httpFail, key, keyDeclined, keyEpoch, keyFinish, keyHandoff, keyNotice, keyPrompt, keyResolve, keyRotateEnd, keyRotateStart, keyRotating, keySubmit, keyToggleShow, keyCancel, nzbkeyMem, readJson, reenterKey, urlKey } from './api.js';
+export { _set_key, _set_keyDeclined, _set_nzbkeyMem, _set_urlKey, adoptKey, api, ensureKey, fetchFail, httpFail, key, keyDeclined, keyEpoch, keyFinish, keyHandoff, keyNotice, keyPrompt, keyResolve, keyRotateEnd, keyRotateStart, keyRotating, keySubmit, keyToggleShow, keyCancel, nzbkeyMem, readJson, reenterKey, urlKey };
+import { init_auth_sync, init_handoff, init_url_key } from './api.js';
 import { _set_busyShown, _set_liveRetryAt, askText, buildSetRail, drawAllCharts, escA, initSetShell, loadSettings, modalClose, modalOpen, notePauseCost, pauseCostGB, pauseCostOf, renderSpeedNumber, setCards, setGoCard, startGlide, tick, toast, unforceJobs } from './services.js';
+
+// The key modal is shared with the wall (shared/auth-modal.js); the dashboard
+// injects its own UI hooks here so api.js never imports core.js/services.js.
+configureAuthUi({
+  modalOpen,
+  modalClose,
+  busy: (...a) => busy(...a),
+  onAccepted: () => _set_liveRetryAt(0),
+});
+
 export function actArgs(...args){ return esc(JSON.stringify(args)); }
 
 // ---- Movement (Appearance -> Movement, GH #87). ONE live answer to "is
@@ -59,41 +79,10 @@ export const MANUAL_BASE = LOCALE==='en' ? '/manual' : '/manual/'+LOCALE;
 
 export function manualUrl(a){ return MANUAL_BASE + (a?'#'+a:''); }
 
-export let I18N={};
-
-export function _set_I18N(__v){ return (I18N = __v); }
-
-                          // active catalogue ({} = English)
-// t(key, englishDefault, params) - {name} tokens are substituted.
-export function t(k,en,p){
-  let s=I18N[k]??en;
-  if(p) for(const [a,b] of Object.entries(p)) s=s.split('{'+a+'}').join(b);
-  return s;
-}
-
-// Plural selection via CLDR categories (Intl.PluralRules). English yields
-// one|other; the Slavic locales (ru/pl/cs/uk/sk/hr/sr) yield one|few|many;
-// Slovenian adds a dual, one|two|few|many. The lookup is category-generic -
-// a catalogue supplies whatever categories its grammar needs (.one/.two/
-// .few/.many) - and ".many" is the general plural bucket, so any category
-// with no stored key (Latin 'other', Czech 'other' at 0/5+, a fractional
-// 'other') falls back to .many. The English defaults distinguish only one
-// vs many, so the call sites keep their (base,n,one,many) signature.
-export const _pr=new Intl.PluralRules(LOCALE);
-
-export function tn(base,n,enOne,enMany,extra){
-  const cat=_pr.select(n);                        // one | few | many | other
-  const suf=I18N[base+'.'+cat]!=null?cat:'many';  // unmatched category → .many
-  return t(base+'.'+suf, cat==='one'?enOne:enMany, {n, ...(extra||{})});
-}
-
-// The daemon's error/status strings are an API CONTRACT - SAB-compatible
-// clients (and this page's own `=== 'API Key Incorrect'` check) match on
-// the English text, so the wire stays English and translation happens
-// here, at the display edge. Unknown strings pass through untranslated.
-export function tErr(m){ return m==null?m:(I18N['err.'+m]??m); }
-
-export function tStatus(s){ return s==null?s:(I18N['status.'+s]??s); }
+// t()/tn()/tErr()/tStatus(), num()/unit() and rate formatting live in
+// i18n.js (a leaf built on shared/i18n.js + shared/format.js); core
+// re-exports them above. applyI18n below is DOM orchestration, not the
+// catalogue itself.
 
 // The post-network tail. There is no download state for any of this - the
 // bytes are all in and the daemon reports the pipeline's own phase as the
@@ -106,17 +95,7 @@ export const TAIL_STATUS=['Verifying','Repairing','Extracting','Moving'];
 
 export function isTail(s){ return TAIL_STATUS.includes(s&&s.status); }
 
-// Locale-aware decimal formatting (comma locales) - grouping off so
-// English output is byte-identical to the old toFixed and fixed-width
-// readouts never gain separators. Formatters are cached: this runs in
-// the rAF chart loop.
-export const _nf={};
-
-export function num(v,d){
-  (_nf[d]??=new Intl.NumberFormat(LOCALE,{minimumFractionDigits:d,
-    maximumFractionDigits:d,useGrouping:false}));
-  return _nf[d].format(v);
-}
+// Locale-aware decimal formatting lives in i18n.js.
 
 // Swap the static English markup to the loaded catalogue. Mixed-content
 // elements (the card h3s) translate only their FIRST text node, so
@@ -444,62 +423,9 @@ export function refreshPalette(){
 // page served without the stamp (opened from disk) finds no valid name
 // and falls back to the key. web/csrf_cookie_test.js pins all of this.
 // CSRF token and auth headers imported from ../shared/auth.js
-export let key = localStorage.nzbfastKey || '';
-
-export function _set_key(__v){ return (key = __v); }
-
-// Every adoption of a different key goes through here, and every one of
-// them bumps the epoch. A 403 is only ever news about the key the
-// request CARRIED: if the page has moved on since it went out, the
-// refusal says nothing about the key the page holds now, and asking the
-// user for one would be asking about a credential that no longer exists.
-// api() compares the epoch it sent under against this one for exactly
-// that reason.
-export let keyEpoch = 0;
-
-// TODO 19: with a session in force the key is NOT written to
-// localStorage. That is the leak this item is about - a credential
-// sitting in browser storage on a machine that is now reachable from the
-// internet - and once a login form exists the page has no need of one:
-// the cookie authenticates every call. A key stored BEFORE the login was
-// set up is left alone rather than deleted, because deleting it would
-// strand a user who then turns the login off again.
-export function adoptKey(v){
-  key = v;
-  if(!csrfToken()) localStorage.nzbfastKey = v;
-  keyEpoch++;
-}
-
-// A rotation THIS page is performing (Create new, or typing your own key
-// into Settings). Between the request going out and its answer being
-// adopted, the daemon's key and this page's key genuinely disagree, so
-// every poll already in flight comes back refused - the 1 Hz loop
-// guarantees at least one. Those refusals must wait for the mint rather
-// than open the key modal: this is the window the "keeps asking for a
-// key and nothing stops it" report came from, and the key it asked for
-// did not exist when the request was sent. Held as a promise so the
-// waiters resume the moment the new key is adopted.
-export let keyRotating = null, keyRotateDone = null;
-
-export function keyRotateStart(){ if(!keyRotating) keyRotating = new Promise(r => { keyRotateDone = r; }); }
-
-export function keyRotateEnd(){ const r = keyRotateDone; keyRotating = null; keyRotateDone = null; if(r) r(); }
-
-// First run: the daemon mints an API key and the launcher opens this page
-// with ?apikey=<it>, so a double-click user isn't met by a prompt for a
-// credential they have never seen (it was printed to a log the .app and
-// installer users never look at). Adopt it, then strip it from the URL so
-// it doesn't sit in history or travel in a copied link.
-// The launcher's copy can also be STALE: it caches the key it minted at
-// first run and never re-reads, so a "Create new" pressed since then has
-// rotated the daemon away from it - and unconditional adoption meant
-// every app launch clobbered a working stored key with the stale one and
-// locked the page out. A URL key therefore never displaces a stored key
-// up front: it is kept aside, and api() adopts it only after the stored
-// key is actually refused.
-export let urlKey = '';
-
-export function _set_urlKey(__v){ return (urlKey = __v); }
+// Credential state (key, epoch, rotation, URL key, handoff) lives in
+// api.js and is re-exported above: it is a leaf so every caller shares
+// one epoch without importing core back.
 
 // ---- "this is also a web page" ----------------------------------------
 // The mac app is a WKWebView over this exact page. That is a good deal
@@ -551,30 +477,7 @@ export function appOpenHref(a){
   return true;
 }
 
-// ...and the same first run when the daemon opened the browser ITSELF.
-// There the URL is a child process's argv, which on Linux is a
-// world-readable /proc/<pid>/cmdline, so what arrives is not the key but
-// a one-time handoff token that only this origin can trade for it (see
-// open_dashboard). Strip it first, exactly as above - it is single-use,
-// but a spent token in the address bar is still noise in a copied link.
-//
-// The trade is a round trip, and the page's opening burst is a dozen
-// requests. Without a hold every one of them goes out keyless, is
-// refused, and is retried: a dozen entries in the daemon's auth-failure
-// log and a dozen red lines in the console, on the one run a first-time
-// user is most likely to be looking at both. So api() waits on this
-// promise BEFORE it sends, and keyRotating - the "a key is on its way,
-// wait for it rather than asking" promise refusals already honour - is
-// the belt for anything that got out anyway. A failed or refused trade
-// just resolves both, and the key modal is next, which is the behaviour
-// of a page that was handed nothing at all.
-export let keyHandoff = null;
-
-export let nzbkeyMem = '';
-
-export function _set_nzbkeyMem(__v){ return (nzbkeyMem = __v); }
-
-                   // NZB key typed this session (never persisted) - authorizes the first apikey bootstrap
+// The handoff trade and keyHandoff hold live in api.js (init_handoff/api).
 export let paused = false;
 
 export function _set_paused(__v){ return (paused = __v); }
@@ -729,46 +632,8 @@ export let jobBase={id:null,bytes:{}};
 
 export function _set_jobBase(__v){ return (jobBase = __v); }
 
-// One shared API-key prompt across ALL concurrent calls. The dashboard fires
-// many /api requests per tick, so a wrong/blank key used to pop a separate
-// prompt() for each in-flight call (the "12 dialogs to get in" bug). ensureKey
-// opens at most one prompt per wrong-key round; every other caller awaits it.
-export let keyPrompt = null;
-
-// Cancelling the key prompt has to STICK. Without this the poll loop
-// re-entered ensureKey a second later, found keyPrompt back at null and
-// put the same modal up again - forever, with Cancel doing nothing but
-// buy one second. Anyone whose daemon needs a key they do not have (the
-// .app attaching to a daemon whose keyfile is not in its own data dir,
-// most often) had no way out of the page at all. Declining now silences
-// the prompt for the session and leaves a strip that offers the way back
-// in, so the choice is reversible without being repeated at anyone.
-// Persisted for the tab (sessionStorage): page-lifetime state meant every
-// reload re-opened the modal, which after a key rotation the user cannot
-// satisfy reads as "it keeps reminding me and nothing stops it". A new
-// tab or a browser restart still asks afresh.
-export let keyDeclined = sessionStorage.nzbfastKeyDeclined === '1';
-
-export function _set_keyDeclined(__v){ return (keyDeclined = __v); }
-
-// authFail/signInIfAsked are shared with the wall (shared/auth.js); re-export
-// so the dashboard's existing call sites keep one import path.
-export { authFail, signInIfAsked };
-
-export function keyNotice(on){
-  const el = document.getElementById('keynotice');
-  if (!el) return;
-  if (!on){ el.classList.remove('on'); el.replaceChildren(); return; }
-  // Already up: leave it alone. The declined branch re-shows it on every
-  // failed poll (1 Hz), and rebuilding the button under the cursor would
-  // eat the very click it exists for.
-  if (el.classList.contains('on')) return;
-  mountMarkup(el, esc(t('key.needed', 'This daemon needs its API key before the dashboard can show anything. Settings > Security has it on the machine running nzbfast.'))
-    + ' <button class="ghost mini" data-act="reenter-key">' + esc(t('key.enter', 'Enter key')) + '</button>');
-  el.classList.add('on');
-}
-
-export function reenterKey(){ keyDeclined = false; sessionStorage.removeItem('nzbfastKeyDeclined'); keyNotice(false); ensureKey(key); }
+// The shared key prompt (keyPrompt/keyDeclined and the modal flow) lives in
+// api.js so every request path shares one promise and one decline bit.
 
 // ---- Durability notice -------------------------------------------------
 // `saved:false` from the daemon means the value is LIVE but settings.json
@@ -1000,212 +865,9 @@ export function openApiDone(){
   openApiNotice(false);
 }
 
-// The key modal (TODO §129 phase 0b). One modal serves every concurrent
-// auth-failed call: the first opener creates keyPrompt, everyone else
-// awaits the same promise (the old prompt() popped one dialog PER
-// in-flight call - the "12 dialogs to get in" bug - and embedded
-// webviews refuse prompt() entirely, which left the page permanently
-// "connecting" with no way in at all).
-export let keyResolve = null;
-
-export function ensureKey(failedKey){
-  if (key !== failedKey) return Promise.resolve(true);   // another call already rotated it - just retry
-  // Asked once, told no - the strip is the way back. Re-shown here (not
-  // at load) so a persisted decline against a daemon that no longer wants
-  // a key leaves no stale strip: it only appears when a call still fails.
-  if (keyDeclined){ keyNotice(true); return Promise.resolve(false); }
-  if (!keyPrompt){
-    keyPrompt = new Promise(resolve => {
-      keyResolve = resolve;
-      // Missing and wrong are different situations and say so: a fresh
-      // browser has never had the key; a refused one means the daemon's
-      // key CHANGED (rotated, or the .app attached to a different
-      // daemon) and "enter it again" is the wrong instruction without
-      // saying why the saved one stopped working.
-      // Stamp the KEY as well as the text: the first 403 can beat the
-      // catalogue fetch, and a t() call that ran too early leaves this
-      // one paragraph English inside an otherwise-translated modal.
-      // With data-i18n set, applyI18n retranslates it when the
-      // catalogue lands (and again on a locale switch).
-      const why = document.getElementById('keywhy');
-      why.dataset.i18n = failedKey ? 'key.why.wrong' : 'key.why.missing';
-      why.textContent = failedKey
-        ? t('key.why.wrong','The key saved in this browser was refused - the daemon has a different one now (it was changed, or this address now serves a different nzbfast).')
-        : t('key.why.missing','This browser has not connected to this nzbfast before. Its API key proves you are allowed in.');
-      document.getElementById('keyerr').textContent = '';
-      const inp = document.getElementById('keyin');
-      inp.value = '';
-      document.getElementById('keyov').classList.add('on');
-      modalOpen(document.getElementById('keymodal'), inp);
-    });
-  }
-  return keyPrompt;
-}
-
-export function keyFinish(ok){
-  modalClose(document.getElementById('keymodal'));
-  document.getElementById('keyov').classList.remove('on');
-  if (ok) _set_liveRetryAt(0);
-  const r = keyResolve; keyResolve = null; keyPrompt = null;
-  if (r) r(ok);
-}
-
-export function keyCancel(){
-  if (!keyPrompt) return;
-  keyDeclined = true; sessionStorage.nzbfastKeyDeclined = '1';
-  keyNotice(true);   // reversible via the strip
-  keyFinish(false);
-}
-
-export function keyToggleShow(){
-  const inp = document.getElementById('keyin'), btn = document.getElementById('keyshow');
-  const show = inp.type === 'password';
-  inp.type = show ? 'text' : 'password';
-  btn.setAttribute('aria-pressed', String(show));
-  setHtml(btn, show ? t('set.sec.apikey.hide','Hide') : t('set.sec.apikey.show','Show'));
-  inp.focus();
-}
-
-export async function keySubmit(){
-  const inp = document.getElementById('keyin'), err = document.getElementById('keyerr');
-  const v = (inp.value || '').trim();
-  if (!v){ err.textContent = t('key.err.empty','Paste or type the key first.'); inp.focus(); return; }
-  await busy(document.getElementById('keygo'), t('key.checking','Checking…'), async () => {
-    // Prove the key against a mode that REQUIRES it before adopting it -
-    // mode=version answers without auth, so it proves nothing. Passing
-    // it as the explicit one-shot credential means a wrong guess can
-    // never recurse back into this modal. `limit=1` because only the
-    // ANSWER matters here, never the rows: the daemon builds only what
-    // the window asks for, so a wrong guess against a 15k queue
-    // no longer costs a full queue body to be refused.
-    let j;
-    try { j = await api('queue', '&limit=1&output=json', v); }
-    catch(e){ j = null; }
-    if (j == null || j.error === ERR_UNREACHABLE
-        || j.error === 'HTTP 502' || j.error === 'HTTP 503' || j.error === 'HTTP 504'){
-      err.textContent = t('key.err.unreachable','The daemon did not answer - is nzbfast still running at this address?');
-      return;
-    }
-    if (authFail(j)){
-      err.textContent = t('key.err.wrong','That key was refused. Settings > Security on the machine running nzbfast shows the current one.');
-      inp.select();
-      return;
-    }
-    if (j.status === false){ err.textContent = tErr(j.error) || String(j.error); return; }
-    adoptKey(v);
-    keyDeclined = false; sessionStorage.removeItem('nzbfastKeyDeclined');
-    keyNotice(false);
-    keyFinish(true);
-  });
-}
-
-// Every failure the daemon can answer with is a JSON {status:false,error}
-// body, so callers all test j.status. A failure it CANNOT answer that way -
-// a 414 on an over-long request line, a 502 from a reverse proxy, a
-// truncated body - used to reject the promise instead, and since the
-// onclick handlers drop the promise, the save simply vanished with no
-// toast.
-// Turning it into the same shape means the existing !j.status branch
-// reports it, for all ~60 callers at once.
-export function httpFail(r){ return {status:false, error:'HTTP '+r.status}; }
-
-// The other half of that hole: a request that never gets an answer at
-// all - the daemon restarting, the machine asleep, the network gone -
-// REJECTS the fetch, and the same dropped promises swallowed it. So
-// during the seconds a restart takes, most buttons visibly did nothing:
-// no toast, no error, no clue. Same failure shape as httpFail, reported
-// by the same !j.status branch the callers already have. tErr() turns
-// the phrase into the reader's language at the display edge.
-export const ERR_UNREACHABLE='could not reach nzbfast';
-
-export function fetchFail(){ return {status:false, error:ERR_UNREACHABLE}; }
-
-export async function readJson(r){
-  // Auth refusals are 403 with the same JSON error body (SAB parity);
-  // authFail() needs the phrase from that body, not a bare HTTP code.
-  try { const j = await r.json(); if(r.ok || (j && j.error)) return j; } catch(e) {}
-  return httpFail(r);
-}
-
-// `post` sends the same query-string request as a POST. Modes that reach
-// out to an address the caller picked (notify_test) or that are
-// irreversible (shutdown) require it, so a page you merely visit cannot
-// fire them with an <img> or a link prefetch.
-export async function api(mode, extra, authKey, post, signal){
-  // A launch handoff still in flight: the key is one round trip away, so
-  // hold rather than send a request that is certain to be refused.
-  if (authKey == null && keyHandoff) await keyHandoff;
-  // While the key modal is up, later callers (the 1 Hz poll keeps
-  // ticking) wait on its outcome instead of racing more 403s past it -
-  // the daemon rate-limits bad keys per IP, and a minute of open modal
-  // must not spend that budget. Explicit one-shot credentials (the
-  // modal's own probe, the apikey bootstrap) go straight through.
-  if (authKey == null && keyPrompt && !(await keyPrompt))
-    return {status:false, error:'API Key Required'};
-  const sent = authKey != null ? authKey : key;
-  // Which key generation this request goes out under - read BEFORE the
-  // fetch, compared after (see keyEpoch).
-  const epoch = keyEpoch;
-  // Issue #4: the key rides the X-Api-Key header, not the query string,
-  // so it stays out of reverse-proxy access logs, browser history and
-  // Referer headers. The /m3u player handoff fetches with the header
-  // too (m3uHandoff, §61d); the only key still in a URL is the per-job
-  // ?t= stream token inside the playlist itself.
-  // TODO 19: which credential this call carries. An explicit one-shot
-  // key (the key modal's own probe, the apikey bootstrap) always wins -
-  // it is asking a question ABOUT that key. Otherwise a live session
-  // takes precedence over the stored key, and the key is not sent at
-  // all: the point of the session is that the key stops travelling.
-  //
-  // `X-CSRF-Token` is REQUIRED by the daemon on every cookie-authenticated
-  // call, mutating or not - see the session block in `handle_api` for why
-  // the rule is not narrowed to a list of modes.
-  const hdrs = authHeaders(sent, authKey != null);
-  if (signal && signal.aborted) return fetchFail();
-  let r;
-  try {
-    r = await fetch(`/api?mode=${mode}${extra||''}`,
-      {method: post?'POST':'GET', headers: hdrs, signal});
-  } catch(e) { return fetchFail(); }
-  const j = await readJson(r);
-  // authKey set = an explicit one-shot credential (the apikey bootstrap):
-  // never prompt for it, surface the error instead.
-  if (authKey == null && signInIfAsked(j)) return j;
-  if (authFail(j) && authKey == null){
-    // A dead session's token was refused: retry under the key first.
-    if (sessionLapsed(hdrs)) return api(mode, extra, undefined, post, signal);
-    // A rotation started in this page after this request went out: the
-    // refusal is about the key it carried, and the replacement is
-    // already on its way. Wait for it rather than putting a modal in
-    // front of the person who is pressing the button.
-    if (keyRotating) await keyRotating;
-    // The key moved on while this was in flight (the rotation above, a
-    // silent re-pair, another call's modal): retry under the current one
-    // before deciding anybody needs to be asked for anything.
-    if (keyEpoch !== epoch && key !== sent) return api(mode, extra, undefined, post, signal);
-    // Another surface on this origin already re-paired. localStorage is
-    // shared between the dashboard and the wall, but each caches its own
-    // copy at load, so a key entered (or minted) in one tab leaves the
-    // other holding a stale one it can simply pick up.
-    const stored = localStorage.nzbfastKey || '';
-    if (stored && stored !== sent && stored !== key){
-      adoptKey(stored);
-      return api(mode, extra, undefined, post, signal);
-    }
-    // Stored key refused and a different one arrived on the launch URL:
-    // adopt that one and retry before involving the user. This is the
-    // silent re-pair after a rotation (stored key stale, launcher fresh);
-    // if the URL key is the stale one instead it burns this one retry and
-    // the modal is next.
-    if (urlKey && urlKey !== sent){
-      const uk = urlKey; urlKey = '';
-      adoptKey(uk);
-      return api(mode, extra, undefined, post, signal);
-    }
-    if (await ensureKey(sent)) return api(mode, extra, undefined, post, signal);
-  }
-  return j;
-}
+// The shared key modal and the API transport (api/readJson/httpFail/
+// fetchFail, credential state and epoch retries) live in api.js and are
+// re-exported above.
 
 // The mutation contract, and the other half of the httpFail/fetchFail
 // decision above. Answering every failure as a RESOLVED {status:false}
@@ -1546,57 +1208,10 @@ export function gb(n){ return num(n/1e9,2); }
 // pair of numbers - so the cross-references ARE the mechanism. Keep them
 // pointing at each other.
 //
-// What does NOT cross to the twins is unit() below: both wrappers ship
-// English-only native menus with no catalogue, so the localised symbols
-// stay a dashboard concern.
-export let UNIT_BITS = false;
-
-export function _set_UNIT_BITS(__v){ return (UNIT_BITS = __v); }
-
-// Unit SYMBOLS are localisable: a locale that writes data units differently
-// (French octet → Mo/Go/To/Mbit/s; Cyrillic → МБ/ГБ/Мбит/с) overrides these
-// keys in its catalogue; everyone else falls back to the SI English symbols.
-// Decimals come from `d`, never from the symbol string - so a non-Latin unit
-// like "ГБ/с" still formats with the right precision.
-// MiB/GiB/TiB are the 1024-based trio. They exist because release sizes
-// are quoted in powers of two everywhere in this world - by indexers, by
-// SABnzbd, by the `mb` field of our own API - and printing a 42.2 GiB
-// release as "45.31 GB" reads as nzbfast getting the size wrong. Keeping
-// the number and fixing the LABEL is the only version of that with no lie
-// in it: the disk-space readouts beside them are decimal SI, as the
-// operating system reports them, and one screen carrying both is fine
-// exactly as long as each says which it is.
-export const UNIT_EN={MB:'MB',GB:'GB',TB:'TB',MiB:'MiB',GiB:'GiB',TiB:'TiB',MBs:'MB/s',GBs:'GB/s',Mbs:'Mb/s',Gbs:'Gb/s'};
-
-export function unit(k){ return t('unit.'+k, UNIT_EN[k]); }
-
-// `bits` overrides the display choice for ONE call. It exists for the
-// hero's Mb/s equivalence, which has to print the other unit while the
-// page as a whole stays on the user's setting - and doing that here,
-// rather than with a second formatter beside this one, is the whole
-// point of this function being the only place a speed grows a unit.
-// THIS RULE IS WRITTEN THREE TIMES, and this is the canonical one.
-// Neither desktop wrapper can call into this page, so each carries a
-// hand-written twin of the four thresholds below: `fmt_rate` in
-// crates/nzbtray/src/main.rs (Windows tray) and `rateText` in
-// macapp/Sources/NzbFast/StatusItem.swift (mac menu bar). The two of
-// them landed SEVEN MINUTES apart on 24 Aug 2026, from lanes that could
-// not see each other, each with a comment saying it was the second copy.
-// Move a threshold here and move both of them IN THE SAME COMMIT, and do
-// not grow a FOURTH: a menu bar reading GB/s beside this page reading
-// MB/s is the bits/bytes mess the unit convention exists to stop, and it
-// ships looking like a rounding difference. tools/rate-format-gate.py
-// refuses a tree where the three disagree and refuses a fourth copy, so
-// that is checked rather than remembered - but it pins these functions
-// BY NAME, so a rename here moves the gate's SOURCES in the same commit.
-export function rateParts(mbps, bits){
-  mbps = mbps || 0;
-  if(bits===undefined) bits = UNIT_BITS;
-  if(bits){ const mb = mbps*8; return mb>=1000 ? {v:mb/1000, u:unit('Gbs'), d:2} : {v:mb, u:unit('Mbs'), d:0}; }
-  return mbps>=1000 ? {v:mbps/1000, u:unit('GBs'), d:2} : {v:mbps, u:unit('MBs'), d:0};
-}
-
-export function fmtRate(mbps, bits){ const p=rateParts(mbps, bits); return num(p.v, p.d)+' '+p.u; }
+// UNIT_BITS and the canonical rate/unit formatters live in i18n.js (a leaf
+// built on shared/format.js); core re-exports UNIT_BITS/_set_UNIT_BITS from
+// state.js and unit/rateParts/fmtRate above. The three-copy warning for the
+// tray/menu-bar twins now travels with rateParts in i18n.js.
 
 // An ISP sells megaBITS. Someone on a 900 Mbps line watches the hero
 // read 110 MB/s and concludes nzbfast is running at an eighth of what
@@ -1667,15 +1282,7 @@ labelRows();
 
 stripKbdHint();
 
-(function(){
-  const q = new URLSearchParams(location.search), k = q.get('apikey');
-  if(!k) return;
-  if(!key){ adoptKey(k); }
-  else if(k !== key) urlKey = k;
-  q.delete('apikey');
-  const qs = q.toString();
-  history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
-})();
+init_url_key();
 
 (function(){
   // Settings > Remote access shows this in every browser, wrapper or not:
@@ -1692,47 +1299,10 @@ stripKbdHint();
   el.classList.add('on');
 })();
 
-(function(){
-  const q = new URLSearchParams(location.search), h = q.get('handoff');
-  if(!h) return;
-  q.delete('handoff');
-  const qs = q.toString();
-  history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
-  keyRotateStart();
-  const trade = fetch('/handoff', {method:'POST', body:h})
-    .then(r => r.ok ? r.json() : null)
-    .then(j => {
-      const k = j && j.apikey;
-      if(!k) return;
-      // Same rule as a URL key: never displace a stored key up front. A
-      // launcher can hand over a key this browser has already rotated
-      // away from, and clobbering a working one locks the page out.
-      if(!key) adoptKey(k);
-      else if(k !== key) urlKey = k;
-    })
-    .catch(()=>{});
-  // A hung exchange must never become a hung page. Both holds are only
-  // an optimisation - they keep a dozen certain refusals out of the
-  // auth-failure log - so they expire on their own, and the page carries
-  // on into the modal, even if this daemon never answers. A trade that
-  // lands after the timeout still adopts its key; nothing is wasted.
-  keyHandoff = Promise.race([trade, new Promise(r => setTimeout(r, 10000))])
-    .finally(() => { keyHandoff = null; keyRotateEnd(); });
-})();
+init_handoff();
 
-// Another tab on this origin paired or rotated. localStorage is shared
-// between every dashboard and wall tab, but each cached its own copy at
-// load, so without this the other surfaces sit refused - and ask, one
-// modal each, for a key the user has already handed over next door. The
-// event fires only in OTHER tabs, so it cannot loop back on the one that
-// did the rotating. If the new value is wrong too, the retry refuses and
-// the modal comes back on its own.
-addEventListener('storage', e => {
-  if (e.key !== 'nzbfastKey' || !e.newValue || e.newValue === key) return;
-  adoptKey(e.newValue);
-  keyDeclined = false; sessionStorage.removeItem('nzbfastKeyDeclined');
-  keyNotice(false);
-  if (keyPrompt) keyFinish(true);   // the open modal's question just got answered
-});
+// Another tab on this origin paired or rotated; api.js owns the listener so
+// the credential state stays in one leaf.
+init_auth_sync();
 }
 

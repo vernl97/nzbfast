@@ -18,6 +18,11 @@ export let targetSpeed = 0;
 export let shownSpeed = 0;
 export let chartFrac = 0;
 
+// Bits/bytes display preference (Settings). Read by rateParts() in i18n.js.
+export let UNIT_BITS = false;
+
+export function _set_UNIT_BITS(__v) { return (UNIT_BITS = __v); }
+
 export function _set_targetSpeed(__v) { return (targetSpeed = __v); }
 export function _set_shownSpeed(__v) { return (shownSpeed = __v); }
 export function _set_chartFrac(__v) { return (chartFrac = __v); }

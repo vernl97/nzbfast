@@ -35,6 +35,10 @@ export function createAuthModal({
   modalClose,
   sessionKey = 'nzbfastKeyDeclined',
   unreachable = 'could not reach nzbfast',
+  probeExtra = '&output=json',
+  noticeButtonClass = 'act ghost',
+  busy = null,
+  onAccepted = null,
 }) {
   function keyNotice(on) {
     const box = document.getElementById('keynotice');
@@ -52,7 +56,7 @@ export function createAuthModal({
       box,
       t('key.needed', 'This daemon needs its API key before the dashboard can show anything. Settings > Security has it on the machine running nzbfast.'),
       ' ',
-      el('button', { className: 'act ghost', on: { click: reenterKey } }, t('key.enter', 'Enter key')),
+      el('button', { className: noticeButtonClass, on: { click: reenterKey } }, t('key.enter', 'Enter key')),
     );
     box.classList.add('on');
   }
@@ -94,6 +98,7 @@ export function createAuthModal({
     const r = state.keyResolve;
     state.keyResolve = null;
     state.keyPrompt = null;
+    if (ok && onAccepted) onAccepted();
     if (r) r(ok);
   }
 
@@ -125,12 +130,9 @@ export function createAuthModal({
       inp.focus();
       return;
     }
-    go.disabled = true;
-    const lbl = go.textContent;
-    go.textContent = t('key.checking', 'Checking…');
-    try {
+    const probe = async () => {
       let j;
-      try { j = await api('queue', '&output=json', v); } catch (_) { j = null; }
+      try { j = await api('queue', probeExtra, v); } catch (_) { j = null; }
       if (j == null || j.error === unreachable || HTTP_GATEWAY.has(j.error)) {
         err.textContent = t('key.err.unreachable', 'The daemon did not answer - is nzbfast still running at this address?');
         return;
@@ -149,6 +151,16 @@ export function createAuthModal({
       sessionStorage.removeItem(sessionKey);
       keyNotice(false);
       keyFinish(true);
+    };
+    if (busy) {
+      await busy(go, t('key.checking', 'Checking…'), probe);
+      return;
+    }
+    go.disabled = true;
+    const lbl = go.textContent;
+    go.textContent = t('key.checking', 'Checking…');
+    try {
+      await probe();
     } finally {
       go.disabled = false;
       go.textContent = lbl;

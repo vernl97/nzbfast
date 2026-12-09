@@ -436,12 +436,14 @@ fn a_regrabbed_replacement_keeps_the_password_the_priority_and_our_category() {
 #[test]
 fn the_dashboard_turns_an_http_error_into_a_visible_one() {
     let src = dashboard_js();
-    assert!(src.contains("function httpFail(r){ return {status:false, error:'HTTP '+r.status}; }"));
-    assert!(src.contains("async function readJson(r){"));
+    assert!(src.contains(
+        "export function httpFail(r) { return { status: false, error: 'HTTP ' + r.status }; }"
+    ));
+    assert!(src.contains("export async function readJson(r) {"));
     // Neither helper may parse a response without going through it.
     for helper in [
-        "async function api(mode, extra, authKey, post, signal){",
-        "async function apiPost(mode, body, authKey){",
+        "export async function api(mode, extra, authKey, post, signal) {",
+        "export async function apiPost(mode, body, authKey){",
     ] {
         let body = &src[src.find(helper).expect("helper present")..];
         let body = &body[..body.find("\n}").expect("helper ends")];
@@ -1326,11 +1328,11 @@ fn no_served_page_declares_the_same_function_twice() {
     // and it must keep the digit-count argument that ~20 call sites pass.
     let src = dashboard_js();
     assert!(
-        src.contains("function num(v,d){"),
+        src.contains("function num(v, d) {"),
         "the locale-aware number formatter is gone"
     );
     assert!(
-        !src.contains("function num(v){"),
+        !src.contains("function num(v) {"),
         "a 1-arg num() is back and shadows the formatter"
     );
 }

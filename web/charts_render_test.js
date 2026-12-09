@@ -20,6 +20,7 @@ const path = require('path');
 const WEB = __dirname;
 const chartsSrc = fs.readFileSync(path.join(WEB, 'assets/dashboard/charts.js'), 'utf8');
 const coreSrc = fs.readFileSync(path.join(WEB, 'assets/dashboard/core.js'), 'utf8');
+const i18nSrc = fs.readFileSync(path.join(WEB, 'assets/dashboard/i18n.js'), 'utf8');
 
 function lift(src, name) {
   const at = src.indexOf('function ' + name + '(');
@@ -94,6 +95,7 @@ function buildCharts(cssMap) {
     'provHist',
     'PC',
     'I18N',
+    'i18n',
     'fmtRate',
     'FIT_MIN',
     'PERIOD',
@@ -103,7 +105,7 @@ function buildCharts(cssMap) {
       lift(chartsSrc, 'drawStacked'),
       lift(chartsSrc, 'drawLines'),
       lift(coreSrc, 'css'),
-      lift(coreSrc, 't'),
+      lift(i18nSrc, 't'),
       lift(coreSrc, 'visFit'),
       'return { drawStacked, drawLines };',
     ].join('\n')
@@ -116,6 +118,14 @@ function buildCharts(cssMap) {
     provHist,
     PC,
     {},
+    {
+      dict: {},
+      t(k, en, p) {
+        let s = en;
+        if (p) for (const [a, b] of Object.entries(p)) s = s.split('{' + a + '}').join(b);
+        return s;
+      },
+    },
     (v) => (Number(v) || 0).toFixed(1) + ' MB/s',
     FIT_MIN,
     PERIOD
