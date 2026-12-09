@@ -656,7 +656,7 @@ export async function applyRole(btn){
     // be reported rather than swallowed by a parallel batch.
     for(const r of rows){
       try{
-        const j=await api('config',`&name=${encodeURIComponent(r.k)}&value=${encodeURIComponent(r.v)}`);
+        const j=await api('config',`&name=${encodeURIComponent(r.k)}&value=${encodeURIComponent(r.v)}`, undefined, true);
         if(j && j.error){ bad++; toast(tErr(j.error), true); } else n++;
       }catch(_){ bad++; }
     }

@@ -187,7 +187,7 @@ export async function setIndexEnabled(el){
   const on=el.checked;
   el.disabled=true;
   try{
-    mustOk(await api('config',`&name=index_enabled&value=${on?1:0}`));
+    mustOk(await api('config',`&name=index_enabled&value=${on?1:0}`, undefined, true));
   }catch(e){
     // This catch was dead until mustOk: api() resolves its failures, so
     // a refused save fell straight through to the toast and the reload
@@ -226,7 +226,7 @@ export async function idxLeftoverLine(){
 
 export async function setIdxPaused(btn,on){
   await busy(btn, on?t('busy.pausing','Pausing…'):t('busy.resuming','Resuming…'), async()=>{
-    mustOk(await api('config',`&name=index_paused&value=${on?1:0}`));
+    mustOk(await api('config',`&name=index_paused&value=${on?1:0}`, undefined, true));
     toast(on?t('toast.idxpaused','Indexing paused. It stays off until you resume it.')
             :t('toast.idxresumed','Indexing resumed.'));
     setTimeout(pollIdxStats, 400);

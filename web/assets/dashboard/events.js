@@ -83,7 +83,7 @@ regStatic("click", "save-watchlist", function(event){ saveWatchlist(this) });
 regStatic("change", "cfg-watchlist-external", function(event){ setCfg('watchlist_external',this.checked?1:0) });
 regStatic("change", "cfg-watchlist-instant", function(event){ setCfg('watchlist_instant',this.checked?1:0) });
 regStatic("change", "cfg-watchlist-instant-max", function(event){ setCfg('watchlist_instant_max',this.value) });
-regStatic("change", "cfg-bench-interval", function(event){ const s=this;api('config',`&name=bench_interval&value=${s.value}`).then(j=>{toast(j.error?tErr(j.error):t('bench.schedSaved','Benchmark schedule saved.'),!!j.error);if(j.error){s.blur();}loadBenchHist();}) });
+regStatic("change", "cfg-bench-interval", function(event){ const s=this;api('config',`&name=bench_interval&value=${s.value}`, undefined, true).then(j=>{toast(j.error?tErr(j.error):t('bench.schedSaved','Benchmark schedule saved.'),!!j.error);if(j.error){s.blur();}loadBenchHist();}) });
 regStatic("click", "run-bench", function(event){ runBench(this) });
 regStatic("click", "discard-all", function(event){ discardAll() });
 regStatic("click", "save-all", function(event){ saveAll(this) });

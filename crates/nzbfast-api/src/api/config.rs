@@ -701,6 +701,11 @@ fn m_get_scripts(
     })
 }
 
+/// `mode=config`: read or write one setting (SAB-compatible), plus the
+/// three command-style names (`set_pause`, `queue_finished_cancel`,
+/// `web_logout_all`). Every mutating arm passes
+/// [`credential_write_allowed`] before touching daemon state - see the
+/// comment at the gate for why the general settings need it too.
 fn m_config(
     d: &Arc<Daemon>,
     req: &mut nzbfast_http::Request,
@@ -749,7 +754,25 @@ fn m_config(
                 "nzbfast": env!("CARGO_PKG_VERSION"),
             }));
         }
-        match (name.as_deref(), value.as_deref()) {
+        // EVERY mutating arm takes the anti-drive-by gate, not just the
+        // credential pair. On a keyless install nothing authorises a
+        // request, and a browser sends no `Sec-Fetch-*` to a plain-http
+        // LAN address, so a page the owner merely visits can mutate
+        // `script` (code execution on the job tail), `out_dir`, `watch`,
+        // `feeds`, pause the queue with `set_pause`, or cancel a pending
+        // finish action - all through an `<img src=".../api?mode=config
+        // &name=script&value=...">` GET. The dashboard writes settings by
+        // POST, and curl/*arr send neither `Sec-Fetch-*` nor `Origin`, so
+        // the gate is a no-op for legitimate callers.
+        let pair = (name.as_deref(), value.as_deref());
+        if matches!(
+            pair,
+            (Some("queue_finished_cancel" | "web_logout_all"), _) | (Some(_), Some(_))
+        ) && let Err(e) = credential_write_allowed(d, req)
+        {
+            return Some(json!({"status": false, "error": e}));
+        }
+        match pair {
             // The countdown banner's Cancel button. Answers whether
             // anything was actually pending, so a second click (or two
             // browser tabs racing) reports honestly rather than claiming
@@ -766,60 +789,39 @@ fn m_config(
                 timed_pause(d, v.parse().unwrap_or(0), true);
                 json!({"status": true})
             }
-            // The two credentials get the same anti-drive-by gate as
-            // `apikey_new`/`nzbkey_new`. Writing them THROUGH `config`
-            // reaches the identical `set_apikey`/`nzbkey` code with none
-            // of the protection, over a plain GET - so on a keyless
-            // install (`NZBFAST_OPEN=1`, or one predating first-run
-            // minting) an `<img src=".../api?mode=config&name=apikey
-            // &value=…">` on any page the user happens to visit installs
-            // an attacker-chosen key. That is precisely the outcome
-            // `credential_mutation_allowed`'s own doc describes for the
-            // mint routes: "the owner is locked out of their own daemon
-            // by a key nobody has" - except here the attacker knows the
-            // key, so `server_secret`, `script` and `backup_export`
-            // follow. The gate is a no-op for legitimate callers (curl,
-            // *arr, the dashboard's own POST); only a browser navigation
-            // trips it.
             // TODO 19: sign every browser out. No stored value, so it
-            // does not go through `apply_and_save` - but it IS a
-            // credential mutation in the sense that matters here (it can
-            // lock the owner's own tab out), so it takes the same
-            // same-site gate as the pair below.
-            (Some("web_logout_all"), _) => match credential_write_allowed(d, req) {
-                Ok(()) => {
-                    d.auth.sessions.drop_all();
-                    info!(target: "config", "every dashboard session signed out");
-                    json!({"status": true})
-                }
-                Err(e) => json!({"status": false, "error": e}),
-            },
+            // does not go through `apply_and_save`, but it still mutates
+            // state an attacker would like to control - and the single
+            // gate above already covers it.
+            (Some("web_logout_all"), _) => {
+                d.auth.sessions.drop_all();
+                info!(target: "config", "every dashboard session signed out");
+                json!({"status": true})
+            }
             // TODO 19 joins this arm: the dashboard login pair is a
             // credential exactly as the two keys are, and an
             // `<img src=".../api?mode=config&name=web_password&value=…">`
             // on a page the owner visits would set a password only the
-            // attacker knows - the same lock-out this gate exists for,
-            // and worse here because the login form is the thing the
-            // owner would then be facing.
+            // attacker knows - the same lock-out `credential_write_allowed`
+            // exists for, and worse here because the login form is the
+            // thing the owner would then be facing. The gate above has
+            // already answered for all four names.
             (Some(name @ ("apikey" | "nzbkey" | "web_username" | "web_password")), Some(v)) => {
-                match credential_write_allowed(d, req) {
-                    Ok(()) => match apply_and_save(d, name, v) {
-                        Ok((live, saved)) => {
-                            info!(
-                                target: "config",
-                                "{name} → {}{}",
-                                log_value(name, v),
-                                if saved {
-                                    ""
-                                } else {
-                                    " (NOT SAVED - reverts on restart)"
-                                }
-                            );
-                            let _ = live;
-                            json!({"status": true, "saved": saved})
-                        }
-                        Err(e) => json!({"status": false, "error": e}),
-                    },
+                match apply_and_save(d, name, v) {
+                    Ok((live, saved)) => {
+                        info!(
+                            target: "config",
+                            "{name} → {}{}",
+                            log_value(name, v),
+                            if saved {
+                                ""
+                            } else {
+                                " (NOT SAVED - reverts on restart)"
+                            }
+                        );
+                        let _ = live;
+                        json!({"status": true, "saved": saved})
+                    }
                     Err(e) => json!({"status": false, "error": e}),
                 }
             }
@@ -1361,7 +1363,7 @@ fn credential_mutation_allowed(req: &nzbfast_http::Request) -> Result<(), String
     same_site_only(req)
 }
 
-/// The gate `mode=config`'s credential arms take: [`same_site_only`],
+/// The gate EVERY mutating `mode=config` arm takes: [`same_site_only`],
 /// plus the POST half for one narrow case it cannot see (18 Nov 2026
 /// sweep B105).
 ///
@@ -1371,12 +1373,15 @@ fn credential_mutation_allowed(req: &nzbfast_http::Request) -> Result<(), String
 /// gets none, and a no-cors `<img>` GET carries no `Origin` either. On
 /// such an install with NO key configured the request is authorised by
 /// nothing, so that `<img>` on any page the owner visits passed
-/// `same_site_only` and set a key or login only the attacker knew. A
-/// keyed install is not exposed (the page cannot supply the key, and a
-/// session needs its CSRF header), and a loopback URL is trustworthy so
-/// the browser labels it. So the refusal is exactly: GET, keyless, and
-/// a peer that is not loopback. The dashboard writes credentials by
-/// POST, and a script on another machine can do the same.
+/// `same_site_only` and set a key or login only the attacker knew - or,
+/// through the general setting arm, rewrote `script`, `out_dir`, `watch`
+/// or `feeds`, paused the queue with `set_pause`, or cancelled a pending
+/// finish action (`queue_finished_cancel`). A keyed install is not
+/// exposed (the page cannot supply the key, and a session needs its CSRF
+/// header), and a loopback URL is trustworthy so the browser labels it.
+/// So the refusal is exactly: GET, keyless, and a peer that is not
+/// loopback. The dashboard writes settings by POST, and a script on
+/// another machine can do the same.
 fn credential_write_allowed(d: &Daemon, req: &nzbfast_http::Request) -> Result<(), String> {
     let keyless = d.auth.apikey.lock_ok().is_none() && d.auth.nzbkey.lock_ok().is_none();
     // A same-host reverse proxy (nginx on the NAS forwarding to
@@ -1393,19 +1398,24 @@ fn credential_write_allowed(d: &Daemon, req: &nzbfast_http::Request) -> Result<(
             .remote_addr()
             .is_some_and(|a| a.ip().to_canonical().is_loopback());
     if req.method() != &nzbfast_http::Method::Post && keyless && !loopback {
-        return Err("POST required to change a credential from another machine".into());
+        return Err("POST required to change a setting from another machine".into());
     }
     same_site_only(req)
 }
 
 /// The same-site half of `credential_mutation_allowed`, on its own.
 ///
-/// `mode=config&name=apikey|nzbkey` writes the same two credentials as
-/// the mint routes, through the same `set_apikey`/`nzbkey` code, and had
-/// none of this - so on a keyless install an `<img src=".../api?mode=
-/// config&name=apikey&value=…">` on any page the user visited installed
-/// an attacker-chosen key and locked the owner out, with the attacker
-/// holding the only credential.
+/// Every mutating `mode=config` arm reaches this: the credential names
+/// (`mode=config&name=apikey|nzbkey|web_username|web_password`, which
+/// write the same credentials as the mint routes through the same
+/// `set_apikey`/`nzbkey` code), the two state-changing commands
+/// (`queue_finished_cancel`, `web_logout_all`) and every general setting
+/// written through `(Some(name), Some(v))` - `script`, `out_dir`,
+/// `watch`, `feeds`. None of them had any of this, so on a keyless
+/// install an `<img src=".../api?mode=config&name=apikey&value=…">` on
+/// any page the user visited installed an attacker-chosen key and locked
+/// the owner out, and the same tag with `name=script` could point the job
+/// tail at attacker code.
 ///
 /// It gets the same-site check but NOT the POST requirement, because
 /// unlike the mint routes this one has non-browser callers that have
@@ -1435,7 +1445,7 @@ pub fn same_site_only(req: &nzbfast_http::Request) -> Result<(), String> {
     if let Some(site) = &site
         && !matches!(site.as_str(), "same-origin" | "none")
     {
-        return Err("a key can only be created from nzbfast's own pages".into());
+        return Err("this action is only allowed from nzbfast's own pages".into());
     }
     // "same-origin" is the browser's own attestation that the page and
     // the URL it asked for share an origin - the very thing the Origin
@@ -1463,7 +1473,7 @@ pub fn same_site_only(req: &nzbfast_http::Request) -> Result<(), String> {
         };
         let asked = hv("Host").unwrap_or_default().to_ascii_lowercase();
         if host_of(&origin) != asked {
-            return Err("a key can only be created from nzbfast's own pages".into());
+            return Err("this action is only allowed from nzbfast's own pages".into());
         }
     }
     Ok(())
@@ -1612,6 +1622,249 @@ mod tests {
         *d.auth.apikey.lock().unwrap() = Some("k".to_string());
         let v = call(nzbfast_http::Method::Get, Some(lan), "web_logout_all");
         assert_eq!(v["status"], true, "keyed LAN GET: {v}");
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    /// The state every mutating `mode=config` name would change, read
+    /// straight off the daemon so a refusal can be proven to have written
+    /// NOTHING rather than merely answered politely.
+    fn general_config_state(d: &Arc<Daemon>) -> (String, String, String, usize, bool) {
+        (
+            crate::naming::out_dir(d).display().to_string(),
+            d.watch
+                .dir
+                .lock_ok()
+                .clone()
+                .unwrap_or_default()
+                .display()
+                .to_string(),
+            d.automation
+                .scripts
+                .lock_ok()
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>()
+                .join(","),
+            d.feeds.lock_ok().len(),
+            d.paused.load(Ordering::Relaxed),
+        )
+    }
+
+    /// A keyless daemon authorised every `mode=config` write, and the
+    /// general setting arm had no anti-drive-by gate at all. A page the
+    /// owner merely visits could therefore `<img
+    /// src="http://nas:6789/api?mode=config&name=script&value=/tmp/evil">`
+    /// and own the job tail, or rewrite `out_dir`/`watch`/`feeds`, pause
+    /// the queue, or cancel a pending finish action - over a plain GET the
+    /// gateway admits because nothing is configured to authenticate. The
+    /// single gate above closes all of them, and this pins that it does.
+    #[test]
+    fn a_cross_site_page_cannot_mutate_general_config_on_a_keyless_daemon() {
+        use std::str::FromStr;
+        let scratch = std::env::temp_dir().join(format!("nzbfast-csrf-cfg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&scratch);
+        std::fs::create_dir_all(&scratch).unwrap();
+        let d = test_daemon(&scratch);
+        let cfg_path = scratch.join("nzbfast.toml");
+        let ctx = ApiCtx {
+            cfg_path: &cfg_path,
+            host_hdr: "",
+            base: "",
+            ua_hdr: "",
+            bootstrap_apikey: false,
+            via_add_only: false,
+        };
+        *d.auth.apikey.lock_ok() = None;
+        *d.auth.nzbkey.lock_ok() = None;
+        let before = general_config_state(&d);
+
+        let call = |method: nzbfast_http::Method,
+                    peer: Option<std::net::SocketAddr>,
+                    hdrs: &[&str],
+                    name: &str,
+                    value: &str| {
+            let mut t = nzbfast_http::TestRequest::new().with_method(method);
+            if let Some(p) = peer {
+                t = t.with_remote_addr(p);
+            }
+            for h in hdrs {
+                t = t.with_header(nzbfast_http::Header::from_str(h).unwrap());
+            }
+            let mut req: nzbfast_http::Request = t.into();
+            let mut params = std::collections::HashMap::new();
+            params.insert("name".to_string(), name.to_string());
+            params.insert("value".to_string(), value.to_string());
+            m_config(&d, &mut req, &params, &ctx, &mut None).unwrap()
+        };
+
+        let lan: std::net::SocketAddr = "192.168.1.9:50000".parse().unwrap();
+        let attempts = [
+            ("script", "/tmp/evil.sh"),
+            ("out_dir", "/tmp/evil-out"),
+            ("watch", "/tmp/evil-watch"),
+            ("feeds", "http://evil.example/rss"),
+            ("set_pause", "30"),
+            ("queue_finished_cancel", "1"),
+        ];
+        for (name, value) in attempts {
+            // A browser-labelled cross-site GET (the `<img>` drive-by).
+            let v = call(
+                nzbfast_http::Method::Get,
+                None,
+                &["Sec-Fetch-Site: cross-site", "Origin: http://evil.example"],
+                name,
+                value,
+            );
+            assert_eq!(v["status"], false, "cross-site GET {name}: {v}");
+            // A plain-http LAN GET: the browser sends no `Sec-Fetch-*` at
+            // all, so only the POST/keyless rule can refuse it.
+            let v = call(nzbfast_http::Method::Get, Some(lan), &[], name, value);
+            assert_eq!(v["status"], false, "keyless LAN GET {name}: {v}");
+            // The same request through a same-host reverse proxy: the peer
+            // is loopback but the forwarding header says it was not local.
+            let v = call(
+                nzbfast_http::Method::Get,
+                None,
+                &["X-Forwarded-For: 203.0.113.7"],
+                name,
+                value,
+            );
+            assert_eq!(v["status"], false, "proxied loopback GET {name}: {v}");
+            assert_eq!(
+                general_config_state(&d),
+                before,
+                "a refused {name} write mutated daemon state"
+            );
+        }
+
+        // A cross-site FORM can still POST, so the same-site half must
+        // catch it even though the keyless LAN rule would not.
+        for (name, value) in [("script", "/tmp/evil.sh"), ("set_pause", "30")] {
+            let v = call(
+                nzbfast_http::Method::Post,
+                None,
+                &[
+                    "Sec-Fetch-Site: cross-site",
+                    "Origin: http://evil.example",
+                    "Host: 127.0.0.1:6789",
+                ],
+                name,
+                value,
+            );
+            assert_eq!(v["status"], false, "cross-site POST {name}: {v}");
+            assert_eq!(
+                general_config_state(&d),
+                before,
+                "a refused cross-site POST {name} mutated daemon state"
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    /// The controls for the gate above: the callers that must keep
+    /// working. curl/the *arr clients send no `Sec-Fetch-*`/`Origin`, the
+    /// first-run and loopback flows use GET, and the dashboard reaches a
+    /// LAN daemon by POST. None of them is a cross-site browser request,
+    /// so all of them still write.
+    #[test]
+    fn keyless_non_browser_config_writes_still_work() {
+        use std::str::FromStr;
+        let scratch =
+            std::env::temp_dir().join(format!("nzbfast-csrf-cfg-ok-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&scratch);
+        std::fs::create_dir_all(&scratch).unwrap();
+        let d = test_daemon(&scratch);
+        let cfg_path = scratch.join("nzbfast.toml");
+        let ctx = ApiCtx {
+            cfg_path: &cfg_path,
+            host_hdr: "",
+            base: "",
+            ua_hdr: "",
+            bootstrap_apikey: false,
+            via_add_only: false,
+        };
+        *d.auth.apikey.lock_ok() = None;
+        *d.auth.nzbkey.lock_ok() = None;
+        let call = |method: nzbfast_http::Method,
+                    peer: Option<std::net::SocketAddr>,
+                    hdrs: &[&str],
+                    name: &str,
+                    value: &str| {
+            let mut t = nzbfast_http::TestRequest::new().with_method(method);
+            if let Some(p) = peer {
+                t = t.with_remote_addr(p);
+            }
+            for h in hdrs {
+                t = t.with_header(nzbfast_http::Header::from_str(h).unwrap());
+            }
+            let mut req: nzbfast_http::Request = t.into();
+            let mut params = std::collections::HashMap::new();
+            params.insert("name".to_string(), name.to_string());
+            params.insert("value".to_string(), value.to_string());
+            m_config(&d, &mut req, &params, &ctx, &mut None).unwrap()
+        };
+
+        // Loopback non-browser GET: a safe general setting.
+        let v = call(nzbfast_http::Method::Get, None, &[], "script", "cleanup.sh");
+        assert_eq!(v["status"], true, "loopback GET script: {v}");
+        // The Cancel button has no stored value, but it is still a
+        // mutating command and must answer.
+        let v = call(
+            nzbfast_http::Method::Get,
+            None,
+            &[],
+            "queue_finished_cancel",
+            "1",
+        );
+        assert_eq!(v["status"], true, "loopback GET cancel: {v}");
+
+        let lan: std::net::SocketAddr = "192.168.1.9:50000".parse().unwrap();
+        // A LAN POST with a matching Origin/Host and one with no Origin:
+        // the dashboard and a script on another machine respectively.
+        let v = call(
+            nzbfast_http::Method::Post,
+            Some(lan),
+            &["Host: 192.168.1.9:6789", "Origin: http://192.168.1.9:6789"],
+            "set_pause",
+            "0",
+        );
+        assert_eq!(v["status"], true, "LAN POST with Origin: {v}");
+        let v = call(nzbfast_http::Method::Post, Some(lan), &[], "set_pause", "0");
+        assert_eq!(v["status"], true, "LAN POST without Origin: {v}");
+        // Our own page. A plain-http LAN browser sends no
+        // `Sec-Fetch-*` (which is why the keyless POST rule exists), but
+        // when the label IS present it is unforgeable by another page;
+        // loopback is where that state actually occurs.
+        let v = call(
+            nzbfast_http::Method::Get,
+            None,
+            &["Sec-Fetch-Site: same-origin"],
+            "set_pause",
+            "0",
+        );
+        assert_eq!(v["status"], true, "same-origin GET: {v}");
+        let v = call(
+            nzbfast_http::Method::Post,
+            Some(lan),
+            &["Sec-Fetch-Site: same-origin"],
+            "set_pause",
+            "0",
+        );
+        assert_eq!(v["status"], true, "same-origin POST: {v}");
+
+        // A keyed install was never exposed - a page cannot supply the
+        // key - so its plain GET contract is untouched too.
+        *d.auth.apikey.lock_ok() = Some("k".to_string());
+        let v = call(
+            nzbfast_http::Method::Get,
+            Some(lan),
+            &[],
+            "script",
+            "chosen.sh",
+        );
+        assert_eq!(v["status"], true, "keyed LAN GET: {v}");
+
         let _ = std::fs::remove_dir_all(&scratch);
     }
 

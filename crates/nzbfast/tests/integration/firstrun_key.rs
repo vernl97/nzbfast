@@ -201,6 +201,76 @@ fn a_cross_site_page_cannot_install_an_api_key() {
     assert!(rejected(&now), "the legitimate set did not take: {now}");
 }
 
+/// A keyless daemon must not let a page the user merely VISITED rewrite a
+/// general setting either.
+///
+/// `mode=config&name=apikey` was gated, but every other mutating arm was
+/// not: on a keyless install (`NZBFAST_OPEN=1`, or one predating first-run
+/// minting) an `<img src="http://nas.local:6789/api?mode=config&name=
+/// script&value=/tmp/evil">` on any page the owner visits could point the
+/// post-processing tail at attacker code, and the same tag could rewrite
+/// `out_dir`, `watch` or `feeds`, pause the queue with `set_pause`, or
+/// cancel a pending finish action. Every one of them now takes the same
+/// gate. A non-browser loopback GET is still allowed.
+#[test]
+fn a_cross_site_page_cannot_mutate_general_config_on_a_keyless_daemon() {
+    let dir = scratch("csrf-general-config");
+    std::fs::write(dir.join("settings.json"), "{}").unwrap(); // keyless install
+    let r = serve(&dir, &[]);
+
+    let cfg = || -> serde_json::Value {
+        let body = http(r.port, "/api?mode=get_config&output=json");
+        serde_json::from_str(&body).unwrap_or_else(|e| panic!("bad get_config JSON: {e}\n{body}"))
+    };
+    let before = cfg();
+
+    let drive_bys = [
+        ("script", "/tmp/evil.sh"),
+        ("out_dir", "/tmp/evil-out"),
+        ("watch", "/tmp/evil-watch"),
+        ("feeds", "http://evil.example/rss"),
+        ("set_pause", "30"),
+        ("queue_finished_cancel", "1"),
+    ];
+    for (name, value) in drive_bys {
+        let body = http_cross_site(
+            r.port,
+            &format!("/api?mode=config&name={name}&value={value}&output=json"),
+        );
+        assert!(
+            !body.contains("\"status\": true") && !body.contains("\"status\":true"),
+            "a cross-site page mutated {name}: {body}"
+        );
+    }
+
+    // ...and the daemon really is unchanged, rather than merely having
+    // answered unhelpfully.
+    let after = cfg();
+    for name in ["script", "out_dir", "watch", "feeds"] {
+        assert_eq!(
+            after["config"]["nzbfast"][name], before["config"]["nzbfast"][name],
+            "a cross-site page changed {name}: {after}"
+        );
+    }
+    let queue: serde_json::Value =
+        serde_json::from_str(&http(r.port, "/api?mode=queue&output=json")).unwrap();
+    assert_eq!(
+        queue["queue"]["paused"], false,
+        "the queue was paused: {queue}"
+    );
+
+    // The same write from a non-browser caller (no Sec-Fetch-*, no
+    // Origin) is untouched.
+    let ok = http(
+        r.port,
+        "/api?mode=config&name=script&value=chosen.sh&output=json",
+    );
+    assert!(
+        ok.contains("\"status\": true") || ok.contains("\"status\":true"),
+        "a loopback script set was rejected: {ok}"
+    );
+}
+
 /// Run the daemon expecting it to REFUSE to start, bounded by a timeout.
 ///
 /// `Command::output()` is wrong for this: it waits for exit, so against

@@ -926,7 +926,7 @@ export function finishNotice(fa){
 
 export async function cancelFinish(btn){
   if(btn) btn.disabled = true;
-  const j = await api('config','&name=queue_finished_cancel&value=1');
+  const j = await api('config','&name=queue_finished_cancel&value=1', undefined, true);
   // Hide it here rather than waiting for the next poll: the user pressed
   // stop and a banner still counting down for another second reads as the
   // button not having worked.
@@ -1463,14 +1463,14 @@ export async function setLimit(v){
     // the governor had already changed under it. Setting the ceiling
     // while auto is still on is safe - `set_speedlimit` only moves the
     // ceiling, and `auto_speed=0` below is what makes the rate follow it.
-    const r=await api('config','&name=speedlimit&value='+encodeURIComponent(typed.trim()));
+    const r=await api('config','&name=speedlimit&value='+encodeURIComponent(typed.trim()), undefined, true);
     // tErr, not the raw phrase: this was the one site already testing the
     // status, and it printed the daemon's English straight at the reader.
     if(!r||!r.status){ toast(tErr(r&&r.error)||t('hdr.limit.bad','Could not set that limit.'), true); tick(); return; }
-    reportRefusal(await api('config','&name=auto_speed&value=0'));
+    reportRefusal(await api('config','&name=auto_speed&value=0', undefined, true));
     tick(); return;
   }
-  if(v==='auto') reportRefusal(await api('config','&name=auto_speed&value=1'));
+  if(v==='auto') reportRefusal(await api('config','&name=auto_speed&value=1', undefined, true));
   else{
     // "pct:25" is this page's marker for the daemon's OWN percentage
     // convention: a bare number of 100 or less means percent of the
@@ -1481,8 +1481,8 @@ export async function setLimit(v){
     // Same order as the custom branch above and for the same reason: a
     // bare percentage is REFUSED when no line speed is configured, and
     // being refused must not leave automatic control switched off.
-    if(!reportRefusal(await api('config','&name=speedlimit&value='+(String(v).startsWith('pct:')?String(v).slice(4):v)))){ tick(); return; }
-    reportRefusal(await api('config','&name=auto_speed&value=0'));
+    if(!reportRefusal(await api('config','&name=speedlimit&value='+(String(v).startsWith('pct:')?String(v).slice(4):v), undefined, true))){ tick(); return; }
+    reportRefusal(await api('config','&name=auto_speed&value=0', undefined, true));
   }
   tick();
 }

@@ -998,7 +998,10 @@ export async function setCfg(name, value){
   // targets, smart folders, the per-category maps) grows past the 8 KB
   // request line long before it grows past anything else - around 25
   // watched shows - and the daemon then correctly answers 414. Send those
-  // in a POST body instead. GET stays the path for everything small...
+  // in a POST body instead. Short non-secret writes still put the value in
+  // query params, but now ride POST too: on a keyless LAN or proxied
+  // install `mode=config` requires POST, which is what blocks a plain-HTTP
+  // cross-site <img> CSRF from writing settings...
   //
   // ...EXCEPT a secret, which goes in a body whatever its length. Keys
   // are short, so the length rule was exactly backwards for them: the
@@ -1009,7 +1012,7 @@ export async function setCfg(name, value){
   // URL credential would be no fix at all).
   const j = (value.length > 1500 || SECRET_CFG.has(name))
     ? await apiPost('config', {name, value}, auth)
-    : await api('config',`&name=${encodeURIComponent(name)}&value=${encodeURIComponent(value)}`, auth);
+    : await api('config',`&name=${encodeURIComponent(name)}&value=${encodeURIComponent(value)}`, auth, true);
   if(!j.status){ toast(`${name}: ${tErr(j.error)||t('err.rejected','rejected')}`, true); if(!BATCH) loadSettings(); return false; }
   // Strict === false: a daemon too old to report durability says nothing,
   // and must keep the old behaviour rather than warn on every save.
