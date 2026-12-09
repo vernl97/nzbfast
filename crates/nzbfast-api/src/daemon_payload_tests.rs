@@ -46,6 +46,12 @@ mod job_rate_tests;
 #[path = "daemon_payload_tests/queue_window_tests.rs"]
 mod queue_window_tests;
 
+// The queue payload's lock lifetime: the queue snapshot is released
+// before the per-job walk and the speed/rate reads. A lock-placement
+// oracle in the same style as `durability_tests`' idle-latch route test.
+#[path = "daemon_payload_tests/queue_lock_tests.rs"]
+mod queue_lock_tests;
+
 // Queue durability and the locks around it: the §158 item 7 crash
 // window, the queue-lock hold, the idle-scan CAS window and the
 // wind-down. Moved out under the size gate (TODO 106); the three

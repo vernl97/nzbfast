@@ -101,7 +101,9 @@ impl Daemon {
         // be a new lock edge (see `sidecar_owner`).
         let sidecar = self.sidecar_owner().map(|(id, _)| id);
         let mut out: Vec<String> = Vec::new();
-        for j in self.queue.lock_ok().iter() {
+        // Membership snapshot, then records: the queue guard is gone
+        // before any job is locked (see the lock order on `Daemon`).
+        for j in self.queue_snapshot().iter() {
             let g = j.lock_ok();
             if g.tombstone || !runs_through_queue_pause(&g) {
                 continue;

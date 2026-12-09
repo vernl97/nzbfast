@@ -41,6 +41,14 @@ pub struct WhyVerdict {
     pub total_secs: u64,
 }
 
+/// One download's record, guarded whole by an `Arc<Mutex<Job>>`.
+///
+/// The record is deliberately coarse: a row reads one consistent state,
+/// and a multi-field transition takes the guard once. The price is that
+/// it must be locked in the daemon's hierarchy - after a queue or history
+/// snapshot, never before one. See the lock-order section on
+/// [`crate::daemon::Daemon`]. Fields are not individually locked; a
+/// getter that runs under this guard must not take a store lock.
 pub struct Job {
     pub nzo_id: String,
     pub name: String,

@@ -32,7 +32,6 @@ nzbkit = { path = "../nzbkit", default-features = false, features = ["rar"] }
 nzbfast-core = { path = "../nzbfast-core" }
 nzbfast-unpack = { path = "../nzbfast-unpack" }
 nzbfast-meta = { path = "../nzbfast-meta" }
-nzbfast-engine = { path = "../nzbfast-engine" }
 # The layer every handler reads and writes: `Daemon`, its queue and
 # history stores, its settings and its persistence.
 nzbfast-daemon = { path = "../nzbfast-daemon" }

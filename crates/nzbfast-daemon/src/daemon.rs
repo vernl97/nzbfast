@@ -213,6 +213,51 @@ pub struct LadderLive {
     pub done: bool,
 }
 
+/// The daemon's shared state.
+///
+/// # Lock order
+///
+/// Almost every field is its own `Mutex`/`RwLock`, and a [`Job`] is one
+/// coarse record behind `Arc<Mutex<Job>>`. That stays deadlock-free only
+/// because every path takes them in the order below. This is the one
+/// hierarchy: when adding a lock, decide which tier it belongs to, and
+/// never take a lock from an earlier tier while holding one from a later
+/// tier.
+///
+/// 1. **Durable-write serializer** - [`Daemon::hold_queue_writes`] (the
+///    static IO lock). Outermost whenever a path writes the queue store.
+/// 2. **Cross-store bookkeeping** - `hist_owed`. It may take the store
+///    locks below it to decide what is in transit; neither store may take
+///    it.
+/// 3. **Store membership** - `queue`, then `history`, then `queue_pub`.
+///    These are SNAPSHOT locks: clone the `Arc<Mutex<Job>>` handles (use
+///    [`Daemon::queue_snapshot`]) or read a scalar, then release. A
+///    serializer must not hold one across a `Job` lock, a speed/rate/
+///    chart read, or the row walk; issue #38 is that hold. Paths that
+///    take a leaf under `queue` say so at the leaf.
+/// 4. **One job record** - `Arc<Mutex<Job>>`. A queue or history lock is
+///    taken before the record, never after: a job-then-queue edge is the
+///    inversion this tree deadlocks on (the spare snapshot in
+///    `history.rs` is the fix for one such edge). Prefer a tier-3
+///    snapshot released before taking this tier.
+/// 5. **State leaves** - the speed / rate / chart locks and the rest of
+///    the daemon's small state: `speed_win`, `job_win`, `active_dl`,
+///    `drain_dl`, `link_peak`, `hub.*`, `cat_meta`, `automation.*`,
+///    `watch.*`, `undo.*`, `sched.*`, `pause.*`, the index family, ...
+///    A leaf never takes a lock from tiers 1-4. It MAY be taken under a
+///    store or record lock where its own field doc says so (the enqueue
+///    ring and webhook are leaves under `queue`), but the speed/rate/
+///    chart family is sampled BEFORE the queue snapshot by every API
+///    serializer so a poll never nests it under a store lock.
+///    Tie-breaks inside this tier, where one path holds two of them:
+///    * `job_win` -> `active_dl` -> `drain_dl` ([`Daemon::job_rates`]);
+///    * `speed_win` -> `drain_dl` ([`Daemon::current_speed_bps`]);
+///    * `index` -> `instant_kicks` / `instant_hint` (`daemon_index`);
+///    * sources -> items -> health (`listsrc`).
+///
+/// `sabcompat::queue_json` is the worked example: sample every tier-5
+/// value first, take a tier-3 [`Daemon::queue_snapshot`] and drop the
+/// guard, then build the rows with one tier-4 guard at a time.
 pub struct Daemon {
     /// Streaming handle into the active download (M11).
     // `pub(crate)`, not `pub`: `StreamHub` is a `pub(crate)` type, so a
@@ -2393,6 +2438,19 @@ impl Daemon {
             )
             .ok()
             .map(|_| BenchRun(&self.bench.running))
+    }
+
+    /// The queue's current membership, cloned out under the queue lock
+    /// and returned with that guard released.
+    ///
+    /// This is the sanctioned read for any operation that then needs to
+    /// lock records or sample rate/chart state: per-job work happens
+    /// after the queue guard is gone, in the tier order documented on
+    /// [`Daemon`]. A row removed after the snapshot stays in the returned
+    /// slice (its `Arc` keeps it alive) and renders once at the state its
+    /// own lock shows - the same one-poll lag `queue_rows` accepts.
+    pub fn queue_snapshot(&self) -> Vec<Arc<Mutex<Job>>> {
+        self.queue.lock_ok().iter().cloned().collect()
     }
 
     /// The queued job with this id, cloned out so the caller works

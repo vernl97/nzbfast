@@ -575,7 +575,8 @@ fn queue_notices(d: &Daemon) -> QueueNotices {
 /// Pairing one row with a fresh read of any of them is the bug that shipped
 /// the finishing job's ~98% bar onto the next job's row. Handing every row
 /// the same values makes "one instant" true by construction, because
-/// nothing downstream is able to re-read.
+/// nothing downstream is able to re-read. Sampled BEFORE the queue
+/// snapshot, so none of these leaves is taken under the queue lock.
 struct SlotCtx {
     /// The running job's live archive shape (owner, tag), straight off its
     /// extractor; the latched `archive_shape` answers for every other row.
@@ -1228,8 +1229,8 @@ use editqueue_delete::group_delete;
 pub fn queue_json(d: &Daemon, params: &std::collections::HashMap<String, String>) -> Value {
     // Everything read BEFORE the queue lock: see prelock_reads. The
     // destructure keeps every downstream read on the inline names. This
-    // call must stay ABOVE `let q` - that ordering is the issue #38
-    // deadlock, not a style note.
+    // call must stay ABOVE the queue snapshot - that ordering is the
+    // issue #38 deadlock, not a style note.
     let PreLock {
         live_shape,
         pw_wanted,
@@ -1252,14 +1253,16 @@ pub fn queue_json(d: &Daemon, params: &std::collections::HashMap<String, String>
         outages,
         pause_cost,
     } = prelock_reads(d);
-    // BEFORE the queue lock below, which is held across the whole body:
-    // this takes the queue lock itself, and a second acquisition on this
-    // thread would deadlock the poll.
+    // BEFORE the queue snapshot below, which takes the queue lock itself:
+    // a second acquisition on this thread would deadlock the poll.
     let pause_exempt = d.pause_exempt();
-    let q = d.queue.lock_ok();
     // Live speed over a ~5 s rolling window (see current_speed_bps): a
     // whole-job average hid stalls; idle or a fresh window reports 0,
     // never `bytes / ~zero elapsed`.
+    //
+    // This and the two reads below are tier-5 state (see the lock order on
+    // `Daemon`), deliberately sampled BEFORE the queue snapshot: the queue
+    // payload must not hold `d.queue` across speed/rate/chart locks.
     let speed_bps = d.current_speed_bps();
     // ...and each job on the wire at its own rate, for the rows. The
     // header's `speed` / `timeleft` stay on the whole line above: the
@@ -1323,6 +1326,17 @@ pub fn queue_json(d: &Daemon, params: &std::collections::HashMap<String, String>
     // building it changes nothing about WHEN anything was sampled;
     // `free_now` and `speed_bps` are Copy and the header still reads them
     // (`speed_bps` is not in the ctx at all: the rows take `job_rates`).
+    // The row's script ladder, snapshotted into owned strings BEFORE the
+    // struct literal: two temporaries in one initializer would keep the
+    // first guard alive while the second was taken.
+    let cat_scripts = d
+        .cat_meta
+        .lock_ok()
+        .iter()
+        .filter(|(_, m)| !m.script.is_empty())
+        .map(|(name, m)| (name.clone(), m.script.clone()))
+        .collect();
+    let global_script = d.automation.scripts.lock_ok().clone();
     let ctx = SlotCtx {
         live_shape,
         pw_wanted,
@@ -1340,19 +1354,21 @@ pub fn queue_json(d: &Daemon, params: &std::collections::HashMap<String, String>
         stall,
         pool_view,
         outages,
-        cat_scripts: d
-            .cat_meta
-            .lock_ok()
-            .iter()
-            .filter(|(_, m)| !m.script.is_empty())
-            .map(|(name, m)| (name.clone(), m.script.clone()))
-            .collect(),
-        global_script: d.automation.scripts.lock_ok().clone(),
+        cat_scripts,
+        global_script,
         pause_cost,
     };
+    // Membership snapshot, taken once and released before a single row is
+    // built. The walk locks each job and reads the rate/chart state above
+    // with no queue guard alive: see the lock order on `Daemon` and the
+    // issue #38 hold this replaces.
+    let queue = d.queue_snapshot();
+    // Everything in the queue, before the caller's category / nzo_ids
+    // filter - SAB's `noofslots_total` beside the filtered `noofslots`.
+    let total_slots = queue.len();
     let walk = queue_walk(
         d,
-        &q,
+        &queue,
         &ctx,
         &QueueView {
             cat_filter,
@@ -1370,9 +1386,6 @@ pub fn queue_json(d: &Daemon, params: &std::collections::HashMap<String, String>
         runnable_bytes,
         need_bytes,
     } = walk;
-    // Everything in the queue, before the caller's category / nzo_ids
-    // filter - SAB's `noofslots_total` beside the filtered `noofslots`.
-    let total_slots = q.len();
     // SAB's percentage-of-line-speed cap, as a string beside the
     // absolute one. "0" when nothing is capped, or when the line speed
     // is unknown and a percentage of it would mean nothing.

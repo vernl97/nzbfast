@@ -519,8 +519,12 @@ impl Daemon {
     /// queue lock. Empty on the overwhelmingly common install, where
     /// nothing is held at all.
     pub fn alt_held_spares(&self) -> Vec<HeldSpare> {
-        self.queue
-            .lock_ok()
+        // Snapshot the membership and drop the queue lock before any job
+        // record is taken: holding queue across a job lock is the
+        // inversion this tree deadlocks on (see the lock order on
+        // `Daemon`). The row set is one instant; a row leaving just after
+        // is simply absent from this payload.
+        self.queue_snapshot()
             .iter()
             .filter_map(|j| {
                 let g = j.lock_ok();

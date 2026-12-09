@@ -262,7 +262,7 @@ impl Daemon {
         // save between the two reads saw it in neither and published a
         // tombstone over its only durable row (13 Oct 2026 sweep, F2).
         let mut owed_guard = self.hist_owed.lock_ok();
-        let snapshot: Vec<Arc<Mutex<Job>>> = self.queue.lock_ok().iter().cloned().collect();
+        let snapshot = self.queue_snapshot();
         // ...plus the terminal records the history store has refused,
         // which this store carries until history takes them (see
         // `Daemon::hist_owed`). AFTER the live rows, and in nzo_id order

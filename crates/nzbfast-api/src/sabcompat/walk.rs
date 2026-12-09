@@ -42,14 +42,17 @@ pub(super) struct QueueWalk {
     pub(super) need_bytes: u64,
 }
 
-/// The queue walk. Split out of `queue_json` for the size gate (TODO
-/// 106) with the reads it owns, `active_left` among them: `q` is the
-/// contents of the caller's queue guard, so everything in here still
-/// happens under that one lock, which is the whole point of several of
-/// the comments inside it.
+/// The queue walk over a MEMBERSHIP SNAPSHOT.
+///
+/// `q` is the caller's [`Daemon::queue_snapshot`], not a queue guard: no
+/// queue lock is held anywhere in here. Each row's `Arc` keeps the record
+/// alive, so a row removed after the snapshot renders once at the state
+/// its own lock shows - the same one-poll lag `queue_rows` accepts. That
+/// is what lets `slot_json` run outside the queue lock (see the lock
+/// order on `Daemon`).
 pub(super) fn queue_walk(
     d: &Daemon,
-    q: &std::collections::VecDeque<Arc<Mutex<Job>>>,
+    q: &[Arc<Mutex<Job>>],
     ctx: &SlotCtx,
     view: &QueueView<'_>,
 ) -> QueueWalk {

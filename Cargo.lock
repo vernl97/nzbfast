@@ -1533,7 +1533,6 @@ dependencies = [
  "notify",
  "nzbfast-core",
  "nzbfast-daemon",
- "nzbfast-engine",
  "nzbfast-http",
  "nzbfast-meta",
  "nzbfast-unpack",
