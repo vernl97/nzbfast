@@ -22,10 +22,16 @@ pub const AUTH_FAIL_THRESHOLD: u32 = 10;
 pub(super) const AUTH_FAIL_WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
 /// Ceiling on tracked addresses, so the map itself cannot be the attack.
 pub const AUTH_FAIL_MAX_TRACKED: usize = 4096;
+/// Wrong credentials from ALL addresses inside `AUTH_FAIL_WINDOW` before
+/// the refusal goes global. This is the fallback that still counts a peer
+/// with no reported address and a spray that outruns the per-IP table;
+/// like the per-IP threshold it only labels the refusal, it never refuses
+/// a correct credential or locks an owner out.
+pub const AUTH_FAIL_GLOBAL_THRESHOLD: u32 = 100;
 
 impl Daemon {
-    /// Record a rejected credential and report whether this address has
-    /// had enough.
+    /// Record a rejected credential and report whether either this address
+    /// or the global fallback has had enough.
     ///
     /// **IT LABELS A REFUSAL; IT DOES NOT PREVENT AN ATTEMPT.** Every
     /// caller consults this AFTER the credential has already been
@@ -51,36 +57,93 @@ impl Daemon {
     /// dashboard. Refusing immediately costs an attacker the same round trip
     /// and costs us nothing.
     ///
-    /// Returns false (allow) when the address is unknown or the table is
-    /// full: failing open on *accounting* is fine, the key check itself still
-    /// has to pass.
+    /// An unknown address or full table still fails open on the PER-IP
+    /// accounting, but the global fallback can label the refusal once its
+    /// independent threshold is reached. The key check itself always has to
+    /// pass.
     pub fn note_auth_failure(&self, addr: Option<std::net::IpAddr>, what: &str) -> bool {
-        note_auth_failure_in(&self.auth.auth_fails, addr, what)
+        note_auth_failure_with_global_in(
+            &self.auth.auth_fails,
+            &self.auth.auth_fails_global,
+            addr,
+            what,
+        )
     }
 }
 
 /// The accounting itself, split out from `Daemon` so it can be tested
 /// without standing up a whole daemon.
+///
+/// This is the per-IP-only entry point, kept for existing callers and
+/// tests. A fresh local global counter means no global refusal can ever
+/// be reached from here; the daemon uses
+/// [`note_auth_failure_with_global_in`] and its shared counter.
 pub fn note_auth_failure_in(
     table: &Mutex<std::collections::HashMap<std::net::IpAddr, (u32, Instant)>>,
     addr: Option<std::net::IpAddr>,
     what: &str,
 ) -> bool {
-    {
-        let Some(ip) = addr else { return false };
-        let now = Instant::now();
+    let global = Mutex::new((0, Instant::now()));
+    note_auth_failure_at(table, &global, addr, what, Instant::now())
+}
+
+/// The shared global counter is the hole in [`note_auth_failure_in`]: a
+/// spray from many addresses, a full per-IP table, or a transport that
+/// reports no address at all must still be counted somewhere.
+pub fn note_auth_failure_with_global_in(
+    table: &Mutex<std::collections::HashMap<std::net::IpAddr, (u32, Instant)>>,
+    global: &Mutex<(u32, Instant)>,
+    addr: Option<std::net::IpAddr>,
+    what: &str,
+) -> bool {
+    note_auth_failure_at(table, global, addr, what, Instant::now())
+}
+
+/// The accounting with an injectable clock, so window reset can be tested
+/// without a 60-second sleep.
+fn note_auth_failure_at(
+    table: &Mutex<std::collections::HashMap<std::net::IpAddr, (u32, Instant)>>,
+    global: &Mutex<(u32, Instant)>,
+    addr: Option<std::net::IpAddr>,
+    what: &str,
+    now: Instant,
+) -> bool {
+    // Global accounting happens FIRST and for every rejected credential.
+    // Returning early on `addr == None` or on a full per-IP table would
+    // let exactly the attacks this fallback exists for go uncounted.
+    let global_blocked = {
+        let mut g = global.lock_ok();
+        if now.duration_since(g.1) >= AUTH_FAIL_WINDOW {
+            *g = (0, now);
+        }
+        g.0 = g.0.saturating_add(1);
+        let count = g.0;
+        if count == AUTH_FAIL_GLOBAL_THRESHOLD {
+            warn!(
+                target: "auth",
+                "{count} rejected keys across all peers in under {}s - applying the global refusal",
+                AUTH_FAIL_WINDOW.as_secs()
+            );
+        }
+        count >= AUTH_FAIL_GLOBAL_THRESHOLD
+    };
+
+    let per_ip_blocked = {
+        let Some(ip) = addr else {
+            return global_blocked;
+        };
         let mut fails = table.lock_ok();
         if fails.len() >= AUTH_FAIL_MAX_TRACKED {
             fails.retain(|_, (_, seen)| now.duration_since(*seen) < AUTH_FAIL_WINDOW);
             if fails.len() >= AUTH_FAIL_MAX_TRACKED {
-                return false;
+                return global_blocked;
             }
         }
         let entry = fails.entry(ip).or_insert((0, now));
         if now.duration_since(entry.1) >= AUTH_FAIL_WINDOW {
             *entry = (0, now);
         }
-        entry.0 += 1;
+        entry.0 = entry.0.saturating_add(1);
         let count = entry.0;
         // Log the first, then only on crossing, so a flood cannot be used to
         // fill the disk through the log.
@@ -95,7 +158,9 @@ pub fn note_auth_failure_in(
             );
         }
         count >= AUTH_FAIL_THRESHOLD
-    }
+    };
+
+    global_blocked || per_ip_blocked
 }
 
 /// The client address of a request, when the transport knows one.

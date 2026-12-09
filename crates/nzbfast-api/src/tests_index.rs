@@ -1443,6 +1443,106 @@ fn the_auth_failure_table_is_bounded() {
     );
 }
 
+/// A distributed spray never repeats an address, so the per-IP threshold
+/// alone would never fire. The global fallback must count the same
+/// rejections and refuse once the total crosses its own threshold.
+#[test]
+fn global_auth_failure_threshold_is_reached_across_distinct_addresses() {
+    let table = super::Mutex::new(std::collections::HashMap::new());
+    let global = super::Mutex::new((0, std::time::Instant::now()));
+    let threshold = super::AUTH_FAIL_GLOBAL_THRESHOLD as usize;
+    let note = |attempt: usize| {
+        let ip = std::net::IpAddr::from(((attempt as u32) + 0x0a00_0000).to_be_bytes());
+        super::note_auth_failure_with_global_in(&table, &global, Some(ip), "spray")
+    };
+
+    for attempt in 1..threshold {
+        assert!(
+            !note(attempt),
+            "global attempt {attempt} should still be labelled as allowed"
+        );
+    }
+    assert!(
+        note(threshold),
+        "the global threshold attempt must be refused across distinct addresses"
+    );
+}
+
+/// A transport that reports no peer address cannot be tracked per-IP, but
+/// its rejected credentials must still feed the global fallback.
+#[test]
+fn global_auth_failure_counts_a_peer_with_no_address() {
+    let table = super::Mutex::new(std::collections::HashMap::new());
+    let global = super::Mutex::new((0, std::time::Instant::now()));
+    let note = || super::note_auth_failure_with_global_in(&table, &global, None, "no peer");
+
+    for attempt in 1..super::AUTH_FAIL_GLOBAL_THRESHOLD {
+        assert!(
+            !note(),
+            "nameless attempt {attempt} should still be allowed"
+        );
+    }
+    assert!(
+        note(),
+        "the global threshold attempt must be refused for a nameless peer"
+    );
+}
+
+/// When the per-IP table is full it stops tracking (that is deliberate),
+/// but that must not also stop the global fallback from counting - the
+/// failure was still a rejected credential.
+#[test]
+fn a_full_auth_failure_table_cannot_fail_open_past_the_global_fallback() {
+    let table = super::Mutex::new(std::collections::HashMap::new());
+    let now = std::time::Instant::now();
+    {
+        let mut fails = table.lock().unwrap();
+        for i in 0..super::AUTH_FAIL_MAX_TRACKED {
+            let ip = std::net::IpAddr::from(((i as u32) + 0x0100_0000).to_be_bytes());
+            fails.insert(ip, (1, now));
+        }
+    }
+    let global = super::Mutex::new((super::AUTH_FAIL_GLOBAL_THRESHOLD - 1, now));
+    let fresh = std::net::IpAddr::from([192, 0, 2, 1]);
+
+    assert!(
+        super::note_auth_failure_with_global_in(&table, &global, Some(fresh), "spray"),
+        "a full per-IP table must not bypass the global refusal"
+    );
+    assert!(
+        table.lock().unwrap().len() <= super::AUTH_FAIL_MAX_TRACKED,
+        "the table grew past its ceiling"
+    );
+}
+
+/// The global counter uses the same fixed window as the per-IP one, so a
+/// quiet period wipes it rather than leaving a permanent refusal. The
+/// clock is seeded into the past, so this needs no sleep.
+#[test]
+fn the_global_auth_failure_window_resets_when_quiet() {
+    let table = super::Mutex::new(std::collections::HashMap::new());
+    let stale = std::time::Instant::now() - std::time::Duration::from_secs(61);
+    let global = super::Mutex::new((super::AUTH_FAIL_GLOBAL_THRESHOLD - 1, stale));
+    let note = || super::note_auth_failure_with_global_in(&table, &global, None, "quiet");
+
+    // One failure after the window starts a new window at 1, not at threshold.
+    assert!(
+        !note(),
+        "the stale window must not count toward the new one"
+    );
+    assert_eq!(global.lock().unwrap().0, 1);
+    for _ in 1..(super::AUTH_FAIL_GLOBAL_THRESHOLD - 1) {
+        assert!(
+            !note(),
+            "the fresh window should still be below the threshold"
+        );
+    }
+    assert!(
+        note(),
+        "the threshold is measured again from the new window"
+    );
+}
+
 #[cfg(feature = "indexer")]
 #[test]
 fn image_sniff_accepts_real_formats_only() {

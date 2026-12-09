@@ -3,6 +3,8 @@
 
 use std::io::{self, Read};
 use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
@@ -16,6 +18,31 @@ use crate::types::ServerLimits;
 /// Chunks in flight between a socket and its blocking side.
 const CHANNEL_DEPTH: usize = 4;
 
+/// A per-request ceiling on how long a streamed body may take in total.
+///
+/// Shared between the [`Request`](crate::Request) and its [`WireBody`] so a
+/// handler can tighten the limit before the first read; the pump then sees it.
+/// Zero means "no override", leaving the server's configured cap in charge.
+#[derive(Clone, Default)]
+pub(crate) struct BodyDeadline {
+    max_ms: Arc<AtomicU64>,
+}
+
+impl BodyDeadline {
+    pub(crate) fn set(&self, max: Duration) {
+        // Zero is the "unset" sentinel, so a sub-millisecond cap rounds up.
+        let ms = max.as_millis().clamp(1, u64::MAX as u128) as u64;
+        self.max_ms.store(ms, Ordering::Release);
+    }
+
+    fn limit(&self) -> Option<Duration> {
+        match self.max_ms.load(Ordering::Acquire) {
+            0 => None,
+            ms => Some(Duration::from_millis(ms)),
+        }
+    }
+}
+
 /// A request body that is still on the wire.
 ///
 /// Nothing is read until the handler asks, so `Expect: 100-continue` is
@@ -27,6 +54,7 @@ pub(crate) struct WireBody {
     limits: ServerLimits,
     handle: Handle,
     expects_continue: bool,
+    deadline: BodyDeadline,
 }
 
 enum State {
@@ -41,6 +69,7 @@ impl WireBody {
         limits: ServerLimits,
         handle: Handle,
         expects_continue: bool,
+        deadline: BodyDeadline,
     ) -> WireBody {
         WireBody {
             state: State::Unread(Some(body)),
@@ -48,6 +77,7 @@ impl WireBody {
             limits,
             handle,
             expects_continue,
+            deadline,
         }
     }
 }
@@ -68,7 +98,12 @@ impl Read for WireBody {
                 State::Unread(body) => {
                     let (tx, rx) = mpsc::channel(CHANNEL_DEPTH);
                     if let Some(body) = body.take() {
-                        self.handle.spawn(pump(body, tx, self.limits.clone()));
+                        self.handle.spawn(pump(
+                            body,
+                            tx,
+                            self.limits.clone(),
+                            self.deadline.clone(),
+                        ));
                     }
                     self.state = State::Pumping(rx);
                 }
@@ -120,7 +155,7 @@ pub(crate) async fn preread(body: Incoming, limits: ServerLimits) -> io::Result<
         }
         Ok(data)
     };
-    tokio::join!(pump(body, tx, limits), read).1
+    tokio::join!(pump(body, tx, limits, BodyDeadline::default()), read).1
 }
 
 /// Next data frame, or `None` at the end of the body.
@@ -138,19 +173,40 @@ async fn next_data(body: &mut Incoming) -> Option<Result<Bytes, hyper::Error>> {
     }
 }
 
-async fn pump(mut body: Incoming, tx: mpsc::Sender<io::Result<Bytes>>, limits: ServerLimits) {
+async fn pump(
+    mut body: Incoming,
+    tx: mpsc::Sender<io::Result<Bytes>>,
+    limits: ServerLimits,
+    deadline: BodyDeadline,
+) {
     let started = Instant::now();
     // Time spent waiting on the client, never on the handler: a slow
     // consumer must not read as a slow uploader.
     let mut blocked = Duration::ZERO;
     let mut moved = 0u64;
     loop {
+        // A per-request override may only tighten the server's cap.
+        let total_cap = deadline
+            .limit()
+            .map_or(limits.max_body_time, |max| max.min(limits.max_body_time));
+        let remaining = total_cap.saturating_sub(started.elapsed());
+        // Checked before the read as well as bounding it: a body that always
+        // has data ready would otherwise let the timeout lose the race.
+        if remaining.is_zero() {
+            let _ = tx
+                .send(Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "request body exceeded its total time",
+                )))
+                .await;
+            return;
+        }
         let allowed = limits.body_grace
             + Duration::from_secs_f64(moved as f64 / limits.min_body_rate.max(1) as f64);
         let patience = allowed
             .saturating_sub(blocked)
             .min(limits.body_grace)
-            .min(limits.max_body_time.saturating_sub(started.elapsed()));
+            .min(remaining);
         let waiting = Instant::now();
         let next = tokio::select! {
             next = tokio::time::timeout(patience, next_data(&mut body)) => next,

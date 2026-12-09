@@ -9,7 +9,7 @@ use bytes::Bytes;
 use tokio::runtime::Handle;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch};
 
-use crate::body::OutBody;
+use crate::body::{BodyDeadline, OutBody};
 use crate::types::{Header, HttpVersion, Method, Response};
 
 /// The route back to the connection.
@@ -30,6 +30,8 @@ pub struct Request {
     pub(crate) body: Box<dyn Read + Send>,
     pub(crate) body_length: Option<usize>,
     pub(crate) body_buffered: bool,
+    /// Total-time bound shared with a streamed `WireBody`.
+    pub(crate) body_deadline: BodyDeadline,
     /// `None` for a [`TestRequest`], and once answered.
     pub(crate) reply: Option<Reply>,
 }
@@ -74,6 +76,19 @@ impl Request {
     /// make a handler wait on the client.
     pub fn body_is_buffered(&self) -> bool {
         self.body_buffered
+    }
+
+    /// Tighten how long this request's body may take, in total.
+    ///
+    /// Only a body still on the wire can make a handler wait on the client,
+    /// so this does nothing for a [buffered](Self::body_is_buffered) one.
+    /// The pump applies it on the next read, which lets a handler deny an
+    /// unauthenticated caller the server's full body budget before touching
+    /// the body. It can only shorten the configured cap, never extend it.
+    pub fn set_max_body_time(&mut self, max: Duration) {
+        if !self.body_buffered {
+            self.body_deadline.set(max);
+        }
     }
 
     pub fn as_reader(&mut self) -> &mut dyn Read {
@@ -325,6 +340,7 @@ impl TestRequest {
                 body: Box::new(io::empty()),
                 body_length: Some(0),
                 body_buffered: true,
+                body_deadline: BodyDeadline::default(),
                 reply: None,
             },
         }

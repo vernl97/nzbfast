@@ -5,6 +5,8 @@
 
 use super::*;
 
+use std::time::Duration;
+
 /// The FULL API key only - the add-only NZB key does not open this door.
 ///
 /// The playback family (`/stream`, `/m3u`, `/watch`, `/preview/probe`)
@@ -1258,6 +1260,14 @@ fn redirect_to(req: nzbfast_http::Request, where_to: &str) {
 /// because a parked request holds its worker exactly as the read did.
 const PREAUTH_BODY_READERS: usize = 4;
 
+/// Longest an unauthenticated API body may take, wall-clock.
+///
+/// The rate floor and 30-second body grace can each be reset by a client
+/// that keeps trickling, so without a total bound an anonymous POST holds a
+/// worker for the server's hour-long cap. Credentialed callers keep that
+/// cap; a caller who has not yet shown a key gets this instead.
+const PREAUTH_BODY_MAX_TIME: Duration = Duration::from_secs(30);
+
 /// A counted slot under [`PREAUTH_BODY_READERS`]: held for the length of
 /// the read and released on drop, whichever way the handler leaves.
 struct PreauthPool(std::sync::atomic::AtomicUsize);
@@ -1412,6 +1422,11 @@ fn handle_api(
         // The same answer classes the body's share of the memory pool
         // (18 Nov 2026 sweep, B102; see `BodyBudget::grow`).
         let credentialed = credentialed_before_body(&req, d, &params);
+        // Only a caller with no credential yet is capped at the short
+        // pre-auth deadline; every other body keeps the server's cap.
+        if !credentialed {
+            req.set_max_body_time(PREAUTH_BODY_MAX_TIME);
+        }
         let _preauth_slot = if credentialed {
             None
         } else {
@@ -2564,6 +2579,13 @@ mod tests {
             Some("----abc".to_string())
         );
         assert_eq!(multipart_boundary("text/plain; charset=UTF-8"), None);
+    }
+
+    /// The shipped pre-auth body deadline, which is what keeps an anonymous
+    /// trickle from holding a worker for the hour-long general cap.
+    #[test]
+    fn the_preauth_body_deadline_is_30_seconds() {
+        assert_eq!(PREAUTH_BODY_MAX_TIME, Duration::from_secs(30));
     }
 
     /// Only the modes that legitimately carry bulk get more than the

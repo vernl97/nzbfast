@@ -386,6 +386,80 @@ fn the_shipped_defaults_bound_a_body_drip_within_seconds() {
     }
 }
 
+/// A handler can tighten one streamed body's total deadline before reading
+/// it. A client that keeps dripping inside `body_grace` must still be cut
+/// off, and the worker it held must come back. The override is much shorter
+/// than the default 30-second grace so the deadline, not the rate floor, is
+/// what ends the read; the bounds are deliberately generous.
+#[test]
+fn a_per_request_body_deadline_stops_a_dripping_stream() {
+    let seen = Arc::new(Mutex::new(None::<Duration>));
+    let observed = seen.clone();
+    // One worker, so a handler still stuck on the drip is visible as a
+    // queued request from the second client.
+    let (addr, _server) = serve_with(ServerLimits::default(), 1, move |mut rq| {
+        if rq.url().starts_with("/upload") {
+            let at = Instant::now();
+            rq.set_max_body_time(Duration::from_millis(600));
+            let mut body = Vec::new();
+            let _ = rq.as_reader().read_to_end(&mut body);
+            *observed.lock().unwrap() = Some(at.elapsed());
+            let _ = rq.respond(Response::from_string("done").with_status_code(400));
+        } else {
+            let _ = rq.respond(Response::from_string("ok"));
+        }
+    });
+
+    let drip = std::thread::spawn({
+        let addr = addr.clone();
+        move || {
+            let mut sock = TcpStream::connect(&addr).unwrap();
+            sock.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            // Over PREREAD_MAX, so the handler gets a streamed body.
+            if sock
+                .write_all(b"POST /upload HTTP/1.1\r\nHost: x\r\nContent-Length: 1048576\r\n\r\n")
+                .is_err()
+            {
+                return;
+            }
+            let _ = sock.flush();
+            // One byte every 50 ms: inside every idle grace and far under
+            // the rate floor.
+            for _ in 0..60 {
+                if sock.write_all(b"x").is_err() {
+                    break;
+                }
+                let _ = sock.flush();
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    });
+
+    // Let the drip reach the handler and the pump start reading.
+    std::thread::sleep(Duration::from_millis(200));
+
+    let (reply, elapsed) = timed_request(&addr, "/healthy", Duration::from_secs(10));
+    let reply = reply.expect("the worker was never released from the drip");
+    assert!(reply.starts_with("HTTP/1.1 200"), "got: {:?}", reply);
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "the worker was held for {:?} after the override expired",
+        elapsed
+    );
+
+    let _ = drip.join();
+    let read = seen
+        .lock()
+        .unwrap()
+        .take()
+        .expect("the upload never reached the handler");
+    assert!(
+        read < Duration::from_secs(3),
+        "the streamed body read took {:?} despite its deadline",
+        read
+    );
+}
+
 /// Finding 3. Header parsing was byte-at-a-time with no clock, so a partial
 /// request line plus one byte every so often held a parser thread for as long as
 /// the peer cared to keep it - and threads were created per connection with no

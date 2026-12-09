@@ -17,7 +17,7 @@ use tokio::runtime::{Handle, Runtime};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot, watch};
 use tokio_rustls::TlsAcceptor;
 
-use crate::body::{OutBody, WireBody, preread};
+use crate::body::{BodyDeadline, OutBody, WireBody, preread};
 use crate::io::BoundedIo;
 use crate::request::{Reply, Request};
 use crate::types::{Header, HttpVersion, Method, ServerLimits};
@@ -456,6 +456,9 @@ async fn handle(
     let length = body.size_hint().exact();
     let buffered =
         length == Some(0) || (!expects_continue && length.is_some_and(|n| n <= PREREAD_MAX));
+    // Shared with the request so a handler can tighten the body's total time
+    // before the pump starts reading.
+    let body_deadline = BodyDeadline::default();
     let body: Box<dyn io::Read + Send> = if length == Some(0) {
         Box::new(io::empty())
     } else if buffered {
@@ -471,6 +474,7 @@ async fn handle(
             shared.limits.clone(),
             shared.handle.clone(),
             expects_continue,
+            body_deadline.clone(),
         ))
     };
 
@@ -512,6 +516,7 @@ async fn handle(
         body,
         body_length: length.and_then(|n| usize::try_from(n).ok()),
         body_buffered: buffered,
+        body_deadline,
         reply: Some(Reply {
             head,
             handle: shared.handle.clone(),

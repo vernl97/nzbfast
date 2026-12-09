@@ -99,6 +99,9 @@ pub struct AuthState {
     pub sessions: Sessions,
     pub stream_secret: String,
     pub auth_fails: Mutex<std::collections::HashMap<std::net::IpAddr, (u32, Instant)>>,
+    /// Global fallback: rejected credentials across every address (and
+    /// every nameless peer), in the same fixed window as `auth_fails`.
+    pub auth_fails_global: Mutex<(u32, Instant)>,
     pub launcher_token: String,
     pub cors_origin: Mutex<String>,
 }
@@ -118,6 +121,7 @@ impl AuthState {
             sessions: Sessions::default(),
             stream_secret,
             auth_fails: Mutex::new(std::collections::HashMap::new()),
+            auth_fails_global: Mutex::new((0, Instant::now())),
             launcher_token,
             cors_origin: Mutex::new(crate::httputil::CORS_DEFAULT.to_string()),
         }
