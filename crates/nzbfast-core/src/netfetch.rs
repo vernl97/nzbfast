@@ -29,7 +29,8 @@ use nzbkit::urlauth::url_netloc;
 ///
 /// What is refused is the class that is never a legitimate fetch target
 /// and is the high-value SSRF prize: the cloud-metadata endpoint and the
-/// rest of link-local (169.254/16, fe80::/10), plus unspecified/broadcast.
+/// rest of link-local (169.254/16, fe80::/10), plus unspecified,
+/// multicast (224/4) and the 240/4 reserved block through broadcast.
 /// That kills instance-credential theft on AWS/GCP/Azure without breaking
 /// local indexers.
 pub fn is_forbidden_fetch_ip(ip: std::net::IpAddr) -> bool {
@@ -38,7 +39,8 @@ pub fn is_forbidden_fetch_ip(ip: std::net::IpAddr) -> bool {
         IpAddr::V4(a) => {
             a.is_link_local()   // 169.254/16, incl. 169.254.169.254 metadata
                 || a.is_unspecified() // 0.0.0.0
-                || a.is_broadcast()
+                || a.is_multicast() // 224/4
+                || a.octets()[0] >= 240 // 240/4 reserved, through broadcast
                 || a.octets()[0] == 0 // 0.0.0.0/8 "this network"
                 // Alibaba Cloud metadata lives at 100.100.100.200, which is
                 // INSIDE the 100.64/10 CGNAT range we otherwise allow for
@@ -55,8 +57,12 @@ pub fn is_forbidden_fetch_ip(ip: std::net::IpAddr) -> bool {
                 || a == Ipv4Addr::new(192, 0, 0, 192)
         }
         IpAddr::V6(a) => {
-            if let Some(v4) = embedded_ipv4(a) {
-                return is_forbidden_fetch_ip(IpAddr::V4(v4));
+            let candidates = embedded_ipv4_candidates(a);
+            if candidates[0].is_some() {
+                return candidates
+                    .into_iter()
+                    .flatten()
+                    .any(|v4| is_forbidden_fetch_ip(IpAddr::V4(v4)));
             }
             let s = a.segments();
             a.is_unspecified()
@@ -69,8 +75,14 @@ pub fn is_forbidden_fetch_ip(ip: std::net::IpAddr) -> bool {
 }
 
 /// The IPv4 address an IPv6 one carries, for the three guards above and
-/// below. IPv4-mapped (`::ffff:a.b.c.d`) and, since NP-20, the NAT64
-/// prefixes: the well-known `64:ff9b::/96` and the local-use
+/// below. IPv4-mapped (`::ffff:a.b.c.d`), the NAT64 prefixes, and the
+/// transition prefixes that tunnel a v4 destination: 6to4
+/// (`2002::/16`, IPv4 in bits 16..48) and Teredo (`2001:0000::/32`, the
+/// obfuscated client in the low 32 bits). For Teredo this is the CLIENT;
+/// the server it talks through lives in bits 32..64, and the guards
+/// inspect that too via the internal candidate list.
+///
+/// The NAT64 prefixes are the well-known `64:ff9b::/96` and the local-use
 /// `64:ff9b:1::/48`. On a NAT64 network a resolver hands out
 /// `64:ff9b::a9fe:a9fe` for a v4-only name, and that IS 169.254.169.254
 /// once the translator forwards it; unwrapping only the mapped form let
@@ -80,16 +92,38 @@ pub fn is_forbidden_fetch_ip(ip: std::net::IpAddr) -> bool {
 /// is deployed in practice; RFC 6052 allows shorter prefixes inside it
 /// that spread the address differently, and those are not decoded.
 pub fn embedded_ipv4(a: std::net::Ipv6Addr) -> Option<std::net::Ipv4Addr> {
+    embedded_ipv4_candidates(a).into_iter().flatten().next()
+}
+
+/// Every IPv4 address an IPv6 one carries, client first. Allocating a
+/// `Vec` per address on the resolver hot path is wasteful for what is at
+/// most two entries, so the array's `None` marks the end. Teredo returns
+/// the server as well as the client: a guard that saw only one of them
+/// could be walked round through the other.
+fn embedded_ipv4_candidates(a: std::net::Ipv6Addr) -> [Option<std::net::Ipv4Addr>; 2] {
+    use std::net::Ipv4Addr;
     if let Some(v4) = a.to_ipv4_mapped() {
-        return Some(v4);
+        return [Some(v4), None];
     }
     let s = a.segments();
+    let o = a.octets();
     let well_known = s[..6] == [0x64, 0xff9b, 0, 0, 0, 0];
     let local_use = s[..3] == [0x64, 0xff9b, 1];
-    (well_known || local_use).then(|| {
-        let o = a.octets();
-        std::net::Ipv4Addr::new(o[12], o[13], o[14], o[15])
-    })
+    if well_known || local_use {
+        return [Some(Ipv4Addr::new(o[12], o[13], o[14], o[15])), None];
+    }
+    if s[0] == 0x2002 {
+        // 6to4: 2002:V4::/48, the address in bits 16..48.
+        return [Some(Ipv4Addr::new(o[2], o[3], o[4], o[5])), None];
+    }
+    if s[0] == 0x2001 && s[1] == 0 {
+        // Teredo: client ones-complemented in the low 32 bits, server
+        // in bits 32..64. Both are real destinations behind the tunnel.
+        let client = Ipv4Addr::new(!o[12], !o[13], !o[14], !o[15]);
+        let server = Ipv4Addr::new(o[4], o[5], o[6], o[7]);
+        return [Some(client), Some(server)];
+    }
+    [None, None]
 }
 
 /// The daemon-API reading of [`is_forbidden_fetch_ip`]: link-local is a
@@ -112,8 +146,12 @@ pub fn is_forbidden_daemon_ip(ip: std::net::IpAddr) -> bool {
             a == Ipv4Addr::new(169, 254, 169, 254) || a == Ipv4Addr::new(169, 254, 170, 2)
         }
         IpAddr::V6(a) => {
-            if let Some(v4) = embedded_ipv4(a) {
-                return is_forbidden_daemon_ip(IpAddr::V4(v4));
+            let candidates = embedded_ipv4_candidates(a);
+            if candidates[0].is_some() {
+                return candidates
+                    .into_iter()
+                    .flatten()
+                    .any(|v4| is_forbidden_daemon_ip(IpAddr::V4(v4)));
             }
             // fe80::/10 is a legitimate `--host`, with ONE metadata
             // service inside it: OpenStack's IPv6 endpoint,
@@ -152,8 +190,12 @@ pub fn is_private_fetch_ip(ip: std::net::IpAddr) -> bool {
                 || (o[0] == 100 && (o[1] & 0xc0) == 64)
         }
         IpAddr::V6(a) => {
-            if let Some(v4) = embedded_ipv4(a) {
-                return is_private_fetch_ip(IpAddr::V4(v4));
+            let candidates = embedded_ipv4_candidates(a);
+            if candidates[0].is_some() {
+                return candidates
+                    .into_iter()
+                    .flatten()
+                    .any(|v4| is_private_fetch_ip(IpAddr::V4(v4)));
             }
             // fc00::/7 unique-local covers both fc00::/8 and fd00::/8.
             a.is_loopback() || (a.segments()[0] & 0xfe00) == 0xfc00
@@ -1538,8 +1580,41 @@ fn url_fragment_shaped(w: &str) -> bool {
 
 #[cfg(test)]
 mod forbidden_ip_tests {
-    use super::{is_forbidden_daemon_ip, is_forbidden_fetch_ip};
-    use std::net::IpAddr;
+    use super::{
+        embedded_ipv4, is_forbidden_daemon_ip, is_forbidden_fetch_ip, is_private_fetch_ip,
+    };
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+
+    fn six_to_four(v4: Ipv4Addr) -> Ipv6Addr {
+        let o = v4.octets();
+        Ipv6Addr::new(
+            0x2002,
+            u16::from_be_bytes([o[0], o[1]]),
+            u16::from_be_bytes([o[2], o[3]]),
+            0,
+            0,
+            0,
+            0,
+            0,
+        )
+    }
+
+    /// Teredo with `server` in bits 32..64 and `client` obfuscated
+    /// (ones-complemented) in the low 32 bits.
+    fn teredo(server: Ipv4Addr, client: Ipv4Addr) -> Ipv6Addr {
+        let s = server.octets();
+        let c = client.octets();
+        Ipv6Addr::new(
+            0x2001,
+            0,
+            u16::from_be_bytes([s[0], s[1]]),
+            u16::from_be_bytes([s[2], s[3]]),
+            0,
+            0,
+            !u16::from_be_bytes([c[0], c[1]]),
+            !u16::from_be_bytes([c[2], c[3]]),
+        )
+    }
 
     /// Every cloud-metadata endpoint is refused by address, by both
     /// guards, in both families' spellings; the LAN and loopback a
@@ -1594,6 +1669,84 @@ mod forbidden_ip_tests {
             assert!(!is_forbidden_daemon_ip(ip.parse().unwrap()), "{ip}");
         }
         assert!(!is_forbidden_fetch_ip("64:ff9b::8.8.8.8".parse().unwrap()));
+    }
+
+    /// 6to4 (`2002::/16`) and Teredo (`2001:0000::/32`) are decoded, so a
+    /// metadata endpoint cannot hide behind either transition prefix. For
+    /// Teredo BOTH embedded addresses count: the client in the low 32 bits
+    /// and the server in bits 32..64.
+    #[test]
+    fn transition_prefixes_are_unwrapped_for_both_guards() {
+        let metadata = Ipv4Addr::new(169, 254, 169, 254);
+        let lan = Ipv4Addr::new(192, 168, 1, 10);
+        let public = Ipv4Addr::new(8, 8, 8, 8);
+
+        assert_eq!(embedded_ipv4(six_to_four(metadata)), Some(metadata));
+        assert_eq!(embedded_ipv4(six_to_four(lan)), Some(lan));
+        assert_eq!(embedded_ipv4(teredo(public, metadata)), Some(metadata));
+
+        for ip in [
+            six_to_four(metadata),
+            teredo(public, metadata),
+            teredo(metadata, public), // the server, not the client
+        ] {
+            let ip = IpAddr::V6(ip);
+            assert!(is_forbidden_fetch_ip(ip), "{ip}");
+            assert!(is_forbidden_daemon_ip(ip), "{ip}");
+        }
+        // A transition prefix around a private address is still only
+        // LAN-private: allowed for a fetch, never public.
+        for ip in [six_to_four(lan), teredo(public, lan)] {
+            let ip = IpAddr::V6(ip);
+            assert!(!is_forbidden_fetch_ip(ip), "{ip}");
+            assert!(!is_forbidden_daemon_ip(ip), "{ip}");
+            assert!(is_private_fetch_ip(ip), "{ip}");
+        }
+        // Public controls: both embedded addresses allowed means the whole
+        // transition address stays allowed.
+        for ip in [six_to_four(public), teredo(public, public)] {
+            let ip = IpAddr::V6(ip);
+            assert!(!is_forbidden_fetch_ip(ip), "{ip}");
+            assert!(!is_forbidden_daemon_ip(ip), "{ip}");
+            assert!(!is_private_fetch_ip(ip), "{ip}");
+        }
+    }
+
+    /// IPv4 multicast (224/4) and reserved (240/4, all the way through
+    /// broadcast) are never fetch targets, in their own spelling and inside
+    /// every transition/wrapping form the guard unwraps.
+    #[test]
+    fn multicast_and_reserved_ipv4_are_refused_in_every_wrapping() {
+        for ip in [
+            "224.0.0.1",
+            "239.255.255.255",
+            "240.0.0.0",
+            "255.255.255.254",
+            "255.255.255.255",
+            "::ffff:224.0.0.1",
+            "::ffff:240.0.0.1",
+            "64:ff9b::e000:1", // NAT64-wrapped 224.0.0.1
+        ] {
+            let ip: IpAddr = ip.parse().unwrap();
+            assert!(is_forbidden_fetch_ip(ip), "{ip}");
+            assert!(is_forbidden_daemon_ip(ip), "{ip}");
+        }
+        let multicast = Ipv4Addr::new(224, 0, 0, 1);
+        let reserved = Ipv4Addr::new(240, 0, 0, 1);
+        for ip in [
+            six_to_four(multicast),
+            six_to_four(reserved),
+            teredo(Ipv4Addr::new(8, 8, 8, 8), multicast),
+            teredo(reserved, Ipv4Addr::new(8, 8, 8, 8)),
+        ] {
+            let ip = IpAddr::V6(ip);
+            assert!(is_forbidden_fetch_ip(ip), "{ip}");
+            assert!(is_forbidden_daemon_ip(ip), "{ip}");
+        }
+        // Just below the multicast block: ordinary unicast stays allowed.
+        for ip in ["223.0.0.1", "::ffff:223.0.0.1"] {
+            assert!(!is_forbidden_fetch_ip(ip.parse().unwrap()), "{ip}");
+        }
     }
 }
 

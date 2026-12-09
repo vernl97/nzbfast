@@ -2239,14 +2239,18 @@ fn name_from_fetch_strips_the_query() {
 fn ssrf_guard_blocks_metadata_but_allows_local() {
     use std::net::IpAddr;
     let blocked = [
-        "169.254.169.254",        // cloud metadata (link-local)
-        "169.254.1.1",            // link-local
-        "0.0.0.0",                // unspecified
-        "255.255.255.255",        // broadcast
-        "fe80::1",                // v6 link-local
-        "::ffff:169.254.169.254", // v4-mapped metadata
-        "100.100.100.200",        // Alibaba metadata (inside CGNAT)
-        "fd00:ec2::254",          // AWS IPv6 IMDS (inside ULA)
+        "169.254.169.254",                // cloud metadata (link-local)
+        "169.254.1.1",                    // link-local
+        "0.0.0.0",                        // unspecified
+        "255.255.255.255",                // broadcast
+        "fe80::1",                        // v6 link-local
+        "::ffff:169.254.169.254",         // v4-mapped metadata
+        "100.100.100.200",                // Alibaba metadata (inside CGNAT)
+        "fd00:ec2::254",                  // AWS IPv6 IMDS (inside ULA)
+        "224.0.0.1",                      // IPv4 multicast
+        "240.0.0.1",                      // IPv4 reserved
+        "2002:a9fe:a9fe::",               // 6to4-wrapped metadata
+        "2001:0:a9fe:a9fe:0:0:f7f7:f7f7", // Teredo server is metadata
     ];
     for s in blocked {
         let ip: IpAddr = s.parse().unwrap();
@@ -2263,6 +2267,8 @@ fn ssrf_guard_blocks_metadata_but_allows_local() {
         "fc00::1",      // v6 ULA (LAN)
         "8.8.8.8",      // public
         "2606:4700:4700::1111",
+        "2002:808:808::",               // 6to4-wrapped public
+        "2001:0:808:808:0:0:f7f7:f7f7", // Teredo public client + server
     ];
     for s in allowed {
         let ip: IpAddr = s.parse().unwrap();
