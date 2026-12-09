@@ -2466,6 +2466,14 @@ impl Shared {
         if !allow_shed && cap <= lc.cap && !fill_tail {
             return;
         }
+        self.apply_cap_to_targets(cap, allow_shed);
+    }
+
+    /// Apply `cap` to every server's live target: raise a seeded share, shed
+    /// only where `allow_shed`, and publish the per-server budget + log line.
+    /// Split out of [`Self::line_cap_tick`] at the size gate's ceiling.
+    fn apply_cap_to_targets(&self, cap: usize, allow_shed: bool) {
+        let lc = &self.line_cap;
         lc.fleet.store(cap, Ordering::Relaxed);
         for (si, slot) in lc.targets.iter().enumerate() {
             let Some((target, ceiling)) = slot else {

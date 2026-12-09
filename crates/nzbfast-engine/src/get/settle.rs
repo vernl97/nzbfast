@@ -1860,45 +1860,24 @@ async fn settle_with_set(
     }
     // The refetch gap (claim `lateset-deferred-parity-refetch-16sep`,
     // measured 16 Sep 2026): the pass below is about to repair sets off
-    // volumes the in-stream deferral left HOLED, and until this call
-    // nothing on a clean-live-set job ever bought the cancelled tail
-    // back. `holed_deferred_volumes` carries the four doors and the
-    // cost; the only thing decided HERE is which slots are candidates,
-    // which is the same test `settle::noset`'s own fallback applies -
-    // a slot the sniff deferred that actually LOST articles to the
-    // cancel. A sniffed volume that landed whole anyway (a cancel that
-    // caught nothing) is already on disk and refetching it buys
-    // nothing. Paths come from the extractor's writer, with
-    // `resume_vols` as the authority where a resumed volume has none,
-    // exactly as `activate_deferred_sets` above reads them.
-    let holed: Vec<(usize, PathBuf)> = sniff
-        .deferred_slots()
-        .into_iter()
-        .filter(|&s| slots[s].deferred.load(Ordering::Relaxed) > 0)
-        .filter_map(|s| {
-            extractor
-                .slot_path(s)
-                .or_else(|| resume_vols.get(&s).cloned())
-                .map(|p| (slot_file[s], p))
-        })
-        .collect();
-    // B086: door 4 - see `short_payload_names`.
-    let short_names = short_payload_names(slots, extractor, out_dir, all_good || holed.is_empty());
-    let want = latesets::holed_deferred_volumes(out_dir, &sets, &holed, all_good, &short_names);
-    if !want.is_empty() {
-        info!(
-            target: "repair",
-            "{} deferred recovery volume(s) were left holed by the in-stream \
-             cancel and belong to a set the late pass may need - fetching the \
-             cancelled articles back",
-            want.len()
-        );
-        if let Err(e) =
-            crate::repair::fetch_volumes(servers, nzb, out_dir, buf_pool, &want, cancel).await
-        {
-            warn!(target: "repair", "holed deferred volume fetch failed: {e}");
-        }
-    }
+    // volumes the in-stream deferral left HOLED. The candidate selection,
+    // the B086 door 4 list and the wire call live in
+    // [`refetch_holed_deferred_volumes`], which carries the whole argument.
+    refetch_holed_deferred_volumes(
+        sniff,
+        slots,
+        extractor,
+        resume_vols,
+        slot_file,
+        out_dir,
+        &sets,
+        all_good,
+        servers,
+        nzb,
+        buf_pool,
+        cancel,
+    )
+    .await;
     // Finding F12 (par2-of-par2), W4-01 and X5-24 - see [`super::latesets`].
     let declared = latesets::declared_slot_bytes(nzb, slot_file);
     let net = derrs.saturating_sub(spared);
@@ -1955,17 +1934,10 @@ async fn settle_with_set(
     // it when the verdict is already lost. See [`super::emptydesc`].
     all_good &= !super::emptydesc::report_unsatisfied_zero_length(&unpriced, &sets, out_dir);
     // Read-only sweep finding 5: a file whose lied tail could not be cut
-    // keeps bytes the set proves nothing about, so the job did not
-    // finish clean whatever every other check says. `&=` and not `&&`
-    // for the reason the line above gives - the report still names them
-    // when the verdict is already lost.
-    if !untruncated.is_empty() {
-        warn!(
-            target: "verify",
-            "✘ {} file(s) still carry the tail their yEnc headers lied about,              because the truncate failed: {}",
-            untruncated.len(),
-            untruncated.join(", ")
-        );
+    // keeps bytes the set proves nothing about, so the job did not finish
+    // clean whatever every other check says. See
+    // [`warn_untruncated_lied_tails`].
+    if warn_untruncated_lied_tails(&untruncated) {
         all_good = false;
     }
     // The end-of-job sniffed-leftover sweep (below, after
@@ -1995,6 +1967,77 @@ async fn settle_with_set(
         // name that set does not already own.
         repaired_names: Vec::new(),
     })
+}
+
+/// Refetch recovery volumes the in-stream deferral left HOLED when a late
+/// pass may need them. Split out of [`settle_with_set`] at the size gate's
+/// ceiling; the candidate test is the same one `settle::noset`'s fallback
+/// applies - a slot the sniff deferred that actually LOST articles to the
+/// cancel. A sniffed volume that landed whole anyway (a cancel that caught
+/// nothing) is already on disk and refetching it buys nothing. Paths come
+/// from the extractor's writer, with `resume_vols` as the authority where a
+/// resumed volume has none, exactly as `activate_deferred_sets` reads them.
+/// `holed_deferred_volumes` carries the four doors and the cost.
+#[expect(clippy::too_many_arguments)]
+async fn refetch_holed_deferred_volumes(
+    sniff: &Arc<SniffCtl>,
+    slots: &[Arc<FileSlot>],
+    extractor: &Arc<nzbkit::extract::Extractor>,
+    resume_vols: &HashMap<usize, PathBuf>,
+    slot_file: &[usize],
+    out_dir: &Path,
+    sets: &[Arc<nzbkit::par2::Par2Set>],
+    all_good: bool,
+    servers: &[(ServerConfig, nzbkit::pool::PoolConfig)],
+    nzb: &Arc<Nzb>,
+    buf_pool: &Arc<nzbkit::pool::BufPool>,
+    cancel: Option<&crate::repair::SideCancel>,
+) {
+    let holed: Vec<(usize, PathBuf)> = sniff
+        .deferred_slots()
+        .into_iter()
+        .filter(|&s| slots[s].deferred.load(Ordering::Relaxed) > 0)
+        .filter_map(|s| {
+            extractor
+                .slot_path(s)
+                .or_else(|| resume_vols.get(&s).cloned())
+                .map(|p| (slot_file[s], p))
+        })
+        .collect();
+    // B086: door 4 - see `short_payload_names`.
+    let short_names = short_payload_names(slots, extractor, out_dir, all_good || holed.is_empty());
+    let want = latesets::holed_deferred_volumes(out_dir, sets, &holed, all_good, &short_names);
+    if want.is_empty() {
+        return;
+    }
+    info!(
+        target: "repair",
+        "{} deferred recovery volume(s) were left holed by the in-stream \
+         cancel and belong to a set the late pass may need - fetching the \
+         cancelled articles back",
+        want.len()
+    );
+    if let Err(e) =
+        crate::repair::fetch_volumes(servers, nzb, out_dir, buf_pool, &want, cancel).await
+    {
+        warn!(target: "repair", "holed deferred volume fetch failed: {e}");
+    }
+}
+
+/// Warn about files whose yEnc header lied about the tail and whose truncate
+/// failed; answer whether any were reported. Split out of
+/// [`settle_with_set`] at the size gate's ceiling.
+fn warn_untruncated_lied_tails(untruncated: &[String]) -> bool {
+    if untruncated.is_empty() {
+        return false;
+    }
+    warn!(
+        target: "verify",
+        "✘ {} file(s) still carry the tail their yEnc headers lied about,              because the truncate failed: {}",
+        untruncated.len(),
+        untruncated.join(", ")
+    );
+    true
 }
 
 /// Decode/write errors charged to OPTIONAL FURNITURE the recovery set

@@ -979,51 +979,20 @@ pub(super) async fn settle_without_set(
         // article arrived, so the bytes the naming pass adopts from are
         // already on disk and there is nothing here to buy with wire.
         if !all_good || deferred_recovery {
-            // Only slots that actually HAVE deferred articles: a
-            // sniffed volume that nonetheless landed in full (a
-            // cancel that caught nothing, or a fully-restored
-            // resume volume) is already on disk and refetching it
-            // buys nothing.
-            let mut deferred_vols: Vec<usize> = sniff
-                .deferred_slots()
-                .into_iter()
-                .filter(|&s| slots[s].deferred.load(Ordering::Relaxed) > 0)
-                .map(|s| slot_file[s])
-                .collect();
-            // F11: no slot means never fetched, and nothing else on
-            // this path ever will.
-            deferred_vols.extend(unfetched_recovery.iter().copied());
-            deferred_vols.sort_unstable();
-            deferred_vols.dedup();
-            if let Some((payload, parity)) = parity_cannot_cover_nothing(slots, nzb, &deferred_vols)
-            {
-                // Nothing to repair FROM, and not enough parity to
-                // rebuild it all from scratch, so this fetch cannot
-                // change the verdict. See the helper for the 12 Oct 2026
-                // dead-post legs that spent up to 30 minutes here.
-                info!(
-                    target: "repair",
-                    "not fetching {} deferred recovery volume(s): no payload article \
-                     landed, and {:.1} MB of recovery data cannot rebuild {:.1} MB of \
-                     payload from nothing",
-                    deferred_vols.len(),
-                    parity as f64 / 1e6,
-                    payload as f64 / 1e6
-                );
-                deferred_vols.clear();
-            }
-            if !deferred_vols.is_empty() {
-                info!(
-                    target: "repair",
-                    "fetching {} deferred recovery volume(s) for disk repair…",
-                    deferred_vols.len()
-                );
-                if let Err(e) =
-                    fetch_volumes(servers, nzb, out_dir, buf_pool, &deferred_vols, cancel).await
-                {
-                    warn!(target: "repair", "deferred volume fetch failed: {e}");
-                }
-            }
+            // The candidate set, the parity stand-down and the wire call
+            // live in [`fetch_deferred_recovery_for_repair`].
+            fetch_deferred_recovery_for_repair(
+                sniff,
+                slots,
+                slot_file,
+                &unfetched_recovery,
+                servers,
+                nzb,
+                out_dir,
+                buf_pool,
+                cancel,
+            )
+            .await;
         }
         // B081: put the holed in-stream volumes on disk for the set below;
         // see [`materialize_holed_in_stream`].
@@ -1274,6 +1243,67 @@ pub(super) async fn settle_without_set(
         repaired,
         repaired_names,
     })
+}
+
+/// Fetch the deferred recovery volumes the disk-side fallback needs, once
+/// the ladder has decided it will run. Split out of
+/// [`settle_without_set`] at the size gate's ceiling; it keeps the same
+/// candidate test, the same parity-cannot-cover-nothing stand-down and the
+/// same dedupe the inline block carried.
+#[expect(clippy::too_many_arguments)]
+async fn fetch_deferred_recovery_for_repair(
+    sniff: &Arc<SniffCtl>,
+    slots: &[Arc<FileSlot>],
+    slot_file: &[usize],
+    unfetched_recovery: &[usize],
+    servers: &[(ServerConfig, nzbkit::pool::PoolConfig)],
+    nzb: &Arc<Nzb>,
+    out_dir: &Path,
+    buf_pool: &Arc<nzbkit::pool::BufPool>,
+    cancel: Option<&crate::repair::SideCancel>,
+) {
+    // Only slots that actually HAVE deferred articles: a sniffed volume that
+    // nonetheless landed in full (a cancel that caught nothing, or a
+    // fully-restored resume volume) is already on disk and refetching it
+    // buys nothing.
+    let mut deferred_vols: Vec<usize> = sniff
+        .deferred_slots()
+        .into_iter()
+        .filter(|&s| slots[s].deferred.load(Ordering::Relaxed) > 0)
+        .map(|s| slot_file[s])
+        .collect();
+    // F11: no slot means never fetched, and nothing else on this path ever
+    // will.
+    deferred_vols.extend(unfetched_recovery.iter().copied());
+    deferred_vols.sort_unstable();
+    deferred_vols.dedup();
+    if let Some((payload, parity)) = parity_cannot_cover_nothing(slots, nzb, &deferred_vols) {
+        // Nothing to repair FROM, and not enough parity to rebuild it all
+        // from scratch, so this fetch cannot change the verdict. See the
+        // helper for the 12 Oct 2026 dead-post legs that spent up to 30
+        // minutes here.
+        info!(
+            target: "repair",
+            "not fetching {} deferred recovery volume(s): no payload article \
+             landed, and {:.1} MB of recovery data cannot rebuild {:.1} MB of \
+             payload from nothing",
+            deferred_vols.len(),
+            parity as f64 / 1e6,
+            payload as f64 / 1e6
+        );
+        deferred_vols.clear();
+    }
+    if deferred_vols.is_empty() {
+        return;
+    }
+    info!(
+        target: "repair",
+        "fetching {} deferred recovery volume(s) for disk repair…",
+        deferred_vols.len()
+    );
+    if let Err(e) = fetch_volumes(servers, nzb, out_dir, buf_pool, &deferred_vols, cancel).await {
+        warn!(target: "repair", "deferred volume fetch failed: {e}");
+    }
 }
 
 /// M4-28 (30 Aug 2026): a slot the NZB called recovery data BY NAME,

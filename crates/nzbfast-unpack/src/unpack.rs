@@ -327,7 +327,6 @@ fn extract_nested_capped(
     // nested depth cap still counts ARCHIVE layers and not folder depth.
     claimed: &[PathBuf],
 ) -> Result<NestOutcome> {
-    use nzbkit::extract::release_stem;
     // Nested-level PAR2 repair - the per-level twin of extract_local's
     // phase 1. A poster can pack [damaged inner volumes + the inner
     // .par2 set that fixes them] INSIDE the outer archive; when that
@@ -408,7 +407,7 @@ fn extract_nested_capped(
     // This level's INPUT archives, decided before anything unpacks. The
     // list is drawn from `before`, but `is_extractable_archive` asks the
     // disk, so evaluating it after the extraction would describe what is
-    // left rather than what arrived - and `sweep_spent_entry` below turns
+    // left rather than what arrived - and `sweep_spent_entry_archives` below turns
     // "how many release sets were here" into a delete. The obfuscated
     // extractor now removes the volumes IT consumed, so an unswept
     // `Rar!`-magic file beside them (a `.rev`) would be the lone survivor
@@ -514,121 +513,6 @@ fn extract_nested_capped(
     // Directories that gained an extractable archive during this pass are
     // the nested layers. The outer volumes stay in `before`, so they are
     // never re-processed.
-    // Spent-intermediate sweep: an archive we were handed at this level and
-    // then fully denested (its payload now sits beside it) is disposable
-    // furniture; leaving it behind is what stranded `level2.rar,level3.rar`
-    // on disk after a password-chain nest. `spend` is the safety gate:
-    // depth 0 is the user's actual downloaded set (or an offline `extract`
-    // target) - never swept here, its retention is finalize/policy's call -
-    // and so is a pre-existing subfolder seeded from it (B114); only a
-    // level an outer pass (or the in-stream store extractor) produced
-    // holds intermediates. Runs only on a fully-successful denest;
-    // a partial failure keeps every volume for a manual retry. Captured
-    // from `before` (the input set), whose files the Case A dance leaves in
-    // place, so these paths stay valid at sweep time. Only top-level input
-    // archives - a pre-existing SUBFOLDER archive (a `pre_sub_dirs` seed)
-    // is swept when its own recursion reaches it as that level's input,
-    // and only if that recursion inherited `spend`.
-    // `entry_archives` is captured above, before the extraction runs.
-    let sweep_spent_entry = |succeeded: bool| {
-        if !succeeded || !spend || entry_archives.is_empty() {
-            return;
-        }
-        use std::collections::HashSet;
-        // A file an arm REFUSED is not an intermediate this level spent:
-        // nothing opened it, so nothing produced its payload, and it is
-        // only here because the ladder forgave it (a mid-set fragment -
-        // `ObfReport::strays`). Dropped before the stem COUNT as well as
-        // before the delete, or one stray beside one real set reads as
-        // two sets and strands the real one.
-        let entry_archives: Vec<PathBuf> = entry_archives
-            .iter()
-            .filter(|p| !refused.contains(p))
-            .cloned()
-            .collect();
-        if entry_archives.is_empty() {
-            return;
-        }
-        let stems: HashSet<String> = entry_archives
-            .iter()
-            .filter_map(|a| a.file_name())
-            .map(|n| release_stem(&n.to_string_lossy()))
-            .collect();
-        // Exactly one release set present: extract_one_level denested it in
-        // full, so every volume is spent. Two independent sets (unusual for
-        // a nested release) can't both be proven consumed - keep them all.
-        if stems.len() != 1 {
-            return;
-        }
-        let stem = stems.into_iter().next().unwrap_or_default();
-        // A head that is part 1 of a split container takes the rest of
-        // its set with it. Expanded HERE - after the refusal filter and
-        // after the stem count - and not into `entry_archives` itself,
-        // so neither of those judgements changes: a refused head expands
-        // to nothing, and "how many release sets were here" still counts
-        // sets rather than parts.
-        //
-        // That ordering is load-bearing rather than tidy, and it is
-        // measured: `release_stem` cuts a numbered tail only when it sits
-        // behind a container extension, so `set.7z.001` and `set.7z.002`
-        // both read `set.7z` while `hash.001` and `hash.002` read
-        // themselves. Expanded into `entry_archives` instead, the
-        // obfuscated shape would present three stems where the extractor
-        // sees one set, trip the ambiguity guard above, and quietly stop
-        // sweeping the very shape this reaches.
-        let spent_volumes: Vec<PathBuf> = {
-            let mut v: Vec<PathBuf> = Vec::new();
-            for p in &entry_archives {
-                v.push(p.clone());
-                if let Some(set) = entry_split_sets.iter().find(|s| s.contains(p)) {
-                    v.extend(set.iter().filter(|q| *q != p).cloned());
-                }
-            }
-            v.sort();
-            v.dedup();
-            v
-        };
-        // The spent archive volumes, plus any recovery/verification sidecar
-        // for THIS set (`.par2`/`.sfv`/`.rev` sharing the stem). A par2 for a
-        // different stem - e.g. the outer post's own `a3.par2` riding along
-        // beside a `level2.rar` - has a different stem and is left alone.
-        for p in spent_volumes.into_iter().chain(
-            before
-                .iter()
-                .filter(|p| p.parent() == Some(dir))
-                .filter(|p| {
-                    p.extension()
-                        .map(|e| e.to_string_lossy().to_ascii_lowercase())
-                        .is_some_and(|e| matches!(e.as_str(), "par2" | "sfv" | "rev"))
-                })
-                .filter(|p| {
-                    p.file_name()
-                        .map(|n| release_stem(&n.to_string_lossy()) == stem)
-                        .unwrap_or(false)
-                })
-                .cloned(),
-        ) {
-            // A plain remove_file, deliberately NOT the trash-aware
-            // helpers (see the delete_to_trash audit): this branch only
-            // runs on a `spend` level, so every one of these volumes was
-            // MATERIALIZED BY OUR OWN outer extraction seconds ago - the
-            // exact bytes a clean one-pass job consumes in-stream and
-            // never writes at all. The user's post (the outer set) is
-            // untouched, and the volumes' content survives as the
-            // extracted payload beside them, so there is nothing here a
-            // user could want back - routing multi-GB scratch through
-            // the Trash would only fill it with files they never saw.
-            match std::fs::remove_file(&p) {
-                Ok(()) => info!(target: "nest", "removed spent intermediate {}", p.display()),
-                Err(e) => warn!(
-                    target: "nest",
-                    "could not remove spent intermediate {}: {e}",
-                    p.display()
-                ),
-            }
-        }
-    };
-
     // Snapshot whenever any arm ran and the level did not hard-fail. Since
     // the ladder became record-and-carry-on, one level can hold real output
     // from its RAR/7z arms and still combine to ZipGap (Produced.and(ZipGap)
@@ -684,7 +568,15 @@ fn extract_nested_capped(
         // deepest layer is acceptable output, an unpackable zip is still the
         // caller's call. Passing `ok` also keeps the sweep off a zip that
         // this level never spent.
-        sweep_spent_entry(ok.produced());
+        sweep_spent_entry_archives(
+            dir,
+            &before,
+            &entry_archives,
+            &entry_split_sets,
+            spend,
+            &refused,
+            ok.produced(),
+        );
         return Ok(ok);
     }
     let mut inner_dirs: Vec<PathBuf> = after
@@ -791,8 +683,139 @@ fn extract_nested_capped(
     }
     // The nested layer(s) this level held are now denested (or not, if a
     // deeper level failed): sweep the spent input archives on full success.
-    sweep_spent_entry(ok.produced());
+    sweep_spent_entry_archives(
+        dir,
+        &before,
+        &entry_archives,
+        &entry_split_sets,
+        spend,
+        &refused,
+        ok.produced(),
+    );
     Ok(ok)
+}
+
+/// Remove the input archives this level fully denested, plus this set's
+/// recovery/verification sidecars. Split out of [`extract_nested_capped`] at
+/// the size gate's ceiling; the closure it replaces moved with its whole
+/// argument intact.
+///
+/// An archive we were handed at this level and then fully denested (its
+/// payload now sits beside it) is disposable furniture; leaving it behind is
+/// what stranded `level2.rar,level3.rar` on disk after a password-chain nest.
+/// `spend` is the safety gate: depth 0 is the user's actual downloaded set
+/// (or an offline `extract` target) - never swept here, its retention is
+/// finalize/policy's call - and so is a pre-existing subfolder seeded from it
+/// (B114); only a level an outer pass (or the in-stream store extractor)
+/// produced holds intermediates. Runs only on a fully-successful denest; a
+/// partial failure keeps every volume for a manual retry. `before` is the
+/// input set, whose files the Case A dance leaves in place, so these paths
+/// stay valid at sweep time. Only top-level input archives - a pre-existing
+/// SUBFOLDER archive (a `pre_sub_dirs` seed) is swept when its own recursion
+/// reaches it as that level's input, and only if that recursion inherited
+/// `spend`.
+fn sweep_spent_entry_archives(
+    dir: &std::path::Path,
+    before: &std::collections::HashSet<PathBuf>,
+    entry_archives: &[PathBuf],
+    entry_split_sets: &[Vec<PathBuf>],
+    spend: bool,
+    refused: &[PathBuf],
+    succeeded: bool,
+) {
+    if !succeeded || !spend || entry_archives.is_empty() {
+        return;
+    }
+    use nzbkit::extract::release_stem;
+    use std::collections::HashSet;
+    // A file an arm REFUSED is not an intermediate this level spent: nothing
+    // opened it, so nothing produced its payload, and it is only here because
+    // the ladder forgave it (a mid-set fragment - `ObfReport::strays`).
+    // Dropped before the stem COUNT as well as before the delete, or one
+    // stray beside one real set reads as two sets and strands the real one.
+    let entry_archives: Vec<PathBuf> = entry_archives
+        .iter()
+        .filter(|p| !refused.contains(p))
+        .cloned()
+        .collect();
+    if entry_archives.is_empty() {
+        return;
+    }
+    let stems: HashSet<String> = entry_archives
+        .iter()
+        .filter_map(|a| a.file_name())
+        .map(|n| release_stem(&n.to_string_lossy()))
+        .collect();
+    // Exactly one release set present: extract_one_level denested it in full,
+    // so every volume is spent. Two independent sets (unusual for a nested
+    // release) can't both be proven consumed - keep them all.
+    if stems.len() != 1 {
+        return;
+    }
+    let stem = stems.into_iter().next().unwrap_or_default();
+    // A head that is part 1 of a split container takes the rest of its set
+    // with it. Expanded HERE - after the refusal filter and after the stem
+    // count - and not into `entry_archives` itself, so neither of those
+    // judgements changes: a refused head expands to nothing, and "how many
+    // release sets were here" still counts sets rather than parts.
+    //
+    // That ordering is load-bearing rather than tidy, and it is measured:
+    // `release_stem` cuts a numbered tail only when it sits behind a
+    // container extension, so `set.7z.001` and `set.7z.002` both read
+    // `set.7z` while `hash.001` and `hash.002` read themselves. Expanded
+    // into `entry_archives` instead, the obfuscated shape would present
+    // three stems where the extractor sees one set, trip the ambiguity guard
+    // above, and quietly stop sweeping the very shape this reaches.
+    let spent_volumes: Vec<PathBuf> = {
+        let mut v: Vec<PathBuf> = Vec::new();
+        for p in &entry_archives {
+            v.push(p.clone());
+            if let Some(set) = entry_split_sets.iter().find(|s| s.contains(p)) {
+                v.extend(set.iter().filter(|q| *q != p).cloned());
+            }
+        }
+        v.sort();
+        v.dedup();
+        v
+    };
+    // The spent archive volumes, plus any recovery/verification sidecar for
+    // THIS set (`.par2`/`.sfv`/`.rev` sharing the stem). A par2 for a
+    // different stem - e.g. the outer post's own `a3.par2` riding along
+    // beside a `level2.rar` - has a different stem and is left alone.
+    for p in spent_volumes.into_iter().chain(
+        before
+            .iter()
+            .filter(|p| p.parent() == Some(dir))
+            .filter(|p| {
+                p.extension()
+                    .map(|e| e.to_string_lossy().to_ascii_lowercase())
+                    .is_some_and(|e| matches!(e.as_str(), "par2" | "sfv" | "rev"))
+            })
+            .filter(|p| {
+                p.file_name()
+                    .map(|n| release_stem(&n.to_string_lossy()) == stem)
+                    .unwrap_or(false)
+            })
+            .cloned(),
+    ) {
+        // A plain remove_file, deliberately NOT the trash-aware helpers (see
+        // the delete_to_trash audit): this branch only runs on a `spend`
+        // level, so every one of these volumes was MATERIALIZED BY OUR OWN
+        // outer extraction seconds ago - the exact bytes a clean one-pass job
+        // consumes in-stream and never writes at all. The user's post (the
+        // outer set) is untouched, and the volumes' content survives as the
+        // extracted payload beside them, so there is nothing here a user
+        // could want back - routing multi-GB scratch through the Trash would
+        // only fill it with files they never saw.
+        match std::fs::remove_file(&p) {
+            Ok(()) => info!(target: "nest", "removed spent intermediate {}", p.display()),
+            Err(e) => warn!(
+                target: "nest",
+                "could not remove spent intermediate {}: {e}",
+                p.display()
+            ),
+        }
+    }
 }
 
 /// The outer volume sets one nested level started with, keyed by the

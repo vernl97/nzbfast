@@ -757,75 +757,9 @@ impl Index {
                 .collect();
             wheres.push(format!("{{}}title_key IN ({})", ps.join(", ")));
         }
-        // The people leg. Release stems are all the FTS index covers, so
-        // "tom cruise" used to find nothing at all unless a filename
-        // happened to say it. A title credited to a matching person is
-        // just as much a hit as one whose stem matches, hence OR rather
-        // than a separate query - one search box, one result set.
-        let people_m = if self.people_fts && q.title_keys.is_empty() {
-            fts_match(&q.q)
-        } else {
-            String::new()
-        };
-        let people_leg = |params: &mut Vec<Box<dyn rusqlite::ToSql>>| -> String {
-            if people_m.is_empty() {
-                return String::new();
-            }
-            params.push(Box::new(people_m.clone()));
-            let n = params.len();
-            format!(
-                " OR {{}}title_key IN (SELECT tp.key FROM title_people tp
-                    WHERE tp.person_id IN
-                          (SELECT rowid FROM people_fts WHERE people_fts MATCH ?{n}))"
-            )
-        };
-        let fts_m = if self.fts {
-            fts_match(&q.q)
-        } else {
-            String::new()
-        };
-        if !fts_m.is_empty() {
-            let p = bind(&mut params, Box::new(fts_m));
-            // Posted stem OR pre-feed name, exactly as `browse()` asks
-            // it: a release rescued from an obfuscated stem carries its
-            // real name ONLY in `pre_title`, so without this leg the
-            // poster wall and "Group by title" could not find a card the
-            // flat Releases list finds by the same words. Gemini4 AIU-10.
-            let pre = if self.pre_fts {
-                format!(" OR {{}}id IN (SELECT rowid FROM pre_fts WHERE pre_fts MATCH {p})")
-            } else {
-                String::new()
-            };
-            let leg = people_leg(&mut params);
-            wheres.push(format!(
-                "({{}}id IN (SELECT rowid FROM rel_fts WHERE rel_fts MATCH {p}){pre}{leg})"
-            ));
-        } else if !q.q.trim().is_empty() {
-            // Every term must appear in the stem - but a people match
-            // satisfies the whole query at once, so it wraps the lot
-            // rather than being ANDed in term by term.
-            //
-            // Unicode fold on both sides (index/fold.rs, TODO 5 phase
-            // 2c): `stem_fold_arm`'s second half is spelled in it.
-            //
-            // Each term may also match the pre-feed name, the same arm
-            // `browse()`'s fallback carries (Gemini4 AIU-10).
-            const PS: &str =
-                "REPLACE(REPLACE(REPLACE(LOWER({}pre_title),'.',' '),'_',' '),'-',' ')";
-            let mut terms: Vec<String> = Vec::new();
-            for term in fold::query(&q.q).split(' ').filter(|t| !t.is_empty()) {
-                let p = bind(&mut params, Box::new(like_escape(term)));
-                let stem_arm = stem_fold_arm("{}", &p);
-                terms.push(format!(
-                    "({stem_arm} OR ({{}}pre_title <> '' AND {PS} LIKE '%' || {p} || '%' ESCAPE '\\'))"
-                ));
-            }
-            if !terms.is_empty() {
-                let leg = people_leg(&mut params);
-                let joined = terms.join(" AND ");
-                wheres.push(format!("(({joined}){leg})"));
-            }
-        }
+        // The people leg, the FTS legs and the term-by-term stem match live
+        // in [`Self::append_search_predicates`].
+        self.append_search_predicates(q, &mut wheres, &mut params);
         if matched_only {
             // LEFT JOIN NULLs fail both predicates, so unmatched groups
             // drop out here too.
@@ -1125,6 +1059,91 @@ impl Index {
             card_from_row,
         )?;
         Ok((rows.collect::<rusqlite::Result<_>>()?, total))
+    }
+
+    /// Append the release-level SEARCH predicates for `q` to `wheres`,
+    /// binding their parameters onto `params`. Split out of
+    /// [`Self::browse_cards_once`] at the size gate's ceiling; the people
+    /// leg and the term-by-term stem match are unchanged.
+    fn append_search_predicates(
+        &self,
+        q: &BrowseQuery,
+        wheres: &mut Vec<String>,
+        params: &mut Vec<Box<dyn rusqlite::ToSql>>,
+    ) {
+        let bind = |params: &mut Vec<Box<dyn rusqlite::ToSql>>, v: Box<dyn rusqlite::ToSql>| {
+            params.push(v);
+            format!("?{}", params.len())
+        };
+        // The people leg. Release stems are all the FTS index covers, so
+        // "tom cruise" used to find nothing at all unless a filename
+        // happened to say it. A title credited to a matching person is
+        // just as much a hit as one whose stem matches, hence OR rather
+        // than a separate query - one search box, one result set.
+        let people_m = if self.people_fts && q.title_keys.is_empty() {
+            fts_match(&q.q)
+        } else {
+            String::new()
+        };
+        let people_leg = |params: &mut Vec<Box<dyn rusqlite::ToSql>>| -> String {
+            if people_m.is_empty() {
+                return String::new();
+            }
+            params.push(Box::new(people_m.clone()));
+            let n = params.len();
+            format!(
+                " OR {{}}title_key IN (SELECT tp.key FROM title_people tp
+                    WHERE tp.person_id IN
+                          (SELECT rowid FROM people_fts WHERE people_fts MATCH ?{n}))"
+            )
+        };
+        let fts_m = if self.fts {
+            fts_match(&q.q)
+        } else {
+            String::new()
+        };
+        if !fts_m.is_empty() {
+            let p = bind(params, Box::new(fts_m));
+            // Posted stem OR pre-feed name, exactly as `browse()` asks
+            // it: a release rescued from an obfuscated stem carries its
+            // real name ONLY in `pre_title`, so without this leg the
+            // poster wall and "Group by title" could not find a card the
+            // flat Releases list finds by the same words. Gemini4 AIU-10.
+            let pre = if self.pre_fts {
+                format!(" OR {{}}id IN (SELECT rowid FROM pre_fts WHERE pre_fts MATCH {p})")
+            } else {
+                String::new()
+            };
+            let leg = people_leg(params);
+            wheres.push(format!(
+                "({{}}id IN (SELECT rowid FROM rel_fts WHERE rel_fts MATCH {p}){pre}{leg})"
+            ));
+        } else if !q.q.trim().is_empty() {
+            // Every term must appear in the stem - but a people match
+            // satisfies the whole query at once, so it wraps the lot
+            // rather than being ANDed in term by term.
+            //
+            // Unicode fold on both sides (index/fold.rs, TODO 5 phase
+            // 2c): `stem_fold_arm`'s second half is spelled in it.
+            //
+            // Each term may also match the pre-feed name, the same arm
+            // `browse()`'s fallback carries (Gemini4 AIU-10).
+            const PS: &str =
+                "REPLACE(REPLACE(REPLACE(LOWER({}pre_title),'.',' '),'_',' '),'-',' ')";
+            let mut terms: Vec<String> = Vec::new();
+            for term in fold::query(&q.q).split(' ').filter(|t| !t.is_empty()) {
+                let p = bind(params, Box::new(like_escape(term)));
+                let stem_arm = stem_fold_arm("{}", &p);
+                terms.push(format!(
+                    "({stem_arm} OR ({{}}pre_title <> '' AND {PS} LIKE '%' || {p} || '%' ESCAPE '\\'))"
+                ));
+            }
+            if !terms.is_empty() {
+                let leg = people_leg(params);
+                let joined = terms.join(" AND ");
+                wheres.push(format!("(({joined}){leg})"));
+            }
+        }
     }
 
     // ---- M30 wall curation: hides, rules, suggestions ----------------
