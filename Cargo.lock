@@ -1500,6 +1500,7 @@ dependencies = [
  "nzbfast-meta",
  "nzbfast-tasks",
  "nzbfast-unpack",
+ "nzbfast-winres",
  "nzbkit",
  "postfast",
  "qrcodegen",
@@ -1702,6 +1703,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "nzbfast-winres"
+version = "0.1.0"
+
+[[package]]
 name = "nzbkit"
 version = "1.0.0"
 dependencies = [
@@ -1789,6 +1794,7 @@ dependencies = [
 name = "nzbtray"
 version = "1.11.0"
 dependencies = [
+ "nzbfast-winres",
  "rustls",
  "serde_json",
  "sha2",

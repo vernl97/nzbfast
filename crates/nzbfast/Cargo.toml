@@ -9,6 +9,10 @@ description = "Speed-focused NZB downloader"
 [lints]
 workspace = true
 
+[build-dependencies]
+# The Windows icon/VERSIONINFO/manifest code shared with crates/nzbtray.
+nzbfast-winres = { path = "../nzbfast-winres" }
+
 [dependencies]
 nzbkit = { path = "../nzbkit", default-features = false, features = ["rar"] }
 # The bottom layer, cut out by step 2 of
@@ -340,8 +344,9 @@ heavy-tests = []
 # `crates/nzbfast-api/build.rs` with the `include_bytes!` sites that read
 # its output (lane 3 of Option C): `env!("OUT_DIR")` names the OUT_DIR of
 # the package being compiled, so the two halves cannot live apart. What
-# is left in this package's build.rs is the Windows icon, VERSIONINFO
-# and manifest, plus the beta serial, and none of it needs a dependency.
+# is left in this package's build.rs is `emit_layout_tests` plus a call
+# into `nzbfast-winres` for the Windows icon, VERSIONINFO and manifest -
+# the code shared with crates/nzbtray, which used to be a twin copy.
 
 # Signing tooling for the update manifest (keygen + detached sign) lives
 # in examples/update_sign.rs so the daemon and the release pipeline use

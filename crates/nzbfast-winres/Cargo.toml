@@ -1,0 +1,14 @@
+[package]
+name = "nzbfast-winres"
+# Build-only helper: the Windows icon, VERSIONINFO and manifest embedded by
+# `crates/nzbfast/build.rs` and `crates/nzbtray/build.rs`. Not shipped and
+# not published - nothing links it, cargo only compiles it to run their
+# build scripts.
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

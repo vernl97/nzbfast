@@ -14,6 +14,10 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[build-dependencies]
+# The Windows icon/VERSIONINFO/manifest code shared with crates/nzbfast.
+nzbfast-winres = { path = "../nzbfast-winres" }
+
 [target.'cfg(windows)'.dependencies]
 # The daemon is always 127.0.0.1, but it is not always plain HTTP: with
 # tls_cert/tls_key set it binds HTTPS, and a tray without a TLS stack
