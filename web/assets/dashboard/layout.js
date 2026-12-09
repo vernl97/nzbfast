@@ -2,14 +2,16 @@
 import { mountMarkup, setChildren, svgIcon } from '../shared/dom.js';
 import { _set_dashHRev, _set_histLimitOverride, activePollAbort, activePollAt, drawHistogram, drawRes, drawSpeed, drawStacked, drawVerifyHealth, fit, fmtBytes, liveFresh, liveStop, openPillMenu, tick, ticking } from './charts.js';
 import { IN_APP_WRAPPER, MOTION_OFF, N, PERIOD, esc, fmtRate, key, keyPrompt, num, rowOrder, setHtml, speedHist, t, tn } from './core.js';
-import { grab, renderQueue } from './indexer-logs.js';
+
 import { inSettings, loadBenchHist } from './ladder.js';
 import { announce, toast } from './upload.js';
-import { cardMenu, drawLadderChart, ladderChartHover, ladderState, redrawUsage, refreshUsage } from './modals.js';
-import { renderHistory } from './history.js';
-import { _set_chartFrac, _set_lastSysArgs, _set_redrawQ, _set_shownSpeed, chartFrac, drawAllCharts, lastFreeHtml, lastSample, lastSysArgs, redrawQ, renderSpeedNumber, shownSpeed, targetSpeed } from './servers.js';
-import { checkWelcome, renderPresetState, showAllCards } from './setup.js';
+
+import { _set_lastSysArgs, _set_redrawQ, drawAllCharts, lastFreeHtml, lastSample, lastSysArgs, redrawQ, renderSpeedNumber } from './servers.js';
+
 import { goDash, navWrite, setCards, setGoGroup, setView, showSettings, srvMax, syncNavPills } from './settings.js';
+import { HIST_ROWS, _set_chartFrac, _set_shownSpeed, chartFrac, ladderState, shownSpeed, targetSpeed } from './state.js';
+import { cardMenu, checkWelcome, drawLadderChart, grab, ladderChartHover, redrawUsage, refreshUsage, renderHistory, renderPresetState, renderQueue, showAllCards } from './services.js';
+import { runtime } from './runtime.js';
 
 // A REPAINT, not a re-evaluation. The draw functions each decide whether
 // their chart should be on screen at all - drawHistogram hides itself
@@ -90,11 +92,9 @@ export function startGlide(){
   })();
 }
 
-
 // Background tabs drop to a 5 s trickle (not zero - embedded webviews can
 // report hidden while actually shown); foregrounding catches up instantly.
 export let slowTick=0;
-
 
 // ---- §6 make-the-dashboard-mine: resizable charts, reorderable cards,
 // hideable cards. All browser-local (localStorage.layoutPrefs, versioned
@@ -365,11 +365,9 @@ export function setDashTab(tab){
   }
 }
 
-
 export function saveLayoutPrefs(p){ localStorage.layoutPrefs=JSON.stringify(p); }
 
 export function resetLayout(){ delete localStorage.layoutPrefs; try{ localStorage.removeItem('nzbfastSysOpen'); }catch(_){} toast(t('toast.layoutReset','Layout reset.')); setTimeout(()=>location.reload(), 300); }
-
 
 // §12a density. There is no compact setting any more - neither the
 // global "Compact mode" nor the per-card ▤. Without card boxes it only
@@ -490,7 +488,6 @@ export function renderLayoutTip(){
   const setToggle=document.getElementById('setLayoutMode');
   if(setToggle) setToggle.addEventListener('click', dismissLayoutTip, {once:true});
 }
-
 
 // ---- §6d "Customise layout" mode -------------------------------------
 // The other half of the coach above. The nudge's job is to say the
@@ -1136,7 +1133,6 @@ export function openCardMgr(){
   return false;
 }
 
-
 // ---- §6b the card manager -------------------------------------------
 // Same three operations as the card tools, as form controls. It owns no
 // state of its own: every row reads the live DOM and layoutPrefs, and
@@ -1256,7 +1252,6 @@ export function armDrag(c){
   document.addEventListener('mouseup', ()=>{ if(dragCard!==c) c.draggable=false; }, {once:true});
 }
 
-
 // A real grip on the bottom edge of every chart. Replaces the browser's
 // native resize:vertical, whose grabber sits in the bottom-right corner
 // and reads as decoration - the one person who asked for resizable charts
@@ -1315,10 +1310,7 @@ export function addChartGrips(){
 // browser pointed at it agrees; expanded-ness and the dragged height are
 // this browser's business and live in layoutPrefs beside the chart
 // heights.
-export let HIST_ROWS=10, HIST_COLOR=true;
-
-export function _set_HIST_ROWS(__v){ return (HIST_ROWS = __v); }
-
+export let HIST_COLOR=true;
 
 export function histRows(){ return HIST_ROWS; }
 
@@ -1510,7 +1502,6 @@ export function addCardGrips(){
     });
   });
 }
-
 
 // Keyboard equivalent of dragging a card past its neighbour. Hidden cards
 // are skipped: stepping "past" something invisible looks like the key did
@@ -2094,13 +2085,11 @@ startGlide();
 // page's figure honest too.
 setInterval(()=>{ if(MOTION_OFF && shownSpeed!==targetSpeed){ _set_shownSpeed(targetSpeed); renderSpeedNumber(); } }, PERIOD*1000);
 
-// Microtask, not a direct call: tick() now touches history-window state
-// (HIST_ROWS, layoutPrefs) SYNCHRONOUSLY before its fetch, and some of
-// those declarations sit below this line - a direct first call dies on
-// the temporal dead zone, and its catch paints "daemon unreachable"
-// over a healthy daemon on every load. The microtask runs after the
-// whole script has initialized.
-queueMicrotask(()=>tick());
+// The first poll. Safe to call directly: the module graph is acyclic and
+// every binding tick() reads (HIST_ROWS in state.js, layoutPrefs below) is
+// initialised before init_layout runs - the old microtask only existed to
+// dodge the circular-import TDZ.
+tick();
  setInterval(()=>{
   if(!document.hidden){ if(!liveFresh()) tick(); }
   else if(++slowTick>=5){ slowTick=0; tick(); }
@@ -2183,3 +2172,6 @@ applyChipColor(true,true);
 }
 }
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { applyChipColor, applyHistColor, connText, displayTitle, histExpanded, histRows, isSysCardId, openCardMgr, redrawCanvases, setDashTab, speedPos, startGlide, syncHeroActive, uiCompact, updateSysSummary });

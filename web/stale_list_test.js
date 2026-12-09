@@ -331,7 +331,7 @@ async function neonServerCases() {
 async function passwordCases() {
   // B187: a speed-limit ask is open; two jobs then want a password.
   const ctx = load(['askText', 'askSettle', 'askOk', 'unlockJob', 'pwAskDrain'],
-    'let askCtx=null; const pwAskQueue=[]; let lastQ={slots:[{nzo_id:"A",password_needed:true},{nzo_id:"B",password_needed:true}]};');
+    'let askCtx=null; function _set_askCtx(v){askCtx=v;} const pwAskQueue=[]; let lastQ={slots:[{nzo_id:"A",password_needed:true},{nzo_id:"B",password_needed:true}]};');
   const box = ctx.document.getElementById('asktext');
   const label = () => box.children.map(c => c.textContent).join('\n');
   let speed = 'pending';

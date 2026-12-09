@@ -4,15 +4,15 @@ import { authHeaders } from '../shared/auth.js';
 import { mountMarkup } from '../shared/dom.js';
 import { actSnd, note } from '../shared/sound.js';
 import { JF_FOLD, reportBtn, svgIc } from './appearance.js';
-import { histSearch, live, push, qCount, tick } from './charts.js';
+import { histSearch, push, qCount, tick } from './charts.js';
 import { MOTION_OFF, _set_dragEndAt, _set_openDrawer, _set_qDragging, actArgs, api, busy, dragEndAt, esc, gb, isTail, key, lastQ, mustOk, num, openDrawer, paused, reportRefusal, setHtml, t, tErr, tn, unit } from './core.js';
-import { renderQueue } from './indexer-logs.js';
-import { askText } from './modals.js';
-import { pipeline } from './queue.js';
+
 import { SECRET_CFG, apiPost, escA, loadSettings, setCfg, setView } from './settings.js';
 import { announce, openHistDrawer, say, snd, toast } from './upload.js';
 import { loadListSrc, loadWatchlist, refreshWatchStatus, watchUnlock } from './watchlist.js';
-
+import { _set_selCats, live, selCats } from './state.js';
+import { askText, pipeline, renderQueue } from './services.js';
+import { runtime } from './runtime.js';
 
 // M24 queue-side password entry (Gary's report: the history 🔑 was the
 // only way in, and it exists only AFTER a job has finished and parked
@@ -622,7 +622,6 @@ export async function jobReport(id){
   }
 }
 
-
 // No busy() around these two, so a throw would land in the onclick's
 // dropped promise: test the answer and report it here instead. tick()
 // runs either way - it is what puts a row the daemon kept back on the
@@ -736,7 +735,6 @@ export async function delHistFiles(id){
   tick();
 }
 
-
 // ---- §129 2f: multi-select + bulk operations ---------------------------
 // A Set of ids is the one source of truth and every row paints its state
 // FROM it, so selection survives every setHtml tbody re-render by
@@ -784,10 +782,6 @@ export function selAnnounce(list){
 // so an open dropdown is never rebuilt under the pointer): that keeps
 // them in the current locale, and the category list fresh.
 
-export let selCats=null;
-
-export function _set_selCats(__v){ return (selCats = __v); }
-
 export function qselFillSelects(){
   const pr=document.getElementById('qselPrio');
   if(pr&&document.activeElement!==pr){
@@ -801,9 +795,9 @@ export function qselFillSelects(){
       +`<option value="//none">${esc(t('drawer.nocat','none'))}</option>`
       +(selCats||[]).map(c=>`<option value="${escA(c)}">${esc(c)}</option>`).join(''));
     if(selCats===null){
-      selCats=[];
-      api('get_cats').then(j=>{ selCats=(j.categories||[]).filter(c=>c!=='*'); qselFillSelects(); })
-        .catch(()=>{ selCats=null; });
+      _set_selCats([]);
+      api('get_cats').then(j=>{ _set_selCats((j.categories||[]).filter(c=>c!=='*')); qselFillSelects(); })
+        .catch(()=>{ _set_selCats(null); });
     }
   }
 }
@@ -1176,7 +1170,6 @@ export async function hBulkRetry(){
   tick();
 }
 
-
 // ---- §129 2f: keyboard shortcuts ---------------------------------------
 // j/k walk the queue + history rows as one list; x toggles the focused
 // row's checkbox; Space pauses/resumes everything; Delete removes the
@@ -1392,3 +1385,6 @@ addEventListener('keydown', e=>{
 });
 }
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { deleteKeptRow, drawerFooter, histUpgradedRow, initMovePace, movePaceChanged, notePauseCost, pauseCostGB, pauseCostOf, stopJob, unlockJob });

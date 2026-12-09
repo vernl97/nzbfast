@@ -3,19 +3,15 @@ import { authHeaders } from '../shared/auth.js';
 import { el as domEl, mountMarkup, setChildren } from '../shared/dom.js';
 import { signOut } from '../shared/signout.js';
 import { getSndOn } from '../shared/sound.js';
-import { deleteKeptRow, histUpgradedRow } from './queue-actions.js';
-import { watchFailRow } from './watchlist.js';
-import { IDX_PAUSED, LIMIT_PCTS, MOTION_OFF, NMAX, PC, PERIOD, _set_IDX_PAUSED, _set_UNIT_BITS, _set_idxQuick, _set_jobBase, _set_lastMbps, _set_lastQ, _set_lastStats, _set_lineHint, _set_linkPeak, _set_linkPeakSrc, _set_offline, _set_openDrawer, _set_paused, actArgs, api, authFail, busy, css, esc, finishChip, finishNotice, fmtRate, idxQuick, isTail, jobBase, key, keyHandoff, keyPrompt, lastQ, lineHint, linkPeak, linkPeakSrc, manualUrl, num, offline, openApiNotice, openDrawer, openHelp, paintNet, paintPauseBtn, pauseFor, pauseNow, paused, pfHist, poolEvents, portLockNotice, provHist, rowKeys, sampleT, setHtml, speedHist, syncLimitPresets, t, tStatus, tn, toggleOffline, togglePause, unit, visFit } from './core.js';
+
+import { IDX_PAUSED, LIMIT_PCTS, MOTION_OFF, NMAX, PC, PERIOD, _set_IDX_PAUSED, _set_UNIT_BITS, _set_idxQuick, _set_jobBase, _set_lastMbps, _set_lastQ, _set_lastStats, _set_lineHint, _set_linkPeak, _set_linkPeakSrc, _set_offline, _set_openDrawer, _set_paused, actArgs, api, authFail, busy, css, esc, finishChip, finishNotice, fmtRate, idxQuick, isTail, jobBase, key, keyHandoff, keyPrompt, lastQ, lineHint, linkPeak, linkPeakSrc, manualUrl, offline, openApiNotice, openDrawer, openHelp, paintNet, paintPauseBtn, pauseFor, pauseNow, paused, pfHist, poolEvents, portLockNotice, provHist, rowKeys, sampleT, setHtml, speedHist, syncLimitPresets, t, tStatus, tn, toggleOffline, togglePause, visFit } from './core.js';
 import { IDX_ON, LOCALE } from './env.js';
-import { renderIdxStatus, renderQueue, setIdxPaused } from './indexer-logs.js';
+
 import { _set_eatVolMode, _set_previewMode, _set_pwPromptMode, _set_updAttnFor, _set_updVersion, _set_wasOffline, handleLifeEvents, pwAskDrain, pwAskQueue, pwLiveAsked, pwPromptMode, say, sayShort, snd, speedSounds, toggleSounds, updAttnFor, wasOffline } from './upload.js';
-import { displayTitle, histExpanded, histRows, isSysCardId, openCardMgr, redrawCanvases, setDashTab, speedPos, syncHeroActive, uiCompact } from './layout.js';
-import { _set_menuOpener, closeMenu, cuOpen, fuOpen, menuKey, placeMenu } from './modals.js';
-import { histFilter, histRowSpace, histSpaceHtml, lastHistSlots, renderHistory } from './history.js';
-import { SHAPE_EN, forceChip, mediaLabel, mediaWhy, pipeline } from './queue.js';
-import { _set_chartFrac, _set_lastSample, _set_speedSuffix, _set_targetSpeed, chartFrac, renderPrefetchNow, renderSpeedNumber } from './servers.js';
-import { checkWelcome, goSetting, watchPresetState } from './setup.js';
-import { escA, goDash, renderTuneHint, setCfg, setView } from './settings.js';
+
+import { SHAPE_EN, _set_chartFrac, _set_live, _set_targetSpeed, chartFrac, emaHist, lastHistSlots, live } from './state.js';
+import { _set_lastSample, _set_menuOpener, _set_speedSuffix, checkWelcome, closeMenu, cuOpen, deleteKeptRow, displayTitle, escA, forceChip, fuOpen, goDash, goSetting, histExpanded, histFilter, histRowSpace, histRows, histSpaceHtml, histUpgradedRow, isSysCardId, mediaLabel, mediaWhy, menuKey, openCardMgr, pipeline, placeMenu, redrawCanvases, renderHistory, renderIdxStatus, renderPrefetchNow, renderQueue, renderSpeedNumber, renderTuneHint, setCfg, setDashTab, setIdxPaused, setView, speedPos, syncHeroActive, uiCompact, watchFailRow, watchPresetState } from './services.js';
+import { runtime } from './runtime.js';
 
 export async function pollIdxStats(){
   // With the indexer switched off both consumers have nothing to say
@@ -76,7 +72,6 @@ export async function toggleIdxPaused(){
   await setIdxPaused(el, !IDX_PAUSED);
   pollIdxStats();
 }
-
 
 export function relabelLimitOptions(){
   document.querySelectorAll('#limitSel option').forEach(o=>{
@@ -183,44 +178,11 @@ export function fmtClock(unix){
   try{ return CLOCK_FMT.format(new Date(t*1000)); }catch(_){ return ''; }
 }
 
-export function fmtBytes(n){
-  if(n>=1e12) return num(n/1e12,2)+' '+unit('TB');
-  if(n>=1e9) return num(n/1e9,1)+' '+unit('GB');
-  return num(n/1e6,0)+' '+unit('MB');
-}
-
-// A job's own size, as opposed to fmtBytes' machine readouts (RAM, disk
-// free). Two deliberate differences from fmtBytes:
-//
-// - 1024, not 1000. This is the number someone checks against what their
-//   indexer said and against the same release in SABnzbd, and both of
-//   those are binary - the same measured convention API_MB pins the `mb`
-//   field to in serve.rs. Scaling it decimally would show a 42.2 GiB
-//   release as 45.31 GB, which reads as nzbfast getting the size wrong.
-// - Two decimals at GiB/TiB, where fmtBytes' whole-MB rounding would turn
-//   a 700 MiB file into "700 MiB" and a 3.4 MiB par2 into "3 MiB".
-export function fmtSize(n){ return isFinite(n) ? fmtMB(n/1048576) : '-'; }
-
-// Sizes reach the dashboard through the SAB-shaped API as an MB string
-// (MiB - see API_MB in serve.rs), and the queue used to print it
-// verbatim: a 1.8 GiB job read "1727.39 MB". The field itself has to stay
-// MB for Sonarr/Radarr, so the scaling belongs here.
-//
-// It says MiB/GiB/TiB because that is what it computes. It used to divide
-// by 1024 and print "GB", so a 100 GiB job read "100.00 GB" in its own
-// row while contributing "107.4 GB" to the decimal disk-space banner
-// directly above it - the same download, two numbers, both called GB.
-// The base is the right one and stays; the label was the bug.
-export function fmtMB(mb){
-  const v=typeof mb==='number'?mb:parseFloat(mb);
-  if(!isFinite(v)) return '-';
-  if(v>=1048576) return num(v/1048576,2)+' '+unit('TiB');
-  if(v>=1024) return num(v/1024,2)+' '+unit('GiB');
-  // Below 10 MiB the second decimal is the difference between "0.35 MiB"
-  // and a par2 volume that reads as "0 MiB".
-  return num(v, v>=10?1:2)+' '+unit('MiB');
-}
-
+// Byte/size formatters are the shared implementation (fmt.js), re-exported
+// here because charts was their historical home; fmt_test.js pins the shared
+// arithmetic.
+import { fmtBytes, fmtMB, fmtSize } from './fmt.js';
+export { fmtBytes, fmtMB, fmtSize };
 
 // High-DPI canvas sizing.
 export function fit(cv){
@@ -301,7 +263,6 @@ export function drawArea(cv, data, color, frac=0, floorMax=0){
 }
 
 // Throughput chart wrapper: area + moving average + high/low watermarks.
-export const emaHist=[];
 
 // Percent of the link's learned peak, for labels. '' when unanchored.
 export function pctOfPeak(mbps){
@@ -625,7 +586,6 @@ export function drawStacked(cv, rows, frac=0){
   });
 }
 
-
 // Multi-series utilization chart on a shared 0-100% axis (the resource
 // monitor). Each series is pre-normalized to its own ceiling; the real
 // full-scale value per series is printed color-coded at the top right so
@@ -689,9 +649,7 @@ export function drawLines(cv, series, frac=0){
   ctx.textAlign='left';
 }
 
-
 export function push(arr,v){ arr.push(v); while(arr.length>NMAX) arr.shift(); }
-
 
 // Host-resource ring buffers (raw values; normalized at draw time so the
 // whole history rescales when a new session peak appears). All four are
@@ -705,17 +663,13 @@ export let resLive=false, provLive=false;
 
 export function _set_resLive(__v){ return (resLive = __v); }
 
-
 export function _set_provLive(__v){ return (provLive = __v); }
-
 
 export let resInfo=null, lastDiskW=null;
 
 export function _set_resInfo(__v){ return (resInfo = __v); }
 
-
 export function _set_lastDiskW(__v){ return (lastDiskW = __v); }
-
 
 export function drawRes(frac=0){
   const H=resInfo; if(!H) return;
@@ -753,7 +707,6 @@ export function drawRes(frac=0){
     stat(css('--p4'),t('res.diskwrite','Disk write'),fmtRate(resHist.dw[resHist.dw.length-1]||0),`${t('res.peak','peak')} ${fmtRate(dwScale)}`)+
     stat(css('--p0'),t('res.net','Net'),fmtRate(resHist.net[resHist.net.length-1]||0),`${t('res.peak','peak')} ${fmtRate(netScale)}`));
 }
-
 
 // Speed histogram: how the session's speed samples distribute across 16
 // buckets from 0 to peak. Height = time spent at that speed, so the tall
@@ -833,7 +786,6 @@ export function drawHistogram(){
   ctx.textAlign='left';
 }
 
-
 // Verify-health timeline: bad PAR2 blocks per download over recent
 // history, right-anchored fixed-step (newest at the right edge). Clean
 // downloads are low green ticks; damage rises in warn/bad color.
@@ -898,7 +850,6 @@ export function drawVerifyHealth(slots){
   ctx.globalAlpha=1;
 }
 
-
 export let ticking=false;
 
 export let activePollAbort=null, activePollAt=0;
@@ -936,20 +887,15 @@ export let dashQRev=0, dashHRev=0, dashESeq=0, dashEHave=false, lastQFull=null, 
 
 export function _set_dashHRev(__v){ return (dashHRev = __v); }
 
-
 export function _set_dashESeq(__v){ return (dashESeq = __v); }
 
-
 export function _set_dashEHave(__v){ return (dashEHave = __v); }
-
 
 export let histSearch='', histLimitOverride=0, histFull={};
 
 export function _set_histSearch(__v){ return (histSearch = __v); }
 
-
 export function _set_histLimitOverride(__v){ return (histLimitOverride = __v); }
-
 
 // The window `lastHist` was fetched FOR. When the wanted window
 // differs (filter click, search, expand - even one landing while a
@@ -1111,7 +1057,6 @@ export function _set_busyShown(__v){ return (busyShown = __v); }
 // goes to '\0' on any layout reset (core.js), so a reset still folds.
 let lastFoldKey=null, lastFoldHeaderW=-1;
 
-
 export function busyLabel(tok){
   const [k,fb]=BUSY_META[tok]||['',tok];
   return k?t(k,fb):fb;
@@ -1133,7 +1078,6 @@ export function busyChipHtml(shown,rest){
       ` title="${escA(rest.map(busyLabel).join(', '))}" data-act="busy-more-menu">+${rest.length}</button>`;
   return html;
 }
-
 
 // ---- what a chip lets you DO ------------------------------------------
 // A status you can see and not act on is a status that sends people
@@ -1194,7 +1138,6 @@ export const BUSY_ACTS={
 // which is the difference between a short menu and a menu that looks
 // unfinished.
 export const BUSY_NOSTOP=new Set(['moving','maintenance','list sync']);
-
 
 // A setting written from the header. setCfg already toasts and reloads
 // the settings page's controls, so the chip's own feedback is the chip
@@ -1401,7 +1344,7 @@ export function renderBusyChips(list){
 // The poll's payload, pushed once a second. `fetch`, not EventSource, to
 // keep credentials in headers. Never runs beside a poll: both move the
 // same cursors.
-export let live=null, liveRetryAt=0, liveOk=false;
+export let liveRetryAt=0, liveOk=false;
 
 // Exponential retry for the dashboard stream. A logged-out tab answers
 // 401/403 on every attempt and a proxy that closes streams early ends
@@ -1444,19 +1387,14 @@ export function sseRefused(res){
   return true;
 }
 
-
-export function _set_live(__v){ return (live = __v); }
-
-
 export function _set_liveRetryAt(__v){ return (liveRetryAt = __v); }
-
 
 export function liveStop(){
   if(!live) return;
   // Heard nothing at all: a buffering proxy.
   if(!live.got && Date.now()-live.opened>3000) liveRetryAt=Date.now()+60000;
   live.ctl.abort();
-  live=null;
+  _set_live(null);
 }
 
 export function liveWindow(){ return queueWindowExtra()+histWindowExtra(); }
@@ -1471,7 +1409,7 @@ export async function liveStart(){
   const win=histWindowExtra(), qwin=queueWindowExtra();
   const me={ctl:new AbortController(), win:qwin+win, got:0,
             opened:Date.now(), seen:Date.now()};
-  live=me;
+  _set_live(me);
   const extra=`&stream=1&queue_rev=${qwin===qAppliedWin?dashQRev:0}`
     +`&history_rev=${win===histAppliedWin?dashHRev:0}`
     +(dashEHave?`&events=${dashESeq}`:'')+qwin+win;
@@ -1957,3 +1895,6 @@ addEventListener('visibilitychange',()=>{
 });
 }
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { _set_busyShown, _set_dashEHave, _set_dashESeq, _set_liveRetryAt, tick });

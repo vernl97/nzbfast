@@ -47,7 +47,6 @@ tr.drawer:hover{background:transparent}
 .dforce .ghost.mini{margin:0;display:inline-flex;align-items:center;gap:4px}
 .dsrv{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:var(--fs-sm);color:var(--dim)}
 .dsrv b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
-.dgrid{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:var(--fs-sm);max-width:420px}
 .dmeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:var(--fs-sm)}
 .dmeta-item{display:inline-flex;align-items:center;gap:5px}
 .dmeta-lbl{color:var(--dim);font-size:var(--fs-sm)}
@@ -189,7 +188,6 @@ select.ctl:focus{outline:1px solid var(--acc)}
 #histCard.is-empty{position:relative}
 #histCard.is-empty h3 .hlp{position:absolute;float:none;margin:0;inset-inline-end:2px;top:50%;transform:translateY(-50%)}
 .qstats #qClear:hover,.qstats #qClear:focus-visible{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,transparent)}
-.pstate{font-size:var(--fs-sm);margin-top:3px;color:var(--dim);font-variant-numeric:tabular-nums}
 #queue button.mini:disabled{opacity:.3;cursor:default}
 #queue tbody tr.qrow{transition:background .1s ease}
 #queue tbody tr.qrow:hover{background:color-mix(in srgb,var(--acc) 5%,var(--surface-2))}
@@ -402,8 +400,6 @@ button.hlp{display:inline-grid;place-items:center;background:transparent;padding
 .qstrip.verify>i{background:var(--p1)}
 .qstrip.extract>i{background:var(--p4)}
 .qstrip.lag>i{background:var(--p2)}
-/* A lagging stage's words, with the speed verdict, under the name. */
-#queue .qmeta .qlag{color:var(--warn)}
 @media (prefers-reduced-motion:reduce){.qbar>i,.qstrip>i,.qbar-txt.on-fill{transition:none}
   .qbar.is-indet>i{animation:none;inset-inline-start:0;width:100%;background:color-mix(in srgb,var(--acc) 14%,var(--surface-2))}
   .qbar.is-indet.ph-verify>i,.qbar.is-indet.ph-extract>i{background:color-mix(in srgb,var(--qph) 16%,var(--surface-2))}}

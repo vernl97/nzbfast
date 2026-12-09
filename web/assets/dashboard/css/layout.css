@@ -79,12 +79,6 @@ body.speed-in-bar #heroCard:not(.has-active){display:none!important}
 body:not(.layoutedit) #hiddenBar.empty{display:none!important}
 .qstats{float:inline-end;display:inline-flex;align-items:center;gap:12px;margin-top:-2px;
   text-transform:none;letter-spacing:0;font-weight:450;font-size:var(--fs-sm)}
-.qstat{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.qstat .ic{opacity:.85}
-button.qstat-btn{background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);
-  padding:2px 6px;margin:-2px -6px;min-height:0;font:inherit;color:var(--dim);cursor:pointer;
-  transition:background-color .14s ease,border-color .14s ease,color .14s ease}
-button.qstat-btn:hover,button.qstat-btn:focus-visible{color:var(--fg);background:var(--surface-2);border-color:var(--line)}
 .qstats button.ghost{margin:0;height:26px;padding:0 10px;font-size:var(--fs-sm);display:inline-flex;align-items:center}
 .qstats button.ghost.iconbtn,#dashview .h3tools button.ghost.iconbtn{width:26px;padding:0;justify-content:center}
 .hsearch{position:relative;display:inline-flex;align-items:center}
@@ -526,13 +520,6 @@ body:not(.noidx) .idxoff{display:none!important}
 body.compact #dashview .card{padding:9px 2px 4px}
 body.compact #dashview .card h3{margin:0 0 6px}
 body.compact #dashview .hint{display:none}
-/* U1: the sentences that explain a stalled bar survive Compact. The
-   activity line under a queue row's bar and the hold banner (#qspace)
-   are deliberately NOT .hint - the hint hide above drops secondary
-   prose, and these are the only place a stuck row says why. This pin
-   keeps the actline shown even if a tidy ever folds it into .hint;
-   #qspace shows and hides by inline style, so its guard is this note. */
-body.compact #dashview .actline{display:block}
 body.compact #dashview{--secgap:9px;gap:var(--secgap)}
 body.compact .tiles{gap:8px;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
 body.compact .tile{padding:7px 10px}
@@ -642,7 +629,6 @@ body.dense #speedEquiv,body.dense #pfNow{display:none}
    speed chart's wrap sits inside .hero, so this cannot catch it). */
 body.dense #heroCard>.chartwrap{display:none!important}
 body.dense #active{margin-top:6px}
-body.dense #active .actline{font-size:var(--fs-xs)}
 /* Sparkline heights for the two chart cards. !important because the
    grab-resize writes an inline height; the grip hides with it so the
    two mechanisms never fight (idlecompact set the precedent). */
@@ -724,29 +710,8 @@ body.dense #dashview .chgrip{display:none}
 .bar{height:9px;border-radius:var(--radius-sm);background:var(--surface-2);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:var(--radius-sm);background:var(--acc);transition:width .5s ease}
 .bar.is-paused i{background:color-mix(in srgb,var(--warn) 58%,var(--surface-2))}
-.progrow{display:flex;align-items:center;gap:8px}
-.progrow .bar{flex:1;min-width:0}
-.progrow .pct{flex:none;font-size:var(--fs-sm);color:var(--dim);font-variant-numeric:tabular-nums;min-width:3.2em;text-align:end}
-/* Verify and unpack as bands along the bottom of the download's own
-   bar (pipeInlineHtml): the stages run at the same time, so they share
-   one track. Unpack sits on the bottom edge, verify just above it; both
-   are capped at the fill, so a band ending short of the fill's edge is
-   exactly the lag. The bar grows 2px to give them room. */
-.bar.has-stg{height:11px;position:relative}
-.bar .stg{position:absolute;inset-inline-start:0;height:2px;transition:width .5s ease}
-.bar .stg.verify{bottom:2px;background:var(--ok)}
-.bar .stg.extract{bottom:0;background:var(--acc2)}
 .pipemeta{font-size:var(--fs-xs);margin-top:3px;font-variant-numeric:tabular-nums}
 .pipemeta.lag{color:var(--warn)}
-@media (prefers-reduced-motion:reduce){.bar .stg{transition:none}}
-/* One line, ellipsized to the cell it sits in. width:0 keeps the nowrap
-   sentence out of the auto-layout width algorithm (a 60-char whyslow
-   clause would otherwise widen the Progress column to fit itself);
-   min-width:100% then fills whatever width the column actually got -
-   the th default or the user's stored colgroup width - so widening the
-   column widens the sentence. The old fixed max-width:150px cut phase
-   sentences to a few words no matter how wide the cell was. */
-.actline{font-size:var(--fs-sm);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:0;min-width:100%}
 /* §129 4b discoverability: the whyslow verdict on a downloading row is
    the answer, and it is also the door to the evidence behind it. The
    clause has been on the row since the feature shipped and read as

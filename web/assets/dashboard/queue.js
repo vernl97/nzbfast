@@ -2,23 +2,18 @@
 // Source modules: queue-history.js
 import { note } from '../shared/sound.js';
 import { JF_FOLD, svgIc } from './appearance.js';
-import { _set_lastDiskW, _set_provLive, _set_resInfo, _set_resLive, drawRes, drawStacked, lastDiskW, live, push, renderEvTip, resHist, tick } from './charts.js';
+import { _set_lastDiskW, _set_provLive, _set_resInfo, _set_resLive, drawRes, drawStacked, lastDiskW, push, renderEvTip, resHist, tick } from './charts.js';
 import { MOTION_OFF, PC, _set_lastProvSort, _set_lastT, _set_poolEvents, _set_provOrder, actArgs, api, esc, fmtRate, gb, key, lastProvSort, lastQ, lastServerBytes, lastT, num, paused, poolEvents, provHist, provOrder, provSortSecs, reportRefusal, rowHost, rowKeys, rowOrder, setHtml, speedHist, t, tn, unit } from './core.js';
-import { paintProvNotice, refusalDetailHtml, renderQueue } from './indexer-logs.js';
+
 import { srvAutoConn, srvList, srvTuned } from './ladder.js';
 import { connText, provName, updateSysSummary } from './layout.js';
 import { provColor, provUsageCell, usageByProv } from './modals.js';
 import { _set_lastDiskHost, _set_lastSessionBytes, capChip, paintQueueFree, renderSpeedEquiv } from './servers.js';
 import { apiPost, escA, shortWhen, srvAsked, srvMax, tuneAgeChip, tuneApplies } from './settings.js';
 import { say, snd, toast } from './upload.js';
-
-export const SHAPE_EN={
-  'rar5':'RAR5','rar4':'RAR4','7z':'7z','zip':'zip',
-  'store':'stored','compressed':'compressed','mixed':'mixed',
-  'encrypted':'encrypted',
-  'one-pass':'one-pass','unlock-at-end':'unlocked at the end',
-  'on-disk':'unpacked after download','mixed-pass':'partly on disk',
-  'inner-7z':'7z inside','inner-rar':'RAR inside'};
+import { SHAPE_EN, live } from './state.js';
+import { paintProvNotice, refusalDetailHtml, renderQueue } from './services.js';
+import { runtime } from './runtime.js';
 
 export function shapeBadge(tag){
   const toks=String(tag||'').split(/\s+/).filter(Boolean).slice(0,8);
@@ -301,7 +296,6 @@ export function healthBadge(h){
   return ` <span class="hbadge ${cls}" title="${escA(w?recTip(w):healthTip(h))}">${body}</span>`;
 }
 
-
 // §76 quality chip: what the file's own header says it is, read while it
 // downloads. "2160p HEVC HDR10 · DDP 5.1".
 //
@@ -442,7 +436,6 @@ export const IDENT_SRC={srrdb:'srrdb', xrel:'xREL', 'par-hash':'PAR2', 'mkv-titl
 
 export function identSource(src){ return IDENT_SRC[src]||''; }
 
-
 // The canonical name beside the posted one, in the history row itself.
 // This is the whole payoff for an obfuscated post: the row reads
 // "8a7f2c1b… · Example.Movie.2019.1080p-GRP" instead of a hash alone.
@@ -500,7 +493,6 @@ export function lane(cls,label,done,total,note){
   return `<div class="lane ${cls}"><div class="top"><span class="lbl">${label}</span>
     <span class="note">${note}</span></div><div class="bar"><i data-s="width:${pct}%"></i></div></div>`;
 }
-
 
 // The per-stage detail of the active download: download, verify and
 // unpack, each labelled with its exact figure. The queue row carries all
@@ -890,3 +882,6 @@ export function pipeline(s,mbps,queued,done,failed){
   }
 }
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { dupHeld, forceBlock, forceChip, healthDetail, insBlock, lane, mediaLabel, mediaWarnBlock, mediaWhy, pipeline, storagePauseBlock, unforceJobs });

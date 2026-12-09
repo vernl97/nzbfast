@@ -1414,29 +1414,24 @@ mod tests {
     #[test]
     fn byte_formatters_label_the_base_they_divide_by() {
         for name in ["fmtMB", "fmtSize"] {
-            let b = fn_body(name);
+            let b = fn_body_in(shared_js(), name);
             assert!(
-                !b.contains("unit('MB')") && !b.contains("unit('GB')") && !b.contains("unit('TB')"),
+                !b.contains("u('MB')") && !b.contains("u('GB')") && !b.contains("u('TB')"),
                 "{name} is 1024-based and must say MiB/GiB/TiB, not MB/GB/TB"
             );
         }
         for name in ["fmtBytes", "fmtGB"] {
-            let b = fn_body(name);
+            let b = fn_body_in(shared_js(), name);
             assert!(
-                !b.contains("unit('MiB')")
-                    && !b.contains("unit('GiB')")
-                    && !b.contains("unit('TiB')"),
+                !b.contains("u('MiB')") && !b.contains("u('GiB')") && !b.contains("u('TiB')"),
                 "{name} is 1000-based and must say MB/GB/TB, not MiB/GiB/TiB"
             );
         }
         // Every symbol those formatters ask for has to be in the English
         // table, or unit()'s fallback renders "undefined" in every locale
-        // that has no override of its own.
-        let en = dashboard_js()
-            .split("const UNIT_EN=")
-            .nth(1)
-            .and_then(|s| s.split('\n').next())
-            .expect("UNIT_EN table");
+        // that has no override of its own. The table now lives in the shared
+        // formatter module, not the dashboard.
+        let en = shared_js();
         for k in ["MB:", "GB:", "TB:", "MiB:", "GiB:", "TiB:"] {
             assert!(en.contains(k), "UNIT_EN is missing {k}");
         }

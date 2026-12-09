@@ -261,13 +261,17 @@ for (const [shell, entry] of [
 // doing nothing in the browser.
 {
   const dashHtml = fs.readFileSync(path.join(WEB, 'dashboard.html'), 'utf8');
-  const eventsSrc = fs.readFileSync(path.join(ASSETS, 'dashboard', 'events.js'), 'utf8');
   const dashModules = fs.readdirSync(path.join(ASSETS, 'dashboard'))
     .filter(f => f.endsWith('.js'))
     .map(f => ({
       name: 'web/assets/dashboard/' + f,
       src: fs.readFileSync(path.join(ASSETS, 'dashboard', f), 'utf8'),
     }));
+  // The dispatcher was split by domain: registrations live in events*.js.
+  const eventsSrc = dashModules
+    .filter(m => /\/events[^/]*\.js$/.test(m.name))
+    .map(m => m.src)
+    .join('\n');
 
   const regs = [...eventsSrc.matchAll(
     /regStatic\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']/g)]

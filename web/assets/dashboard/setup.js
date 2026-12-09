@@ -3,12 +3,14 @@
 import { el as domEl, mountMarkup, setChildren } from '../shared/dom.js';
 import { getSndOn, sndPrefs } from '../shared/sound.js';
 import { LOOK_KEYS, loadLookControls, setTheme } from './appearance.js';
-import { heroHist, live, tick } from './charts.js';
+import { heroHist, tick } from './charts.js';
 import { PERIOD, actArgs, api, busy, esc, fmtRate, key, manualUrl, provSortSecs, t, tErr, tn, unit } from './core.js';
 import { IDX_ON, LOCALES } from './env.js';
 import { cardLabel, cleanTitleEnabled, footSys, hideCard, layoutPrefs, renderLayoutTip, setDashTab, setDense } from './layout.js';
 import { _set_navReady, _set_navRouting, apiPost, escA, loadSettings, navReady, noteServerConfig, renderSignoutPill, setCfg, setGoCard, setGoGroup, setView, syncDependentRows } from './settings.js';
 import { adEnabled, fillVoices, notifyOn, paintSndBtn, renderSndEvents, say, sndSpdUI, toast } from './upload.js';
+import { live } from './state.js';
+import { runtime } from './runtime.js';
 
 export function renderSetup(c){
   const g=document.getElementById('setupGrid'); if(!g||!c) return;
@@ -107,7 +109,6 @@ export function goSetting(sk){ setView('settings'); setGoCard(sk); return false;
 // there is nothing to remember.
 
 export function showAllCards(){ showAllCards.used=true; document.body.classList.remove('firstrun'); }
-
 
 // The first-run checklist, built from the daemon's real config so a step
 // that is already satisfied reads as done instead of nagging.
@@ -236,7 +237,6 @@ export function renderSetupSteps(c){
     `</span></li>`).join(''));
 }
 
-
 // The first-run look chooser. The list is the optional cards themselves
 // and the boxes drive the same hideCard() the ✕ buttons do - one
 // preference system with two doors. Labels come straight from each
@@ -270,7 +270,6 @@ export function welcomeLookOne(id,on){ hideCard(id,!on); renderWelcomeLook(); }
 
 export function welcomeLookAll(on){ welcomeLookIds().forEach(id=>hideCard(id,!on)); renderWelcomeLook(); }
 
-
 // The look presets. Classic: a plain, light, compact dashboard - queue,
 // history and the headline only - for people who want a downloader that
 // looks like a downloader. Dense: everything Full shows at a fraction of
@@ -302,7 +301,6 @@ export function presetSig(){
   return [...LOOK_KEYS.map(g), g('uiCompact'), g('layoutPrefs')].join('\u0001');
 }
 
-
 // The look has more writers than `setLook`: theme, accent, text size,
 // the custom colour pickers, the compact checkbox, hiding a card and
 // moving one all move `presetSig` without passing through it. Teaching
@@ -320,7 +318,6 @@ export function watchPresetState(){
   lastPresetSig=sig;
   renderPresetState();
 }
-
 
 // Light the preset the user is on, and say when they have moved off it.
 // Runs over BOTH button sets (Settings and the welcome card) - they are
@@ -381,7 +378,6 @@ export function applyPreset(which){
        :dense?t('preset.dense.done','Dense look applied: small cards, short graphs, the whole picture on one screen.')
              :t('preset.full.done','Full dashboard restored: graphs and extra cards are back.'));
 }
-
 
 // ======================================================== §129 4c ========
 // The second empty state, and the role presets.
@@ -462,7 +458,6 @@ export async function copyStartUrl(btn){
   try{ await navigator.clipboard.writeText(location.origin); toast(t('start.arr.copied','Address copied.')); }
   catch(_){ toast(t('start.arr.copyfail','Could not reach the clipboard - select the address and copy it by hand.'), true); }
 }
-
 
 // ---- Role presets -------------------------------------------------------
 // Who actually arrives, from the competitive audit's switcher list:
@@ -788,7 +783,6 @@ export function init_servers_diag(){
 // callers were rendering the wrong thing anyway.)
 loadSetup();
 
-
 document.getElementById('ui_sounds').checked=getSndOn();
 
 document.getElementById('ui_errpopup').checked=!!sndPrefs.popupErr;
@@ -867,3 +861,6 @@ window.addEventListener('hashchange', applyRoute);
 checkWelcome();
 }
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { applyRoute, checkWelcome, goSetting, loadSetup, renderPresetState, renderSetup, showAllCards, watchPresetState });

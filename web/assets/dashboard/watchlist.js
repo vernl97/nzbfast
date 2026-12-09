@@ -5,10 +5,10 @@ import { note } from '../shared/sound.js';
 import { pollIdxStats, tick } from './charts.js';
 import { actArgs, api, busy, esc, key, mustOk, paused, setHtml, t, tErr, tn } from './core.js';
 import { IDX_COUNT, IDX_ON, LOCALE, SPOT_ON, WATCH_OK } from './env.js';
-import { firstClause } from './history.js';
-import { stopJob } from './queue-actions.js';
-import { escA, loadSettings, setCfg, shortWhen } from './settings.js';
+
 import { say, sayShort, snd, toast } from './upload.js';
+import { escA, firstClause, loadSettings, setCfg, shortWhen, stopJob } from './services.js';
+import { runtime } from './runtime.js';
 
 export const WL_QUALS=['any','480p','576p','720p','1080p','2160p','remux'];
 
@@ -834,3 +834,6 @@ export async function delWatchFailed(ref){
 // selected on open, so "copy it by hand" is one keystroke rather than a
 // drag across a scroller.
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { watchFailRow });

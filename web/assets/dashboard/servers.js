@@ -2,17 +2,16 @@
 // Source modules: servers-diag.js
 import { appendMarkup, applySafeCssDecl, mountMarkup } from '../shared/dom.js';
 import { note } from '../shared/sound.js';
-import { drawRes, drawSpeed, drawStacked, fmtBytes, fmtMB, live, provLive, resLive, tick } from './charts.js';
+import { drawRes, drawSpeed, drawStacked, fmtBytes, fmtMB, provLive, resLive, tick } from './charts.js';
 import { PERIOD, UNIT_BITS, actArgs, api, bitsEquivalent, busy, esc, fmtRate, gb, key, lastQ, num, paused, pfHist, rateParts, rowOrder, speedHist, t, tErr, tn, unit } from './core.js';
-import { anchorSrcLbl } from './indexer-logs.js';
+
 import { _set_srvDrawn, _set_srvEditIdx, _set_srvEditKey, offerOff, srvAutoConn, srvDrawn, srvEditIdx, srvEditKey, srvKey, srvList, srvTuned } from './ladder.js';
-import { connText, updateSysSummary } from './layout.js';
-import { askImport, askText, modalClose, modalOpen } from './modals.js';
-import { notePauseCost } from './queue-actions.js';
-import { pipeline } from './queue.js';
+
 import { _set_remoteLoaded, apiPost, escA, loadSettings, remoteLoaded, setSmooth, srvAsked, srvNowIndex, tuneAgeChip, tuneAgeDays, tuneApplies, tuneExpired } from './settings.js';
 import { say, toast } from './upload.js';
-
+import { chartFrac, live, shownSpeed, targetSpeed } from './state.js';
+import { anchorSrcLbl, askImport, askText, connText, modalClose, modalOpen, notePauseCost, pipeline, updateSysSummary } from './services.js';
+import { runtime } from './runtime.js';
 
 export async function loadRemote(){
   if(remoteLoaded) return; _set_remoteLoaded(true);
@@ -32,7 +31,6 @@ export async function loadRemote(){
     if(!(r.urls||[]).length) mountMarkup(box, `<span class="dim">${t('set.remote.none','no network addresses detected')}</span>`);
   }catch(e){}
 }
-
 
 // Main-page Setup strip - read-only "at a glance" of the key config, so
 // you don't have to open Settings to see how things are set.
@@ -852,16 +850,11 @@ export async function delServer(i,btn){
 
 // Index maintenance (M16): metadata re-download / full db wipe.
 
-export let lastSample=performance.now(), targetSpeed=0, shownSpeed=0, speedSuffix='';
+export let lastSample=performance.now(), speedSuffix='';
 
 export function _set_lastSample(__v){ return (lastSample = __v); }
 
-export function _set_targetSpeed(__v){ return (targetSpeed = __v); }
-
-export function _set_shownSpeed(__v){ return (shownSpeed = __v); }
-
 export function _set_speedSuffix(__v){ return (speedSuffix = __v); }
-
 
 // Smoothed fractional scroll offset shared by all scrolling charts.
 // Chases the raw (now-lastSample)/PERIOD phase instead of tracking it
@@ -869,10 +862,6 @@ export function _set_speedSuffix(__v){ return (speedSuffix = __v); }
 // shifts the history one slot - the -1 rebase in tick() plus this
 // low-pass keep the glide continuous through early, late, and skipped
 // samples alike.
-
-export let chartFrac=0;
-
-export function _set_chartFrac(__v){ return (chartFrac = __v); }
 
 export function renderSpeedNumber(){
   const el=document.getElementById('speed');
@@ -1029,3 +1018,6 @@ export let redrawQ=0;
 
 export function _set_redrawQ(__v){ return (redrawQ = __v); }
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { _set_lastSample, _set_speedSuffix, drawAllCharts, loadRemote, renderPrefetchNow, renderServers, renderSpeedNumber, saveServer });

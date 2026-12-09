@@ -3,11 +3,13 @@
 import { authHeaders } from '../shared/auth.js';
 import { mountMarkup } from '../shared/dom.js';
 import { note } from '../shared/sound.js';
-import { live, tick } from './charts.js';
+import { tick } from './charts.js';
 import { actArgs, api, busy, esc, key, setHtml, t, tErr } from './core.js';
 import { LOCALE } from './env.js';
 import { escA } from './settings.js';
 import { previewMode, say, toast } from './upload.js';
+import { live } from './state.js';
+import { runtime } from './runtime.js';
 
 export const PROBE={};
                                    // nzo_id -> {at, j, busy}
@@ -144,7 +146,6 @@ export function probeHtml(id, quiet){
   probeFetch(id);
   return `<div id="pv-${escA(id)}"${quiet?' data-quiet="1"':''} data-s="margin-top:7px">${probeBody(id)}</div>`;
 }
-
 
 // ---------------------------------------------------------------------
 // §73 phase 2: can THIS browser open the file, and if so, open it here
@@ -597,7 +598,6 @@ export function pvHandoff(){
   m3uHandoff(pvJob);
 }
 
-
 // The live body of the drawer's "Disk space" row for a disk-full unpack
 // failure: needed vs free right now, and a Retry that appears only once
 // it fits. Free space comes from the queue poll (diskspace1), so the
@@ -605,3 +605,6 @@ export function pvHandoff(){
 // open. The extracted payload is approximated by the set size, same
 // arithmetic as the daemon's fail_message clause.
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { m3uHandoff });

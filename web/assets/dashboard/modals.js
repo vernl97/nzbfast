@@ -4,7 +4,7 @@ import { note } from '../shared/sound.js';
 import { _set_kbdFocusId, hBulkDelete, hSel, kbdFocusId, qBulkDelete, qSel, selAnchor, selAnnounce, selIds, updateSelBar } from './queue-actions.js';
 import { refreshWatchStatus } from './watchlist.js';
 import { svgIc } from './appearance.js';
-import { fit, fmtEta, live, pollIdxStats, tick } from './charts.js';
+import { fit, fmtEta, pollIdxStats, tick } from './charts.js';
 import { PC, actArgs, api, busy, css, esc, fmtRate, gbpsToMbps, key, keyCancel, lastQ, mustOk, num, paused, reportRefusal, rowHost, rowOrder, setHtml, t, tErr, tn, togglePause, unit } from './core.js';
 import { LOCALE } from './env.js';
 import { inSettings } from './ladder.js';
@@ -12,6 +12,9 @@ import { adCancel, announce, nzbModalClose, toast, updVersion } from './upload.j
 import { LAYOUT_MODE, cardLabel, denseFull, dismissLayoutTip, layoutPrefs, moveCard, orderedVisibleCards, provName, uiDense } from './layout.js';
 import { pvClose } from './preview.js';
 import { escA, loadSettings, setCfg } from './settings.js';
+import { _set_askCtx, _set_ladderState, askCtx, ladderState, live } from './state.js';
+import { fmtGB } from './fmt.js';
+import { runtime } from './runtime.js';
        // row j/k parked on - refocused after a re-render
 export function shortcutRows(){
   return [...document.querySelectorAll('#queue tbody tr.qrow, #hist tbody tr.item')];
@@ -98,7 +101,6 @@ export async function openDir(key){
   if(j.status) toast(t('toast.opening','Opening {p}…',{p:j.path||t('toast.folderword','folder')}));
   else toast(tErr(j.error)||t('toast.dirfail','Could not open that folder.'), true);
 }
-
 
 // ---- Directory browser (Settings "Browse…" buttons) --------------------
 // Lists folders on the daemon's machine so a download/watch location can be
@@ -636,7 +638,6 @@ export async function gbRefresh(btn){ await busy(btn,t('busy.checking','Checking
   gbLoad(0);
 }); }
 
-
 // Queue-row counterpart of changeCat: same prompt, but the per-row
 // change_cat arm that the bulk selector already uses.
 export async function queueCat(id){
@@ -719,7 +720,6 @@ export function modalClose(box){
   if(prev && document.contains(prev) && prev!==document.body){ try{ prev.focus(); }catch(_){} }
 }
 
-
 // ---- GH #86: askText(), the in-page replacement for window.prompt() ---
 //
 // WHY THIS EXISTS AT ALL, and why it is not a taste question. An embedded
@@ -740,7 +740,6 @@ export function modalClose(box){
 // No heading: the question is the label, exactly as it was in the dialog
 // this replaces. That is what let all five shipped strings, and their 27
 // translations, carry over untouched.
-export let askCtx=null;
 
 export function askText(opt){
   return new Promise(resolve=>{
@@ -749,7 +748,7 @@ export function askText(opt){
     // settles is a handler stopped halfway with nothing said, which is
     // the very failure this function exists to remove.
     askSettle(null);
-    askCtx={resolve};
+    _set_askCtx({resolve});
     const box=document.getElementById('asktext');
     box.textContent='';
     // One node per line, and textContent throughout: these questions
@@ -779,7 +778,7 @@ export function askText(opt){
 // by a route somebody adds later. Returns whether there was anything to
 // settle, which is what makes the Escape chain below able to stop.
 export function askSettle(v){
-  const c=askCtx; askCtx=null;
+  const c=askCtx; _set_askCtx(null);
   if(!c) return false;
   document.getElementById('askov').classList.remove('on');
   modalClose(document.getElementById('askmodal'));
@@ -794,7 +793,6 @@ export function askSettle(v){
 export function askOk(){ askSettle(document.getElementById('askin').value); }
 
 export function askCancel(){ return askSettle(null); }
-
 
 // ---- GH #86 row 19: askImport(), the SABnzbd / NZBGet import preview --
 //
@@ -880,7 +878,6 @@ export function impOk(){ impSettle(true); }
 
 export function impCancel(){ return impSettle(false); }
 
-
 // Right-click menu on history rows.
 // Also the ⋯ button's menu, which means it has to work from the keyboard:
 // opened with Enter, walked with the arrows, closed with Escape, and the
@@ -888,7 +885,6 @@ export function impCancel(){ return impSettle(false); }
 export let menuOpener=null;
 
 export function _set_menuOpener(__v){ return (menuOpener = __v); }
-
 
 export function closeMenu(restore){
   const m=document.getElementById('ctxmenu');
@@ -919,7 +915,6 @@ export function menuKey(e){
   else if(e.key==='End'){ e.preventDefault(); items[items.length-1].focus(); }
   else if(e.key==='Tab'){ closeMenu(true); }   // Tab leaves rather than trapping
 }
-
 
 // ---- Container update recipe -------------------------------------------
 // A container never swaps its own binary, so the generic "download the new
@@ -999,7 +994,6 @@ export function histMenu(e, id, failed){
   return false;
 }
 
-
 // The queue row's ⋯ menu (and its right-click): what does not earn an
 // always-on button. Same machinery as histMenu.
 export function qRowMenu(e, id, canForce, canUp, canDown, isActive){
@@ -1043,7 +1037,6 @@ export function qRowMenu(e, id, canForce, canUp, canDown, isActive){
   return false;
 }
 
-
 export function qPrioMenu(e, id){
   const m=document.getElementById('ctxmenu'); if(!m) return;
   const cur=((lastQ&&lastQ.slots)||[]).find(x=>x.nzo_id===id)?.priority||'';
@@ -1065,7 +1058,6 @@ export function qPrioMenu(e, id){
   }
 }
 
-
 // Where a menu lands. A keyboard-fired open carries no pointer position:
 // clientX/clientY are 0, which used to pin the menu to the top-left
 // corner of the window, nowhere near the control it belongs to. Given an
@@ -1083,7 +1075,6 @@ export function placeMenu(m, e, anchor){
   m.style.left=Math.max(8,Math.min(x, vw-m.offsetWidth-8))+'px';
   m.style.top=Math.max(8,Math.min(y, vh-m.offsetHeight-8))+'px';
 }
-
 
 // Right-click menu on a card's heading (§6). Testers kept reporting that
 // there is no obvious way to move, compact, resize or hide a card - the
@@ -1208,7 +1199,6 @@ export function cardResize(id){
     {card:c?cardLabel(c):id}));
 }
 
-
 // In-UI log viewer (stdout/stderr ring captured daemon-side).
 // Every line's [tag] prefix is its tracing target, and these targets are
 // the indexer's lanes: the view select keys off membership in this set.
@@ -1277,9 +1267,10 @@ export async function exportLog(){
   setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 
-
-// M18b data usage: per-provider GB over today / 7 / 30 days.
-export function fmtGB(b){ return b>=1e12 ? num(b/1e12,2)+' '+unit('TB') : b>=1e9 ? num(b/1e9,2)+' '+unit('GB') : num(b/1e6,1)+' '+unit('MB'); }
+// M18b data usage: per-provider GB over today / 7 / 30 days. The arithmetic
+// is the shared byte formatter (fmt.js); re-exported because modals was its
+// historical home for the indexer-logs table.
+export { fmtGB } from './fmt.js';
 
 // Sizes on Usage & System read to three figures: 172 GB, 1.36 TB. Two
 // decimals on a figure in the hundreds was precision nobody reads.
@@ -1625,7 +1616,6 @@ export function drawUsageBars(days, hosts){
   ctx.textAlign='left';
 }
 
-
 // Score a measured peak against the configured Line speed. The ladder
 // deliberately measures PAST it (a link is often faster than the number
 // in settings), so this only reads the result - it never caps it. What
@@ -1638,7 +1628,6 @@ export function lineReading(peakMbps, lineBps){
   return ' '+t('ladder.line.pct','That is <b>{pct}%</b> of your {line} line.',
     {pct, line:fmtRate(lineBps/1e6)});
 }
-
 
 // ---- live connection ladder ----------------------------------------
 // A ladder now takes minutes (climb, re-race, bisect, ceiling check, a
@@ -1664,10 +1653,7 @@ export function ladderPhaseText(p,n){
   }
 }
 
-export let ladderPoll=null, ladderState=null, ladderHover=null;
-
-export function _set_ladderState(__v){ return (ladderState = __v); }
-
+export let ladderPoll=null, ladderHover=null;
 
 // The `started` stamp of the run that was already finished when this one
 // began. Everything the endpoint says while it still reports THAT run is
@@ -1681,7 +1667,7 @@ export function startLadderLive(){
   stopLadderLive();
   // Forget the last run entirely. Left in place, its curve sat there
   // looking like this run's progress until the real one replaced it.
-  ladderState=null; ladderStale=null;
+  _set_ladderState(null); ladderStale=null;
   const ph=document.querySelector('#ladderLive .lphase');
   if(ph) ph.classList.remove('done');
   const pt=document.getElementById('lphaseTxt');
@@ -1748,7 +1734,7 @@ export async function pollLadderLive(){
   // Waiting for the value to CHANGE needs no shared clock at all.
   if(ladderStale===null && !j.running){ ladderStale=j.started||0; return; }
   if(!j.running && (j.started||0)===ladderStale) return;
-  ladderState=j;
+  _set_ladderState(j);
   const box=document.getElementById('ladderLive');
   box.style.display='';
   const ph=box.querySelector('.lphase');
@@ -1970,3 +1956,6 @@ addEventListener('visibilitychange', ()=>{
 });
 }
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { _set_menuOpener, askImport, askText, cardMenu, closeMenu, cuOpen, drawLadderChart, fuOpen, ladderChartHover, ladderPhaseText, lineReading, menuKey, modalClose, modalOpen, placeMenu, redrawUsage, refreshUsage, startLadderLive, stopLadderLive });

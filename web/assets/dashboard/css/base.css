@@ -1,6 +1,10 @@
 *{box-sizing:border-box}
 body{margin:0;font:var(--fs-md)/1.5 -apple-system,BlinkMacSystemFont,system-ui,Segoe UI,sans-serif;
   background:var(--page,var(--bg));color:var(--fg);-webkit-font-smoothing:antialiased}
+/* Global no-flash marker used by every shell: main.js hydrates it to an inline
+   display:none before first render, and the wall keeps the CSS rule as its
+   fallback. It is not phone-specific, so it lives in base, not phone.css. */
+[data-hide]{display:none}
 /* ---- Native feel ------------------------------------------------------
    The small things that say "application" rather than "document": the
    ground does not rubber-band away from the content, chrome text does not
@@ -245,7 +249,6 @@ header .hdr-add{width:30px;height:30px;padding:0;justify-content:center;display:
    ramp above and later in the sheet, so it wins without !important. */
 header button.hdr-add,header button.hdr-add:hover{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 header button.hdr-add:hover{filter:brightness(1.08)}
-.hdr-sep{width:1px;height:18px;background:var(--line);flex:none;margin:0 2px}
 .hdr-speed{display:none;align-items:stretch;gap:0;height:30px;border:1px solid var(--ctl-line);
   border-radius:var(--radius-sm);background:var(--ctl-bg);overflow:hidden;flex:0 1 auto;min-width:0}
 body.speed-in-bar .hdr-speed{display:inline-flex}

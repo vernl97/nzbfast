@@ -3,7 +3,7 @@
 import { applySafeCssDecl, mountMarkup, reconcileRows } from '../shared/dom.js';
 import { note } from '../shared/sound.js';
 import { originGlyph, originIconHtml, originLabel, svgIc } from './appearance.js';
-import { _set_dashHRev, _set_histLimitOverride, _set_histSearch, fmtEta, fmtSize, histFull, histLimitOverride, histSearch, lastHist, live, tick } from './charts.js';
+import { _set_dashHRev, _set_histLimitOverride, _set_histSearch, fmtEta, fmtSize, histFull, histLimitOverride, histSearch, lastHist, tick } from './charts.js';
 import { actArgs, api, busy, esc, fmtRate, key, lastQ, mustOk, num, setHtml, t, tErr, tStatus, tn } from './core.js';
 import { LOCALE } from './env.js';
 import { renderQueue, whyPhrase } from './indexer-logs.js';
@@ -15,8 +15,8 @@ import { catBadge, identName, identSource, lane, mediaBadge, mediaWarnBlock, pip
 import { escA } from './settings.js';
 import { goSetting } from './setup.js';
 import { eatVolMode, previewMode, say, snd, toast } from './upload.js';
-
-
+import { ALTHUNT, _set_lastHistSlots, lastHistSlots, live } from './state.js';
+import { runtime } from './runtime.js';
 
 // §12b: filter the History list by status. The daemon's terminal states
 // are exactly Completed and Failed (history_json), plus the actionable
@@ -36,8 +36,6 @@ export const HIST_BUCKETS=[
   ['failed', s=>histFailed(s)],
   ['locked', s=>!!s.password_required],
 ];
-
-export let lastHistSlots=[];
 
 // Keyed reconciliation (shared/dom.js `reconcileRows`) keeps an open drawer's
 // DOM node across ticks, and that is where a `<details>` the reader opened
@@ -72,7 +70,6 @@ export function setHistSearch(v){
   },300);
 }
 
-
 // ---- Archive shape badge -------------------------------------------
 //
 // The extractor works out what a set actually is the moment the first
@@ -104,8 +101,6 @@ export function altReason(o){
 // writes to it. That also keeps the cost honest - a search spends a hit
 // of the user's daily indexer allowance, so nothing here may start one
 // off a render.
-
-export const ALTHUNT={};
 
 // Nothing here starts, stops or fails anything by itself. With a spare
 // held the button switches to it; with none held the button SEARCHES,
@@ -371,7 +366,7 @@ export function dismissDivNudge(){
 }
 
 export function renderHistory(slots){
-  if(slots) lastHistSlots=slots;
+  if(slots) _set_lastHistSlots(slots);
   renderDivNudge();
   const cur=histFilter();
   // §129 1a: the daemon filters, searches and windows at the store, and
@@ -758,7 +753,6 @@ export function histTitles(){
   }
 }
 
-
 // §186c The hover card: the drawer's headline facts, without the click.
 // The row summary already holds every one of them, so this costs no
 // request - and it deliberately stops at what the summary knows. The
@@ -880,7 +874,6 @@ export function histShowMore(){
   _set_histLimitOverride(Math.max(200,histLimitOverride)+200);
   _set_dashHRev(0); tick();
 }
-
 
 // §73 phase 1: what the file actually IS, read out of the container
 // itself rather than out of the name a poster chose. The daemon parses
@@ -1354,7 +1347,6 @@ export async function toggleHistRow(tr){
   tr.after(d);
 }
 
-
 // Put a failed attempt's log on the clipboard - this block is exactly
 // what a bug report wants, and selecting 160 lines out of a scroller by
 // hand is how people end up pasting four of them. Read back off the
@@ -1381,3 +1373,6 @@ export function copyFailDetail(btn){
 
 export function init_queue_history(){}
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { altOfferBlock, altSwitch, altSwitchBlock, firstClause, histFilter, histRowSpace, histSpaceHtml, histWhen, renderHistory, toggleHistRow });

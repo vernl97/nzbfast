@@ -2,7 +2,7 @@
 import { mountMarkup, reconcileRows } from '../shared/dom.js';
 import { paintPauseHint, pauseCostGB, qSel, selActive, selCheckHtml, updateSelBar } from './queue-actions.js';
 import { JF_FOLD, drawerHtml, originGlyph, svgIc } from './appearance.js';
-import { QUEUE_PAGE, fmtEta, fmtMB, jobEta, live, pollIdxStats, qCount, qMatched, qSearch, qTableSlots, qTruncated, tick } from './charts.js';
+import { QUEUE_PAGE, fmtEta, fmtMB, jobEta, pollIdxStats, qCount, qMatched, qSearch, qTableSlots, qTruncated, tick } from './charts.js';
 import { actArgs, api, busy, esc, fmtRate, gb, isTail, lastMbps, lastQ, lastStats, mustOk, num, openDrawer, paused, qDragging, setHtml, t, tErr, tStatus, tn, unit } from './core.js';
 import { IDX_ON, LOCALE } from './env.js';
 import { inSettings, srvList } from './ladder.js';
@@ -13,7 +13,8 @@ import { catBadge, dupHeld, forceChip, healthBadge, identName, insChip, isForced
 import { paintQueueFree } from './servers.js';
 import { goSetting } from './setup.js';
 import { escA, landOnRow, loadSettings, setGoCard, showSettings, sizeStr } from './settings.js';
-
+import { live } from './state.js';
+import { runtime } from './runtime.js';
 
 // §G: one refused provider's own sentence, INLINE - it used to be a
 // title= and nothing else, which is invisible on every touch device -
@@ -71,7 +72,6 @@ export function landOnServer(host){
   if(!inSettings) showSettings();
   loadSettings().then(()=>{ if(!go()) setGoCard('servers'); });
 }
-
 
 export let searchResults=[];
 
@@ -263,7 +263,6 @@ export async function grab(id,btn){ await busy(btn,t('busy.getting','Getting…'
     ? t('toast.addedHeld','Added, but held as a duplicate of something you already have: it waits, paused, until that copy fails. Use ⏫ on the row to download it anyway.')
     : t('toast.queued','Added to the queue.'));
 }); }
-
 
 // The progress bar's word for a download that is not moving, or null.
 // One message, in the bar, instead of a grey "no data for 58s" in the
@@ -1316,3 +1315,6 @@ export function init_indexer_logs(){
 }
 }
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { anchorSrcLbl, grab, idxLeftoverLine, paintProvNotice, refusalDetailHtml, renderIdxStatus, renderQueue, setIdxPaused, whyslowBlock });

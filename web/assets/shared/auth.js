@@ -53,3 +53,11 @@ export function sessionLapsed(h) {
 export function resetLapsedCsrf() {
   lapsedCsrf = '';
 }
+
+// Both surfaces answer auth refusals the same way: a JSON body names the
+// refusal instead of an HTTP status, and a Login Required answer is a real
+// redirect to the login page. Kept here so the dashboard and wall cannot
+// drift on the accepted strings.
+export function authFail(j) {
+  return !!j && (j.error === 'API Key Incorrect' || j.error === 'API Key Required');
+}

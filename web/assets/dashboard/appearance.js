@@ -1,20 +1,22 @@
 // Dashboard module: appearance (auto-modularized from web/dashboard.html)
 import { authHeaders } from '../shared/auth.js';
 import { applySafeCssDecl, mountMarkup } from '../shared/dom.js';
-import { drawerFooter } from './queue-actions.js';
+
 import { slotLabel } from './watchlist.js';
-import { fmtBytes, fmtEta, fmtMB, fmtSize, live } from './charts.js';
+import { fmtBytes, fmtEta, fmtMB, fmtSize } from './charts.js';
 import { actArgs, api, applyMotion, busy, clearCssCache, css, esc, fetchFail, isTail, jobBase, key, lastStats, refreshPalette, rowKeys, setHtml, t, tErr, tStatus } from './core.js';
-import { renderQueue, whyslowBlock } from './indexer-logs.js';
+
 import { previewMode, say, toast } from './upload.js';
 import { applyDensity, layoutPrefs, redrawCanvases, renderCardMgr, speedPos } from './layout.js';
-import { modalOpen } from './modals.js';
-import { altOfferBlock, altSwitchBlock } from './history.js';
+
 import { probeHtml } from './preview.js';
-import { dupHeld, forceBlock, healthDetail, insBlock, mediaWarnBlock, storagePauseBlock } from './queue.js';
+
 import { drawAllCharts } from './servers.js';
-import { renderPresetState } from './setup.js';
+
 import { escA, syncDependentRows } from './settings.js';
+import { live } from './state.js';
+import { altOfferBlock, altSwitchBlock, drawerFooter, dupHeld, forceBlock, healthDetail, insBlock, mediaWarnBlock, modalOpen, renderPresetState, renderQueue, storagePauseBlock, whyslowBlock } from './services.js';
+import { runtime } from './runtime.js';
 
 // Detail drawer body: live per-file progress + verify + per-server
 // contribution for the ACTIVE download; identity + priority control for
@@ -74,7 +76,6 @@ export async function restartDaemon(btn){
       esc(t('restart.slow.body','It did not answer within 40 seconds. Check the terminal or log it was started from.')));
   });
 }
-
 
 // ---- Appearance (browser-local; the pre-paint script in <head> applies
 // these on load, this half is the live editing).
@@ -224,7 +225,6 @@ export const LOOK_KEYS = ['nzbfastTheme','nzbfastAccent','nzbfastFontScale','nzb
 export const LOOK_FLAGS = ['uiCompact','uiDense'];
 
 export const LOOK_ALL = LOOK_KEYS.concat(LOOK_FLAGS);
-
 
 export function setLook(key, value){
   // Any look write can move the user off a preset, so the indicator is
@@ -925,3 +925,6 @@ export function drawerHtml(s){
 }
 export function init_appearance(){}
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { initAppearanceControls });

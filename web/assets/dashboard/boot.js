@@ -5,11 +5,12 @@ import { IS_RTL, UNIT_BITS, _set_I18N, api, applyI18n, helpHints, injectHelp, t 
 import { IDX_COUNT, IDX_ON, LOCALE, SPOT_ON } from './env.js';
 import { inSettings, loadBenchHist } from './ladder.js';
 import { fillVoices, renderSndEvents } from './upload.js';
-import { HIST_ROWS, _set_HIST_ROWS, applyChipColor, applyHistColor, colRelabel, installSync, layoutModeSync, renderCardMgr, renderHiddenBar } from './layout.js';
+import { applyChipColor, applyHistColor, colRelabel, installSync, layoutModeSync, renderCardMgr, renderHiddenBar } from './layout.js';
 import { refreshUsage } from './modals.js';
 import { renderHistory } from './history.js';
 import { checkWelcome, loadSetup } from './setup.js';
 import { loadSettings, restoreAfterLangChange } from './settings.js';
+import { HIST_ROWS, _set_HIST_ROWS } from './state.js';
 
 // (The layout coach is not rendered here: it must not fight the first-run
 // or nothing-downloaded-yet flows, and only checkWelcome knows whether

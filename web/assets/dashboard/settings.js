@@ -4,23 +4,21 @@ import { authHeaders, sessionLapsed } from '../shared/auth.js';
 import { mountMarkup } from '../shared/dom.js';
 import { revealSignoutPill } from '../shared/signout.js';
 import { note } from '../shared/sound.js';
-import { initAppearanceControls } from './appearance.js';
-import { applyUnitMode, fmtBytes, live } from './charts.js';
+
+import { applyUnitMode, fmtBytes } from './charts.js';
 import { MOTION_OFF, UNIT_BITS, _set_keyDeclined, _set_nzbkeyMem, _set_urlKey, actArgs, adoptKey, api, authFail, busy, durNotice, durNoticeSaved, ensureKey, esc, fetchFail, key, keyDeclined, keyEpoch, keyFinish, keyHandoff, keyNotice, keyPrompt, keyRotateEnd, keyRotateStart, keyRotating, lineHint, mustOk, nzbkeyMem, readJson, setHtml, signInIfAsked, t, tErr, tn, unit, urlKey } from './core.js';
 import { EVICT_KIND_BOXES, SB_CAT_BOXES, evictToggles, predbToggles, refreshCorrConfirm, refreshDbState, refreshPesto, refreshPredb, refreshPredbCorr, refreshProbe7z, refreshScoreboard, refreshSearchLog } from './diagnostics.js';
 import { IDX_ON, LOCALE } from './env.js';
-import { renderHistory } from './history.js';
-import { idxLeftoverLine } from './indexer-logs.js';
+
 import { _set_inSettings, _set_srvAutoConn, _set_srvList, _set_srvTuned, inSettings, paintLadderServers, srvIndexOf, srvList } from './ladder.js';
-import { HIST_ROWS, _set_HIST_ROWS, applyChipColor, applyHistColor, setDashTab } from './layout.js';
-import { initMovePace, movePaceChanged } from './queue-actions.js';
-import { lane } from './queue.js';
-import { loadRemote, renderServers, saveServer } from './servers.js';
+
 import { LIST_SAVERS, RULEWARN, parseSchedText, renderArr, renderCatFiles, renderCats, renderFeeds, renderIdx, renderNotify, renderSched, renderSmart, stageSchedule } from './settings-lists.js';
-import { applyRoute, checkWelcome, renderPresetState, renderSetup } from './setup.js';
+
 import { say, snd, toast } from './upload.js';
 import { _set_wlCats, loadInterests, wlCats } from './watchlist.js';
-
+import { HIST_ROWS, PEND, _set_HIST_ROWS, live } from './state.js';
+import { applyChipColor, applyHistColor, applyRoute, checkWelcome, idxLeftoverLine, initAppearanceControls, initMovePace, lane, loadRemote, movePaceChanged, renderHistory, renderPresetState, renderServers, renderSetup, saveServer, setDashTab } from './services.js';
+import { runtime } from './runtime.js';
 
 export async function srvNowIndex(key,hint){ return (await srvNowRecord(key,hint)).i; }
 
@@ -168,7 +166,6 @@ export function goDash(tab){
 
 export function showSettings(){ return setView('settings'); }
 
-
 // The logo steps to the next screen: dashboard, settings, then the wall
 // when its pill is visible (the wall's own logo links back home, closing
 // the loop). An extra affordance only - the nav pills stay the canonical
@@ -180,7 +177,6 @@ export function logoCycle(){
   if(w && w.style.display!=='none'){ location.href='/wall'; return false; }
   return setView('dash');
 }
-
 
 // ---- §Stage2: getting around Settings -------------------------------
 // Twenty cards, 88 rows and 100 controls used to be one flat scroll with
@@ -215,7 +211,6 @@ export const setCards=()=>[...document.querySelectorAll('#setMain .card.set')]
   .filter(c=>IDX_ON||!c.classList.contains('idxon'));
 
 export const setSmooth=()=>MOTION_OFF?'auto':'smooth';
-
 
 // The rail is the ONE part of the settings shell that carries translated
 // text, and initSetShell runs once - it used to render the rail inline, so
@@ -288,7 +283,6 @@ export function initSetShell(){
   setEssentialMode(ess);
   renderSetJumps();
 }
-
 
 // Lift each row's hint out of its <label> so it can occupy a third grid
 // column. Done in the DOM, not by rewriting the markup: rows contain
@@ -397,7 +391,6 @@ export function setGoGroup(k, keepQuery){
   return false;
 }
 
-
 // Deep link straight to one card: #settings/<key>. The manual's help
 // links and the card "?" buttons can point at a row instead of dumping
 // you at the top of everything.
@@ -416,7 +409,6 @@ export function setGoCard(sk){
   c.classList.remove('clickflash'); void c.offsetWidth; c.classList.add('clickflash');
   return true;
 }
-
 
 // Search runs across every group, not just the visible one - otherwise it
 // would only find what you could already see.
@@ -519,7 +511,6 @@ export function syncEssentialCheckbox(){
   cb.checked=true;
   cb.indeterminate=open>0;
 }
-
 
 // Essential hides the tuning knobs (data-adv rows). Every card that hides
 // something grows a "+N advanced" / "− Hide advanced" toggle, so the way
@@ -727,7 +718,6 @@ export function syncDependentRows(){
   setRowDep('s_fillgaps', document.body.classList.contains('dense'));
 }
 
-
 // The preferred-version pickers travel together: the daemon validates
 // the four as one object, so sending them one at a time would let a
 // half-applied preference exist between requests.
@@ -783,15 +773,11 @@ export function setHistAge(){
   setCfg('history_keep_secs',String(v*(Number(u.value)||60)));
 }
 
-
 // ONE save path for Settings. A change to a daemon setting is STAGED
 // (see the capture-phase listener below) and written together by the
 // save bar; the server editor and the weekly schedule feed the same
 // bar. Browser-local preferences (theme, language, sounds) stay instant
 // - they never touch the daemon. Secrets stay immediate too.
-
-export const PEND=new Map();
-          // setting name -> value, awaiting the save bar
 
 export let STAGING=false, BATCH=false, SRV_DIRTY=false, SAVED_CFG=null;
 
@@ -1159,8 +1145,6 @@ export async function newApiKey(){
   await loadSettings();
 }
 
-
-
 // ---- TODO 19 (public request #4): the optional dashboard login -------
 // The daemon owns every rule here; these three are the controls.
 
@@ -1185,7 +1169,6 @@ export async function saveWebPassword(el){
   await setCfg('web_password', v);
 }
 
-
 // `signOut()` is NOT here. It is web/ui-signout.html, shared with the
 // wall, which is behind the same login gate and had no way out of it
 // until 21 Sep 2026. `assets.rs` substitutes the partial into this
@@ -1202,7 +1185,6 @@ export async function signOutEverywhere(btn){
     location.href = '/';
   });
 }
-
 
 // Same two buttons for the add-only NZB key (a Reddit ask: NZB Donkey
 // wants this key, and there was no way to see or mint one). Reveal
@@ -1256,7 +1238,6 @@ export async function newNzbKey(){
   // guaranteed to have worked.
   await loadSettings();
 }
-
 
 // Settings backup: one JSON file with everything a lost /config takes
 // (settings, servers with their passwords, both keys). The server side
@@ -2022,3 +2003,6 @@ document.addEventListener('keydown',e=>{
 });
 }
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { apiPost, buildSetRail, clearListDirty, escA, goDash, initSetShell, loadSettings, markListDirty, noteServerConfig, renderTuneHint, setCards, setCfg, setGoCard, setSmooth, setView, shortWhen, showSettings, sizeStr, srvNowIndex, srvNowRecord, stageCfg, syncDependentRows });

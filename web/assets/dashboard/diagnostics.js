@@ -1,12 +1,13 @@
 // Dashboard module: diagnostics.js (split from the oversized dashboard modules)
 // Source modules: servers-diag.js
 import { note } from '../shared/sound.js';
-import { fmtBytes, fmtClock, fmtEta, live, pollIdxStats, tick } from './charts.js';
+import { fmtBytes, fmtClock, fmtEta, pollIdxStats, tick } from './charts.js';
 import { api, busy, esc, key, mustOk, num, setHtml, t, tErr, tn } from './core.js';
 import { IDX_ON, LOCALE } from './env.js';
-import { lane } from './queue.js';
-import { escA, setCfg } from './settings.js';
+
 import { announce, say, toast } from './upload.js';
+import { live } from './state.js';
+import { escA, lane, setCfg } from './services.js';
 
 export async function refreshAllMeta(btn){ await busy(btn,t('busy.clearing','Clearing…'), async()=>{
   const j=await api('wall_refresh','&value=all');
@@ -617,7 +618,6 @@ export async function previewEvict(btn){
     if(out){ out.style.display=''; setHtml('evictPreviewOut', parts.map(p=>`<div>${p}</div>`).join('')); }
   });
 }
-
 
 // ---- TODO 310 stage 2: check a finished folder, then repair it ------
 //

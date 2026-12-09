@@ -1,17 +1,13 @@
 // Dashboard module: core (auto-modularized from web/dashboard.html)
-import { authHeaders, csrfToken, sessionLapsed } from '../shared/auth.js';
+import { authFail, authHeaders, csrfToken, sessionLapsed } from '../shared/auth.js';
+import { signInIfAsked } from '../shared/auth-modal.js';
 import { mountMarkup, renderSafeHtml, setChildren, svgIcon } from '../shared/dom.js';
-import { notePauseCost, pauseCostGB, pauseCostOf } from './queue-actions.js';
-import { _set_busyShown, _set_liveRetryAt, tick } from './charts.js';
-import { LOCALE, LOCALES, LOCALE_NAMES, RTL_LOCALES } from './env.js';
-import { toast } from './upload.js';
-import { startGlide } from './layout.js';
-import { askText, modalClose, modalOpen } from './modals.js';
-import { unforceJobs } from './queue.js';
-import { _set_chartFrac, _set_shownSpeed, drawAllCharts, renderSpeedNumber, shownSpeed, targetSpeed } from './servers.js';
-import { buildSetRail, escA, initSetShell, loadSettings, setCards, setGoCard } from './settings.js';
-export function actArgs(...args){ return esc(JSON.stringify(args)); }
 
+import { LOCALE, LOCALES, LOCALE_NAMES, RTL_LOCALES } from './env.js';
+
+import { _set_chartFrac, _set_shownSpeed, shownSpeed, targetSpeed } from './state.js';
+import { _set_busyShown, _set_liveRetryAt, askText, buildSetRail, drawAllCharts, escA, initSetShell, loadSettings, modalClose, modalOpen, notePauseCost, pauseCostGB, pauseCostOf, renderSpeedNumber, setCards, setGoCard, startGlide, tick, toast, unforceJobs } from './services.js';
+export function actArgs(...args){ return esc(JSON.stringify(args)); }
 
 // ---- Movement (Appearance -> Movement, GH #87). ONE live answer to "is
 // motion off right now?", mirroring the CSS cascade in ui-tokens.html
@@ -452,7 +448,6 @@ export let key = localStorage.nzbfastKey || '';
 
 export function _set_key(__v){ return (key = __v); }
 
-
 // Every adoption of a different key goes through here, and every one of
 // them bumps the epoch. A 403 is only ever news about the key the
 // request CARRIED: if the page has moved on since it went out, the
@@ -506,8 +501,6 @@ export let urlKey = '';
 
 export function _set_urlKey(__v){ return (urlKey = __v); }
 
-
-
 // ---- "this is also a web page" ----------------------------------------
 // The mac app is a WKWebView over this exact page. That is a good deal
 // for the person who wants an icon in the Dock, and it silently takes
@@ -558,7 +551,6 @@ export function appOpenHref(a){
   return true;
 }
 
-
 // ...and the same first run when the daemon opened the browser ITSELF.
 // There the URL is a child process's argv, which on Linux is a
 // world-readable /proc/<pid>/cmdline, so what arrives is not the key but
@@ -586,7 +578,6 @@ export function _set_nzbkeyMem(__v){ return (nzbkeyMem = __v); }
 export let paused = false;
 
 export function _set_paused(__v){ return (paused = __v); }
-
 
 export const PERIOD = 1;
                      // poll/sample period, seconds
@@ -632,12 +623,9 @@ export let linkPeak = 0, linkPeakSrc = '', lineHint = false;
 
 export function _set_linkPeak(__v){ return (linkPeak = __v); }
 
-
 export function _set_linkPeakSrc(__v){ return (linkPeakSrc = __v); }
 
-
 export function _set_lineHint(__v){ return (lineHint = __v); }
-
 
 // Wall-clock ms per throughput sample, kept in lockstep with speedHist.
 // The chart's x axis is an INDEX, and pool events arrive stamped with a
@@ -653,7 +641,6 @@ export const sampleT = [];
 export let poolEvents = [];
 
 export function _set_poolEvents(__v){ return (poolEvents = __v); }
-
 
 export let lastServerBytes = {}, lastT = 0;
 
@@ -708,9 +695,7 @@ export let provOrder = [], lastProvSort = 0;
 
 export function _set_provOrder(__v){ return (provOrder = __v); }
 
-
 export function _set_lastProvSort(__v){ return (lastProvSort = __v); }
-
 
 export function provSortSecs(){
   const v = parseInt(localStorage.provSortSecs, 10);
@@ -725,12 +710,9 @@ export let lastQ=null, lastStats=null, lastMbps=0;
 
 export function _set_lastQ(__v){ return (lastQ = __v); }
 
-
 export function _set_lastStats(__v){ return (lastStats = __v); }
 
-
 export function _set_lastMbps(__v){ return (lastMbps = __v); }
-
 
 // dragEndAt starts at -Infinity, not 0: performance.now() counts from page
 // load too, so a 0 here made the ghost-click guard swallow every row click
@@ -739,18 +721,13 @@ export let openDrawer=null, qDragging=null, dragEndAt=-Infinity;
 
 export function _set_openDrawer(__v){ return (openDrawer = __v); }
 
-
 export function _set_qDragging(__v){ return (qDragging = __v); }
 
-
 export function _set_dragEndAt(__v){ return (dragEndAt = __v); }
-
 
 export let jobBase={id:null,bytes:{}};
 
 export function _set_jobBase(__v){ return (jobBase = __v); }
-
-
 
 // One shared API-key prompt across ALL concurrent calls. The dashboard fires
 // many /api requests per tick, so a wrong/blank key used to pop a separate
@@ -774,17 +751,9 @@ export let keyDeclined = sessionStorage.nzbfastKeyDeclined === '1';
 
 export function _set_keyDeclined(__v){ return (keyDeclined = __v); }
 
-
-export function authFail(j){ return !!j && (j.error === 'API Key Incorrect' || j.error === 'API Key Required'); }
-
-// A keyless install whose dashboard login is switched on answers "Login
-// Required" (AIU-01): there is no key to ask for, so the way in is the
-// sign-in form, never the key prompt. True when it has sent us there.
-export function signInIfAsked(j){
-  if(!(j && j.error === 'Login Required')) return false;
-  location.assign('/login');
-  return true;
-}
+// authFail/signInIfAsked are shared with the wall (shared/auth.js); re-export
+// so the dashboard's existing call sites keep one import path.
+export { authFail, signInIfAsked };
 
 export function keyNotice(on){
   const el = document.getElementById('keynotice');
@@ -800,7 +769,6 @@ export function keyNotice(on){
 }
 
 export function reenterKey(){ keyDeclined = false; sessionStorage.removeItem('nzbfastKeyDeclined'); keyNotice(false); ensureKey(key); }
-
 
 // ---- Durability notice -------------------------------------------------
 // `saved:false` from the daemon means the value is LIVE but settings.json
@@ -840,7 +808,6 @@ export function durNoticeClear(){
   if (!el || durFor === null) return;
   durFor = null; el.classList.remove('on'); el.replaceChildren();
 }
-
 
 // ---- Open-API notice ---------------------------------------------------
 // A daemon with no API key authorizes every request it receives, and the
@@ -1363,7 +1330,6 @@ export let offline=false;
 
 export function _set_offline(__v){ return (offline = __v); }
 
-
 // Going offline hangs up every provider connection at once. It also
 // pauses, which is worth SAYING rather than letting the user discover:
 // without it the queue spends the outage starting jobs that cannot
@@ -1587,7 +1553,6 @@ export let UNIT_BITS = false;
 
 export function _set_UNIT_BITS(__v){ return (UNIT_BITS = __v); }
 
-
 // Unit SYMBOLS are localisable: a locale that writes data units differently
 // (French octet → Mo/Go/To/Mbit/s; Cyrillic → МБ/ГБ/Мбит/с) overrides these
 // keys in its catalogue; everyone else falls back to the SI English symbols.
@@ -1675,7 +1640,6 @@ export function gbpsToMbps(g){ return (g||0)*125; }
 export let IDX_PAUSED=null, idxQuick=null;
 
 export function _set_IDX_PAUSED(__v){ return (IDX_PAUSED = __v); }
-
 
 export function _set_idxQuick(__v){ return (idxQuick = __v); }
 

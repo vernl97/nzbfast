@@ -1,10 +1,13 @@
 // API transport, auth modal, accessibility plumbing, toast, duplicate prompt,
 // and release grab/download actions for /wall.
-import { authHeaders, csrfToken, sessionLapsed } from '../shared/auth.js';
+import { authFail, authHeaders, csrfToken, sessionLapsed } from '../shared/auth.js';
+import { createAuthModal, signInIfAsked } from '../shared/auth-modal.js';
 import { el, setChildren } from '../shared/dom.js';
 import { actSnd, popupErr } from '../shared/sound.js';
 import { ERR_UNREACHABLE, st } from './state.js';
 import { t, tErr } from './i18n-fmt.js';
+
+export { authFail, signInIfAsked };
 
 export function adoptKey(v) {
   st.key = v;
@@ -26,132 +29,25 @@ export function initUrlKey() {
   history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
 }
 
-export function authFail(j) {
-  return !!j && (j.error === 'API Key Incorrect' || j.error === 'API Key Required');
-}
+const keyModal = createAuthModal({
+  state: st,
+  api: (mode, extra, key) => api(mode, extra, key),
+  adoptKey,
+  authFail,
+  t,
+  tErr,
+  modalOpen,
+  modalClose,
+  unreachable: ERR_UNREACHABLE,
+});
 
-export function signInIfAsked(j) {
-  if (!(j && j.error === 'Login Required')) return false;
-  location.assign('/login');
-  return true;
-}
-
-export function keyNotice(on) {
-  const box = document.getElementById('keynotice');
-  if (!box) return;
-  if (!on) {
-    box.classList.remove('on');
-    box.replaceChildren();
-    return;
-  }
-  if (box.classList.contains('on')) return;
-  setChildren(
-    box,
-    t('key.needed', 'This daemon needs its API key before the dashboard can show anything. Settings > Security has it on the machine running nzbfast.'),
-    ' ',
-    el('button', { className: 'act ghost', on: { click: reenterKey } }, t('key.enter', 'Enter key')),
-  );
-  box.classList.add('on');
-}
-
-export function reenterKey() {
-  st.keyDeclined = false;
-  sessionStorage.removeItem('nzbfastKeyDeclined');
-  keyNotice(false);
-  ensureKey(st.key);
-}
-
-export function ensureKey(failedKey) {
-  if (st.key !== failedKey) return Promise.resolve(true);
-  if (st.keyDeclined) {
-    keyNotice(true);
-    return Promise.resolve(false);
-  }
-  if (!st.keyPrompt) {
-    st.keyPrompt = new Promise(resolve => {
-      st.keyResolve = resolve;
-      const why = document.getElementById('keywhy');
-      why.dataset.i18n = failedKey ? 'key.why.wrong' : 'key.why.missing';
-      why.textContent = failedKey
-        ? t('key.why.wrong', 'The key saved in this browser was refused - the daemon has a different one now (it was changed, or this address now serves a different nzbfast).')
-        : t('key.why.missing', 'This browser has not connected to this nzbfast before. Its API key proves you are allowed in.');
-      document.getElementById('keyerr').textContent = '';
-      const inp = document.getElementById('keyin');
-      inp.value = '';
-      document.getElementById('keyov').classList.add('on');
-      modalOpen(document.getElementById('keymodal'), inp);
-    });
-  }
-  return st.keyPrompt;
-}
-
-export function keyFinish(ok) {
-  document.getElementById('keyov').classList.remove('on');
-  modalClose(document.getElementById('keymodal'));
-  const r = st.keyResolve;
-  st.keyResolve = null;
-  st.keyPrompt = null;
-  if (r) r(ok);
-}
-
-export function keyCancel() {
-  if (!st.keyPrompt) return;
-  st.keyDeclined = true;
-  sessionStorage.nzbfastKeyDeclined = '1';
-  keyNotice(true);
-  keyFinish(false);
-}
-
-export function keyToggleShow() {
-  const inp = document.getElementById('keyin');
-  const btn = document.getElementById('keyshow');
-  const show = inp.type === 'password';
-  inp.type = show ? 'text' : 'password';
-  btn.setAttribute('aria-pressed', String(show));
-  btn.textContent = show ? t('set.sec.apikey.hide', 'Hide') : t('set.sec.apikey.show', 'Show');
-  inp.focus();
-}
-
-export async function keySubmit() {
-  const inp = document.getElementById('keyin');
-  const err = document.getElementById('keyerr');
-  const go = document.getElementById('keygo');
-  const v = (inp.value || '').trim();
-  if (!v) {
-    err.textContent = t('key.err.empty', 'Paste or type the key first.');
-    inp.focus();
-    return;
-  }
-  go.disabled = true;
-  const lbl = go.textContent;
-  go.textContent = t('key.checking', 'Checking…');
-  try {
-    let j;
-    try { j = await api('queue', '&output=json', v); } catch (_) { j = null; }
-    if (j == null || j.error === ERR_UNREACHABLE
-      || j.error === 'HTTP 502' || j.error === 'HTTP 503' || j.error === 'HTTP 504') {
-      err.textContent = t('key.err.unreachable', 'The daemon did not answer - is nzbfast still running at this address?');
-      return;
-    }
-    if (authFail(j)) {
-      err.textContent = t('key.err.wrong', 'That key was refused. Settings > Security on the machine running nzbfast shows the current one.');
-      inp.select();
-      return;
-    }
-    if (j.status === false) {
-      err.textContent = tErr(j.error) || String(j.error);
-      return;
-    }
-    adoptKey(v);
-    st.keyDeclined = false;
-    sessionStorage.removeItem('nzbfastKeyDeclined');
-    keyNotice(false);
-    keyFinish(true);
-  } finally {
-    go.disabled = false;
-    go.textContent = lbl;
-  }
-}
+export const keyNotice = keyModal.keyNotice;
+export const reenterKey = keyModal.reenterKey;
+export const ensureKey = keyModal.ensureKey;
+export const keyFinish = keyModal.keyFinish;
+export const keyCancel = keyModal.keyCancel;
+export const keyToggleShow = keyModal.keyToggleShow;
+export const keySubmit = keyModal.keySubmit;
 
 export function fetchFail() {
   return { status: false, error: ERR_UNREACHABLE };

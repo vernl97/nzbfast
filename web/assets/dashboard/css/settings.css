@@ -308,7 +308,6 @@ input.txt.sm{max-width:120px}
    user's own rows above it, but every control is read-only - the editor
    below must never write these back into the `watchlist` setting. */
 .wlrow.synced input,.wlrow.synced select{opacity:.72}
-.wlrow .wlsrc{font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* §151 list-source editor. Two lines per source: the address line, then
    the defaults it stamps on what it adds. */
 .lsrcrow{display:grid;grid-template-columns:120px 118px 1fr auto auto 32px;gap:8px;margin:10px 0 2px;align-items:center}

@@ -18,39 +18,29 @@
 // CI, where node is not assumed.
 const fs = require('fs');
 
-const page = [
-  fs.readFileSync(__dirname + '/assets/dashboard/core.js', 'utf8'),
-  fs.readFileSync(__dirname + '/assets/dashboard/charts.js', 'utf8'),
-  fs.readFileSync(__dirname + '/assets/dashboard/modals.js', 'utf8'),
-].join('\n');
-
-function lift(name) {
-  // Function bodies are brace-balanced; scan from the declaration.
-  const at = page.indexOf('function ' + name + '(');
-  if (at < 0) throw new Error('no function ' + name + ' in dashboard modules');
-  let i = page.indexOf('{', at), depth = 0, end = -1;
-  for (let j = i; j < page.length; j++) {
-    if (page[j] === '{') depth++;
-    else if (page[j] === '}' && --depth === 0) { end = j + 1; break; }
-  }
-  if (end < 0) throw new Error('unbalanced body for ' + name);
-  return page.slice(at, end);
-}
-
-// The formatters call unit() for the symbol and num() for the digits;
-// both are page globals. unit() falls back to the English table when a
-// locale has no override, which is what these tests exercise.
-const UNIT_EN = eval('(' + page.match(/const UNIT_EN=(\{[^\n]*\});?/)[1] + ')');
-const scope = {
-  UNIT_EN,
+// The dashboard now binds the shared formatter factory instead of keeping a
+// second copy. Evaluate the shipped shared module (strip its ESM keywords) so
+// these tests still exercise the exact bytes the pages load.
+const sharedSource = fs.readFileSync(__dirname + '/assets/shared/format.js', 'utf8');
+const shared = new Function(sharedSource.replace(/^export /gm, '') +
+  '\nreturn { createFormatters, UNIT_EN };')();
+const { UNIT_EN } = shared;
+const scope = shared.createFormatters({
   unit: k => UNIT_EN[k],
   num: (v, d) => Number(v).toFixed(d),
-};
-for (const f of ['fmtBytes', 'fmtSize', 'fmtMB', 'fmtGB']) {
-  scope[f] = new Function('unit', 'num', 'fmtMB', 'return (' + lift(f) + ')')(
-    scope.unit, scope.num, (...a) => scope.fmtMB(...a));
-}
+});
 const { fmtBytes, fmtSize, fmtMB, fmtGB } = scope;
+
+function bodyOf(name) {
+  const at = sharedSource.indexOf('function ' + name + '(');
+  if (at < 0) throw new Error('no function ' + name + ' in shared/format.js');
+  let i = sharedSource.indexOf('{', at), depth = 0;
+  for (let j = i; j < sharedSource.length; j++) {
+    if (sharedSource[j] === '{') depth++;
+    else if (sharedSource[j] === '}' && --depth === 0) return sharedSource.slice(at, j + 1);
+  }
+  throw new Error('unbalanced body for ' + name);
+}
 
 let failed = 0;
 function is(got, want, what) {
@@ -93,16 +83,16 @@ is(fmtGB(5e6), '5.0 MB', 'fmtGB below a gigabyte');
 // No formatter may pair one base with the other's label. Checked on the
 // source, so a future edit that swaps a unit key is caught even if it
 // happens to round to the same string on these samples.
-for (const [name, body] of [['fmtMB', lift('fmtMB')], ['fmtSize', lift('fmtSize')]]) {
+for (const [name, body] of [['fmtMB', bodyOf('fmtMB')], ['fmtSize', bodyOf('fmtSize')]]) {
   for (const wrong of ['MB', 'GB', 'TB']) {
-    is(body.includes(`unit('${wrong}')`), false,
-      `${name} is 1024-based and must not reach for unit('${wrong}')`);
+    is(body.includes(`u('${wrong}')`), false,
+      `${name} is 1024-based and must not reach for u('${wrong}')`);
   }
 }
-for (const [name, body] of [['fmtBytes', lift('fmtBytes')], ['fmtGB', lift('fmtGB')]]) {
+for (const [name, body] of [['fmtBytes', bodyOf('fmtBytes')], ['fmtGB', bodyOf('fmtGB')]]) {
   for (const wrong of ['MiB', 'GiB', 'TiB']) {
-    is(body.includes(`unit('${wrong}')`), false,
-      `${name} is 1000-based and must not reach for unit('${wrong}')`);
+    is(body.includes(`u('${wrong}')`), false,
+      `${name} is 1000-based and must not reach for u('${wrong}')`);
   }
 }
 // Every symbol a formatter asks for has to exist in the English table,

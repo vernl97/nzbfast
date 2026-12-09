@@ -4,13 +4,10 @@ import { el as domEl, mountMarkup } from '../shared/dom.js';
 import { EVENT_CLASS, EVENT_STYLE, fmtBytes, pctOfPeak, resHist, tick } from './charts.js';
 import { PERIOD, actArgs, api, busy, css, esc, fmtRate, gbpsToMbps, key, linkPeak, num, pfHist, poolEvents, sampleT, speedHist, t, tErr, tn, visFit } from './core.js';
 import { LOCALE } from './env.js';
-import { speedPos } from './layout.js';
-import { _set_ladderState, drawLadderChart, ladderPhaseText, lineReading, startLadderLive, stopLadderLive } from './modals.js';
-import { apiPost, escA, loadSettings, noteServerConfig, setCfg, srvNowIndex, srvNowRecord } from './settings.js';
-import { loadSetup } from './setup.js';
+
 import { say, toast } from './upload.js';
-
-
+import { _set_ladderState } from './state.js';
+import { apiPost, drawLadderChart, escA, ladderPhaseText, lineReading, loadSettings, loadSetup, noteServerConfig, setCfg, speedPos, srvNowIndex, srvNowRecord, startLadderLive, stopLadderLive } from './services.js';
 
 // M18 connection tuning: ladder one server through rising socket counts.
 export async function runLadder(btn){ await busy(btn,t('busy.testing','Testing…'), async()=>{
@@ -224,7 +221,6 @@ export async function runLadderAll(btn){ await busy(btn,t('busy.testing','Testin
   }
 }); }
 
-
 // B181-B183: a server's identity, for the paths that act on a server
 // some time after a list was drawn. Its index is only where it sat then.
 // Host, port and account together, because two accounts on one host are
@@ -272,7 +268,6 @@ export async function fillLadderServers(){
     paintLadderServers((cfg.config.nzbfast||{}).servers||[]);
   }catch(e){}
 }
-
 
 // One-shot diagnostics (M15 sysbench + server-diversity detector).
 
@@ -439,7 +434,6 @@ export function offerOff(off,included){
 
 export function divWithOff(a){ runDiv(a,true); return false; }
 
-
 // What happened at (or within a sample of) the hovered moment, named and
 // attributed. The tick on the graph says SOMETHING occurred; this is the
 // part that says what, to which provider, in the provider's own words
@@ -482,7 +476,6 @@ export function _set_srvEditIdx(__v){ return (srvEditIdx = __v); }
 export function _set_srvTuned(__v){ return (srvTuned = __v); }
 
 export function _set_srvAutoConn(__v){ return (srvAutoConn = __v); }
-
 
 // B183: the list the Settings rows were last DRAWN from, and the server
 // the editor was opened on. srvList is refreshed without a redraw (any

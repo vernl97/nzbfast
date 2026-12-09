@@ -2,12 +2,14 @@
 // Source modules: settings.js
 import { appendMarkup, mountMarkup, replaceWithMarkup } from '../shared/dom.js';
 import { note } from '../shared/sound.js';
-import { fmtSize, live, push, tick } from './charts.js';
+import { fmtSize, push, tick } from './charts.js';
 import { api, busy, esc, key, num, paused, setHtml, t, tErr, tn } from './core.js';
-import { histWhen } from './history.js';
-import { PEND, apiPost, clearListDirty, escA, markListDirty, setCfg, setSmooth, shortWhen, sizeStr, stageCfg } from './settings.js';
+
 import { say, toast } from './upload.js';
 import { _set_wlCats, loadWatchlist } from './watchlist.js';
+import { PEND, live } from './state.js';
+import { apiPost, clearListDirty, escA, histWhen, markListDirty, setCfg, setSmooth, shortWhen, sizeStr, stageCfg } from './services.js';
+import { runtime } from './runtime.js';
 
 export const LIST_SAVERS={
   notifyrows:(b)=>saveNotify(b),
@@ -33,7 +35,6 @@ export function schedValue(){
 export function stageSchedule(){ stageCfg('schedule',schedValue()); }
 
 export const RULEWARN=new Set(['smart_folders','custom_categories']);
-
 
 // TODO 60a: "unpack with external unrar" is on, and the daemon found no
 // unrar to hand the volumes to. The daemon probes at SAVE time only (a
@@ -401,7 +402,6 @@ export function ruleWarnRow(r){
 
 export const patCls = v => v ? ' patbad' : '';
 
-
 // #19: the filing categories as a table, one row per category, instead
 // of two hand-synced comma strings ("tv, movies" in one field and
 // "tv=/NAS/TV, movies=/NAS/Movies" in another, with nothing pairing them
@@ -538,7 +538,6 @@ export async function saveCatFiles(btn){ await busy(btn,t('busy.applying','Apply
   if(await setCfg('write_through_cats', wt.join(', ')) === false) return;
   if(await setCfg('cat_meta', Object.keys(meta).length?JSON.stringify(meta):'') !== false) clearListDirty('catfilerows');
 }); }
-
 
 // M23 Smart Folders editor: rows â†” the daemon's smart_folders JSON.
 // Sizes round-trip as SAB-style strings ("200M"); the daemon stores bytes.
@@ -846,3 +845,6 @@ export async function saveArr(btn){ await busy(btn,t('busy.applying','Applyingâ€
 
 // M22 remote access: URLs + QR codes for this daemon.
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { catFileCheck });

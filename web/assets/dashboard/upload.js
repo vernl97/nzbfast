@@ -3,14 +3,12 @@
 import { authHeaders, sessionLapsed } from '../shared/auth.js';
 import { el as domEl, mountMarkup, setChildren } from '../shared/dom.js';
 import { ACT, actSnd, getSndOn, note, popupErr, saveSndPrefs, setSndOn, sndPrefs } from '../shared/sound.js';
-import { _set_dashEHave, _set_dashESeq, emaHist, live, tick } from './charts.js';
+
 import { MOTION_OFF, _set_urlKey, adoptKey, api, authFail, busy, ensureKey, esc, gb, key, lastMbps, lastQ, num, paused, signInIfAsked, t, tErr, tn, urlKey } from './core.js';
-import { ALTHUNT, altSwitch, firstClause, toggleHistRow } from './history.js';
-import { askCtx, askText, modalClose, modalOpen } from './modals.js';
-import { m3uHandoff } from './preview.js';
-import { _set_selCats, selCats, unlockJob } from './queue-actions.js';
-import { catFileCheck } from './settings-lists.js';
-import { apiPost, escA, setView, showSettings, syncDependentRows } from './settings.js';
+
+import { ALTHUNT, _set_selCats, askCtx, emaHist, live, selCats } from './state.js';
+import { _set_dashEHave, _set_dashESeq, altSwitch, apiPost, askText, catFileCheck, escA, firstClause, m3uHandoff, modalClose, modalOpen, setView, showSettings, syncDependentRows, tick, toggleHistRow, unlockJob } from './services.js';
+import { runtime } from './runtime.js';
 
 export let notifyOn=localStorage.nzbfastNotify==='on';
 
@@ -21,7 +19,6 @@ export let notifyOn=localStorage.nzbfastNotify==='on';
 export let pwPromptMode='done', pwLiveAsked=new Set();
 
 export function _set_pwPromptMode(__v){ return (pwPromptMode = __v); }
-
 
 // B187: the "ask at once" prompts wait their turn. askText answers any
 // dialog already up as cancelled, so two jobs raising password_needed in
@@ -72,7 +69,6 @@ export const addedSaid=new Set();
 export let eatVolMode='off';
 
 export function _set_eatVolMode(__v){ return (eatVolMode = __v); }
-
 
 // §73 phase 2: off | metadata-only | full, off the queue poll for the
 // same reason as the two above. "off" hides the panel (the endpoint
@@ -491,7 +487,6 @@ export async function setNotify(cb){
   if(cb.checked) toast(t('toast.notifyOn','Desktop notifications on.'));
 }
 
-
 // The event registry: key → toggle label + recipe. `dual` recipes take a
 // direction argument (paused/resumed, lost/restored) and preview both.
 
@@ -729,7 +724,6 @@ export let wasOffline=false, lastCompleteAt=0;
 
 export function _set_wasOffline(__v){ return (wasOffline = __v); }
 
-
 // The visual attention ring on the update chip, which is a different
 // question from the CHIME and is why the two were never one variable:
 // the sound is gated on the sound setting, the ring must fire
@@ -742,14 +736,12 @@ export let updAttnFor='';
 
 export function _set_updAttnFor(__v){ return (updAttnFor = __v); }
 
-
 // The version the chip is currently advertising, so the container recipe
 // can title itself with it without re-reading the queue.
 
 export let updVersion='';
 
 export function _set_updVersion(__v){ return (updVersion = __v); }
-
 
 // THE DUPLICATE-PROMOTION CUE USED TO LIVE HERE and does not any more
 // (§282 item 18, 24 Aug 2026). It was Truth-audit I's: remember which
@@ -801,7 +793,6 @@ export async function setErrPopup(cb){
 }
 
 export function playChime(){ snd('complete'); }
-
 
 // Drag-and-drop / file-picker NZB upload → mode=addfile (multipart).
 // THE BOX HOLDS ONE MESSAGE, AND THE LAST WRITER USED TO WIN OUTRIGHT.
@@ -1055,7 +1046,6 @@ export function openHistDrawer(id){
 export let adResolve=null, adCfg=null;
 
 export function adEnabled(){ return localStorage.nzbfastAddAsk!=='0'; }
-
 
 // The destination map, read once per page load. Only the dialog needs
 // it, so it is fetched on first open rather than on every poll.
@@ -1399,7 +1389,6 @@ export function previewDrop(){
   _dzPreviewH=setTimeout(()=>{ if(!_dragN) _dz.classList.remove('on'); }, 1400);
 }
 
-
 // A dropped FOLDER arrives as one directory entry, not as its contents, so
 // the old handler saw a name with no .nzb on it and said "Only .nzb files
 // can be added". Walk it instead. webkitGetAsEntry() must be called while
@@ -1428,7 +1417,6 @@ export async function _walkEntries(entries){
   for(const e of entries) await walk(e, 0);
   return out;
 }
-
 
 // Expand a .zip of NZBs in the browser. No library: the page ships with no
 // external dependencies, and the platform already has the hard part -
@@ -1477,7 +1465,6 @@ export async function _zipNzbs(file){
   return out;
 }
 
-
 // One entry point for every source: a drop, the file picker, a folder, a
 // zip. Returns the .nzb files to upload.
 
@@ -1498,7 +1485,6 @@ export async function _expandDropped(files){
 }
 
 export const _pick=document.getElementById('nzbpick');
-
 
 // ---- Installed-app extras ------------------------------------------
 // Two Chromium-PWA features. Both are no-ops in a plain tab, in the mac
@@ -1534,7 +1520,6 @@ export function wcoSync(){
   st.setProperty('--wcoR', Math.max(0, right-(r.x+r.width))+'px');
   st.setProperty('--wcoH', r.height+'px');
 }
-
 
 // NZBLNK links (nzblnk.info). Some boards hand out a "nzblnk:?h=..."
 // link instead of an .nzb file, because the post's own names are
@@ -1635,7 +1620,6 @@ export function nzbModalSubmit(){
   }
 }
 
-
 // --- Settings view (M16): read get_config, write mode=config / server_* ---
 
 export function init_upload(){
@@ -1650,7 +1634,6 @@ if(!(sndPrefs.ttsRate>0)) sndPrefs.ttsRate=1;
 if(!(sndPrefs.ttsVol>=0)) sndPrefs.ttsVol=1;
 
 applyDropLayout();
-
 
 addEventListener('dragenter', e=>{ if(!e.dataTransfer||![...e.dataTransfer.types].includes('Files'))return;
   e.preventDefault(); _dragN++; _dz.classList.add('on'); _dzHot(_dzSide(e)); });
@@ -1700,7 +1683,6 @@ navigator.windowControlsOverlay?.addEventListener?.('geometrychange', wcoSync);
 // centred .wrap under it, so re-measure on the window too.
 addEventListener('resize', wcoSync);
 
-
 // .nzb file handling. The manifest registers the installed app for the
 // type; Chromium then hands the opened files to this consumer instead of
 // navigating to them. They go through the SAME uploadNzbs() the file
@@ -1743,3 +1725,6 @@ addEventListener('drop', e=>{
 });
 }
 
+// Published for modules that must call this domain without importing it
+// back (see runtime.js): keeps this module graph acyclic.
+Object.assign(runtime, { toast });
