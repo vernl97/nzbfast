@@ -981,17 +981,17 @@ pub(super) async fn settle_without_set(
         if !all_good || deferred_recovery {
             // The candidate set, the parity stand-down and the wire call
             // live in [`fetch_deferred_recovery_for_repair`].
-            fetch_deferred_recovery_for_repair(
+            fetch_deferred_recovery_for_repair(DeferredRecoveryFetch {
                 sniff,
                 slots,
                 slot_file,
-                &unfetched_recovery,
+                unfetched_recovery: &unfetched_recovery,
                 servers,
                 nzb,
                 out_dir,
                 buf_pool,
                 cancel,
-            )
+            })
             .await;
         }
         // B081: put the holed in-stream volumes on disk for the set below;
@@ -1250,18 +1250,32 @@ pub(super) async fn settle_without_set(
 /// [`settle_without_set`] at the size gate's ceiling; it keeps the same
 /// candidate test, the same parity-cannot-cover-nothing stand-down and the
 /// same dedupe the inline block carried.
-#[expect(clippy::too_many_arguments)]
-async fn fetch_deferred_recovery_for_repair(
-    sniff: &Arc<SniffCtl>,
-    slots: &[Arc<FileSlot>],
-    slot_file: &[usize],
-    unfetched_recovery: &[usize],
-    servers: &[(ServerConfig, nzbkit::pool::PoolConfig)],
-    nzb: &Arc<Nzb>,
-    out_dir: &Path,
-    buf_pool: &Arc<nzbkit::pool::BufPool>,
-    cancel: Option<&crate::repair::SideCancel>,
-) {
+/// Borrowed inputs for [`fetch_deferred_recovery_for_repair`], grouped so the
+/// helper's signature stays within clippy's argument budget.
+struct DeferredRecoveryFetch<'a> {
+    sniff: &'a Arc<SniffCtl>,
+    slots: &'a [Arc<FileSlot>],
+    slot_file: &'a [usize],
+    unfetched_recovery: &'a [usize],
+    servers: &'a [(ServerConfig, nzbkit::pool::PoolConfig)],
+    nzb: &'a Arc<Nzb>,
+    out_dir: &'a Path,
+    buf_pool: &'a Arc<nzbkit::pool::BufPool>,
+    cancel: Option<&'a crate::repair::SideCancel>,
+}
+
+async fn fetch_deferred_recovery_for_repair(ctx: DeferredRecoveryFetch<'_>) {
+    let DeferredRecoveryFetch {
+        sniff,
+        slots,
+        slot_file,
+        unfetched_recovery,
+        servers,
+        nzb,
+        out_dir,
+        buf_pool,
+        cancel,
+    } = ctx;
     // Only slots that actually HAVE deferred articles: a sniffed volume that
     // nonetheless landed in full (a cancel that caught nothing, or a
     // fully-restored resume volume) is already on disk and refetching it

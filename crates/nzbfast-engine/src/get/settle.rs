@@ -1863,20 +1863,20 @@ async fn settle_with_set(
     // volumes the in-stream deferral left HOLED. The candidate selection,
     // the B086 door 4 list and the wire call live in
     // [`refetch_holed_deferred_volumes`], which carries the whole argument.
-    refetch_holed_deferred_volumes(
+    refetch_holed_deferred_volumes(HoledVolumeRefetch {
         sniff,
         slots,
         extractor,
         resume_vols,
         slot_file,
         out_dir,
-        &sets,
+        sets: &sets,
         all_good,
         servers,
         nzb,
         buf_pool,
         cancel,
-    )
+    })
     .await;
     // Finding F12 (par2-of-par2), W4-01 and X5-24 - see [`super::latesets`].
     let declared = latesets::declared_slot_bytes(nzb, slot_file);
@@ -1978,21 +1978,39 @@ async fn settle_with_set(
 /// from the extractor's writer, with `resume_vols` as the authority where a
 /// resumed volume has none, exactly as `activate_deferred_sets` reads them.
 /// `holed_deferred_volumes` carries the four doors and the cost.
-#[expect(clippy::too_many_arguments)]
-async fn refetch_holed_deferred_volumes(
-    sniff: &Arc<SniffCtl>,
-    slots: &[Arc<FileSlot>],
-    extractor: &Arc<nzbkit::extract::Extractor>,
-    resume_vols: &HashMap<usize, PathBuf>,
-    slot_file: &[usize],
-    out_dir: &Path,
-    sets: &[Arc<nzbkit::par2::Par2Set>],
+/// Borrowed inputs for [`refetch_holed_deferred_volumes`]: the settle state
+/// the holed-volume refetch reads, grouped so the helper's signature stays
+/// within clippy's argument budget.
+struct HoledVolumeRefetch<'a> {
+    sniff: &'a Arc<SniffCtl>,
+    slots: &'a [Arc<FileSlot>],
+    extractor: &'a Arc<nzbkit::extract::Extractor>,
+    resume_vols: &'a HashMap<usize, PathBuf>,
+    slot_file: &'a [usize],
+    out_dir: &'a Path,
+    sets: &'a [Arc<nzbkit::par2::Par2Set>],
     all_good: bool,
-    servers: &[(ServerConfig, nzbkit::pool::PoolConfig)],
-    nzb: &Arc<Nzb>,
-    buf_pool: &Arc<nzbkit::pool::BufPool>,
-    cancel: Option<&crate::repair::SideCancel>,
-) {
+    servers: &'a [(ServerConfig, nzbkit::pool::PoolConfig)],
+    nzb: &'a Arc<Nzb>,
+    buf_pool: &'a Arc<nzbkit::pool::BufPool>,
+    cancel: Option<&'a crate::repair::SideCancel>,
+}
+
+async fn refetch_holed_deferred_volumes(ctx: HoledVolumeRefetch<'_>) {
+    let HoledVolumeRefetch {
+        sniff,
+        slots,
+        extractor,
+        resume_vols,
+        slot_file,
+        out_dir,
+        sets,
+        all_good,
+        servers,
+        nzb,
+        buf_pool,
+        cancel,
+    } = ctx;
     let holed: Vec<(usize, PathBuf)> = sniff
         .deferred_slots()
         .into_iter()
